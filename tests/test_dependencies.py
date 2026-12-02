@@ -30,7 +30,14 @@ def test_vendor_aenderung_trifft_alle_html_apps() -> None:
 
 
 def test_unbekannter_pfad_hat_keine_regel() -> None:
-    assert treffer("README.md") == []
+    assert treffer("UNBEKANNT.txt") == []
+
+
+def test_openwebui_container_und_doku_sind_getrackt() -> None:
+    assert any(r["id"] == "cli-openwebui" for r in treffer("apps/cli/openwebui/eam_ai_suite_openwebui.py"))
+    assert any(r["id"] == "container" for r in treffer("Dockerfile"))
+    assert any(r["id"] == "dokumentation" for r in treffer("README.md"))
+    assert any(r["id"] == "dokumentation" for r in treffer("docs/EAM-AI-SUITE-DOKUMENTATION.md"))
 
 
 def test_bericht_ist_aktuell() -> None:

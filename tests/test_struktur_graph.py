@@ -71,5 +71,16 @@ def test_wichtigste_auslieferungen_existieren() -> None:
         "apps/admbw-extractor/html/dist/ADMBw-Extraktor.html",
         "apps/bpmn-studio/dist/BPMN-Studio.html",
         "apps/bpmn-studio/dist/BPMN-Studio.aspx",
+        "apps/cli/openwebui/eam_ai_suite_openwebui.py",
+        "apps/cli/openwebui/eam_ai_suite_pipe.py",
+        "apps/mcp/eam_qea_tool.py",
+        "apps/mcp/mcp_server.py",
+        "packages/rules/mdg_parser.py",
     }
     assert erwartet == artefakte
+
+
+def test_doku_nennt_nur_echte_auslieferungen() -> None:
+    bericht = _modul().pruefe()
+    doku_befunde = [b for b in bericht["befunde"] if "Doku nennt nicht ausgeliefertes Artefakt" in b]
+    assert doku_befunde == []

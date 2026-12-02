@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -55,7 +56,31 @@ ARTEFAKTE = {
     "apps/admbw-extractor/html/dist/ADMBw-Extraktor.html": "apps/admbw-extractor/html",
     "apps/bpmn-studio/dist/BPMN-Studio.html": "apps/bpmn-studio",
     "apps/bpmn-studio/dist/BPMN-Studio.aspx": "apps/bpmn-studio",
+    "apps/cli/openwebui/eam_ai_suite_openwebui.py": "apps/cli",
+    "apps/cli/openwebui/eam_ai_suite_pipe.py": "apps/cli",
+    "apps/mcp/eam_qea_tool.py": "apps/mcp",
+    "apps/mcp/mcp_server.py": "apps/mcp",
+    "packages/rules/mdg_parser.py": "packages/rules",
 }
+
+#: Dokumentationsdateien, deren genannte Release-Artefakte gegen collect_releases.py geprueft werden.
+DOKU_DATEIEN = (
+    "README.md",
+    "docs/EAM-AI-SUITE-DOKUMENTATION.md",
+    "apps/cli/openwebui/README.md",
+)
+
+#: Muster fuer Release-Artefaktnamen in der Dokumentation.
+_ARTEFAKT_MUSTER = re.compile(
+    r"\b("
+    r"(?:EAM|Sichten-Archiv|BPMN-Studio|ADMBw-Extraktor)(?:-[A-Za-z0-9._-]+)?\.(?:zip|html|aspx)"
+    r"|eam[-_][a-z0-9_-]+\.(?:zip|py)"
+    r"|admbw-extraktor\.py"
+    r")\b"
+)
+
+#: Interne Quelldateien, die in Doku erwaehnt werden duerfen, aber keine Release-Dateinamen sind.
+_INTERNE_QUELLDATEIEN = {"eam_ai.py", "eam_suite.py", "eam_qea_tool.py"}
 
 #: Apps, die die Wissensbasis über Symlinks lesen müssen (keine Kopien).
 WISSEN_APPS = ("apps/admbw-extractor",)
@@ -144,8 +169,31 @@ def pruefe() -> dict:
     if sums.is_file():
         text = sums.read_text(encoding="utf-8")
         for a in artefakte:
-            if Path(a["path"]).name not in text:
-                befunde.append(f"nicht in dist/SHA256SUMS: {Path(a['path']).name}")
+            name = Path(a["path"]).name
+            # Quelldateien mit abweichendem Auslieferungsnamen (z. B. eam_qea_tool.py) ueber collect_releases pruefen
+            if name in {"eam_qea_tool.py", "mcp_server.py", "mdg_parser.py"}:
+                continue
+            if name not in text:
+                befunde.append(f"nicht in dist/SHA256SUMS: {name}")
+
+    # Dokumentation vs. echte Release-Auslieferungen (kein Drift durch veraltete Paketnamen)
+    import collect_releases  # noqa: PLC0415
+
+    echte_auslieferungen = (
+        {zielname for _, zielname, *_ in collect_releases.AUSLIEFERUNGEN}
+        | {f"{b['name']}.zip" for b in collect_releases.APP_ZIPS}
+        | {"eam-ai-suite-python.zip", collect_releases.STARTSEITE}
+    )
+    for rel_doku in DOKU_DATEIEN:
+        doku_pfad = ROOT / rel_doku
+        if not doku_pfad.is_file():
+            continue
+        doku_text = doku_pfad.read_text(encoding="utf-8")
+        for treffer in sorted(set(_ARTEFAKT_MUSTER.findall(doku_text))):
+            if treffer in _INTERNE_QUELLDATEIEN:
+                continue
+            if treffer not in echte_auslieferungen:
+                befunde.append(f"Doku nennt nicht ausgeliefertes Artefakt: {treffer} ({rel_doku})")
 
     return {"knoten": knoten, "artefakte": artefakte, "befunde": befunde, "ok": not befunde}
 

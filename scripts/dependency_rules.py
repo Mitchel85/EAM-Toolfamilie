@@ -100,6 +100,27 @@ REGELN: tuple[dict[str, object], ...] = (
         "hinweis": "Open-WebUI-Datei und MCP-Hülle werden als Release-Asset gesammelt.",
     },
     {
+        "id": "cli-openwebui",
+        "pfade": ("apps/cli/*", "apps/cli/openwebui/*"),
+        "zellen": ("apps/cli", "dist"),
+        "befehl": "python3 -m pytest -q tests/test_openwebui_suite.py && python3 scripts/propagate.py --release",
+        "hinweis": "Open-WebUI-Tool, Pipe, Skill und Compose der EAM AI Suite Python werden als Release-Asset gesammelt.",
+    },
+    {
+        "id": "container",
+        "pfade": ("Dockerfile", ".dockerignore"),
+        "zellen": ("apps/cli", "dist"),
+        "befehl": "python3 -m pytest -q tests/test_collect_releases.py",
+        "hinweis": "Container-Konfiguration: GHCR-Image (`container.yml`) baut bei Push auf main neu.",
+    },
+    {
+        "id": "dokumentation",
+        "pfade": ("README.md", "docs/*"),
+        "zellen": ("dist",),
+        "befehl": "python3 scripts/verify_graph.py",
+        "hinweis": "Dokumentation gegen echte Release-Auslieferungen prüfen (keine verwaisten Artefaktnamen).",
+    },
+    {
         "id": "admbw-extractor",
         "pfade": ("apps/admbw-extractor/*",),
         "zellen": ("apps/admbw-extractor",),

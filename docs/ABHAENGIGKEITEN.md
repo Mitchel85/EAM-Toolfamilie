@@ -77,6 +77,9 @@ Eine Zelle ist ein Ordner mit `package.json`. `dependencies` sind Laufzeit-,
 | `apps/admbw-extractor/html/*` | `apps/admbw-extractor/html`, `dist` | `python3 apps/admbw-extractor/html/build.py && python3 scripts/propagate.py --release` |
 | `packages/core/*` | `apps/cli`, `apps/mcp`, `dist` | `python3 scripts/propagate.py --build` |
 | `apps/mcp/*` | `apps/mcp`, `dist` | `python3 scripts/propagate.py --release` |
+| `apps/cli/*`<br>`apps/cli/openwebui/*` | `apps/cli`, `dist` | `python3 -m pytest -q tests/test_openwebui_suite.py && python3 scripts/propagate.py --release` |
+| `Dockerfile`<br>`.dockerignore` | `apps/cli`, `dist` | `python3 -m pytest -q tests/test_collect_releases.py` |
+| `README.md`<br>`docs/*` | `dist` | `python3 scripts/verify_graph.py` |
 | `apps/admbw-extractor/*` | `apps/admbw-extractor` | `python3 scripts/propagate.py --check && python3 apps/admbw-extractor/checks/verify.py` |
 | `packages/core/xmi_reader.py`<br>`packages/core/xmi_writer.py`<br>`packages/core/json_batch.py` | `apps/cli`, `apps/mcp`, `dist` | `python3 -m pytest -q tests/core/test_xmi_format.py tests/core/test_json_batch.py && python3 scripts/propagate.py --build` |
 | `packages/bpmn/*`<br>`apps/bpmn-studio/*` | `apps/bpmn-studio`, `dist` | `python3 scripts/propagate.py --check && python3 -m pytest -q tests/` |
