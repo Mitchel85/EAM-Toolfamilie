@@ -1,17 +1,17 @@
-# EAM AI Suite — Dokumentation & Leitfaden für Websessions
+# EAM AI Suite — Dokumentation (HTML & Python)
 
-> **Ziel dieses Dokuments:** Vollständige, präsentationsfertige Erklärung der **EAM AI Suite (HTML)** und der **EAM AI Suite Python (`eam-ai`)** inklusive aller vier Python-Betriebsarten, Architektur-Einordnung, Live-Demo-Regieplan und Antworten auf typische Fach- und Sicherheitsfragen.
+Vollständige Übersicht der **EAM AI Suite (HTML)** und der **EAM AI Suite Python (`eam-ai`)** inklusive aller vier Python-Betriebsarten, Architektur-Einordnung, Befehlsreferenz und häufiger Fragen.
 
 ---
 
-## 1. Kurzvorstellung (Der 2-Minuten-Einstieg)
+## 1. Überblick
 
 Die **EAM AI Suite** überführt fachliche Beschreibungen — Prosa, Handbücher, Word-Dokumente (`.docx`), PDFs, Tabellen (`.csv`/`.tsv`) oder Bilder — in **MDG-geprüfte Enterprise-Architecture-Modelle** (`.qea`, `.xmi`, `.json` sowie ArchiMate 3.2 `.xml`).
 
-### Drei Leitprinzipien für das Publikum
+### Leitprinzipien
 1. **Technologie ist Daten, kein Code:** Kein Metamodell ist fest verdrahtet. Jede Sparx-EA-MDG-XML (Referenz: **ADMBw / NAF 4 / UAF**, offen für beliebige eigene MDGs) wird dynamisch eingelesen.
-2. **Mit und ohne KI einsetzbar:** Die KI hilft beim Extrahieren aus unstrukturierten Quellen und beim Weiterbau per Sprache. **Prüfen, Vergleichen, Reparieren, Konvertieren und Exportieren** laufen streng deterministisch und regelbasiert.
-3. **Null Vendor-Lock-in & maximale Betriebsfreiheit:** Läuft als einzelne HTML-Datei lokal im Browser, als SharePoint-ASPX, als abhängigkeitsfreie Python-CLI/WebUI, als Docker-Container oder direkt in **Open WebUI** (auch komplett ohne Container).
+2. **Mit und ohne KI einsetzbar:** Die KI unterstützt beim Extrahieren aus unstrukturierten Quellen und beim Weiterbau per Sprache. **Prüfen, Vergleichen, Reparieren, Konvertieren und Exportieren** laufen deterministisch und regelbasiert.
+3. **Keine Herstellerbindung, flexible Betriebsarten:** Läuft als einzelne HTML-Datei lokal im Browser, als SharePoint-ASPX, als abhängigkeitsfreie Python-CLI/WebUI, als Docker-Container oder direkt in **Open WebUI** (auch ohne Container).
 
 ```mermaid
 flowchart LR
@@ -24,34 +24,32 @@ flowchart LR
 
 ---
 
-## 2. HTML vs. Python im direkten Vergleich
-
-Diese Tabelle eignet sich ideal als Übergangsfolie, um klar zu machen, **wann welches Werkzeug passt**:
+## 2. HTML vs. Python im Vergleich
 
 | Kriterium | EAM AI Suite (HTML) | EAM AI Suite Python (`eam-ai`) |
 |---|---|---|
 | **Auslieferung** | 1 HTML-Datei (`EAM-AI-Suite.html`), SharePoint `.aspx`, oder direkt auf GitHub Pages | 4 Varianten: Python-ZIP (CLI/WebUI), Docker-Container (GHCR), Open WebUI (Dual-Mode), Open WebUI Standalone |
-| **Installation** | **Keine** — herunterladen, Doppelklick, läuft im Browser | Python 3.10+ (nur Standardbibliothek!) oder Docker oder Import einer `.py`-Datei in Open WebUI |
+| **Installation** | **Keine** — herunterladen, öffnen, läuft im Browser | Python 3.10+ (nur Standardbibliothek) oder Docker oder Import einer `.py`-Datei in Open WebUI |
 | **Typischer Einsatz** | Einzelplatz, Workshop, schnelle Prototypen, SharePoint/IIS, lokale Arbeit ohne Admin-Rechte | Große Handbücher/Pflichtenhefte, Team-Server, CI/CD, Automatisierung, MCP-Anbindung, Open WebUI |
 | **Eingaben** | Text, Markdown, `.docx`, `.pdf`, Bilder, `.csv`/`.tsv`, bestehende `.qea`/`.xmi`/`.json`/ArchiMate `.xml` | Identisch, zusätzlich Batch-/Stufenlauf (`stufe1`–`stufe4`) mit Pause/Resume und Mehrfachdateien |
 | **Kontextlimit-Schutz** | Kontextprofil (`Standard`, `16k`, `8k`, `4k`), automatisches Chunking, rekursive Halbierung, `localStorage`-Checkpoint | `--kontext-tokens`, dynamische Regelwerk-Kompression (~80 % weniger Tokens), rekursive Halbierung, Stufenlauf |
 | **Nachbearbeitung** | Explorer, Graph, QS, Diff & Undo, Auto-Repair-Vorschau, Chat with Data, Weiterbau per Sprache | Identisch in WebUI (`eam-ai serve`), CLI, Open WebUI (Tool & Pipe) sowie Stdlib-MCP (`eam-ai mcp`) |
-| **Datenschutz** | 100 % lokal im Browser; Netz nur zur selbst gewählten KI-API (oder komplett lokal z. B. Ollama) | 100 % on-prem / air-gapped möglich; keine externen `pip`-Abhängigkeiten |
+| **Datenschutz** | 100 % lokal im Browser; Netz nur zur selbst gewählten KI-API (oder lokal z. B. Ollama) | 100 % on-prem / air-gapped möglich; keine externen `pip`-Abhängigkeiten |
 
-> **Merksatz für die Session:** *Die **HTML-Variante** ist der sofort startbare Einzelplatz ohne Installation. Die **Python-Variante** ist derselbe Workflow für große Quellen, Teams, Automatisierung, Docker und Open WebUI.*
+Die **HTML-Variante** deckt den sofort startbaren Einzelplatz ohne Installation ab. Die **Python-Variante** bietet denselben Workflow für große Quellen, Teams, Automatisierung, Docker und Open WebUI.
 
 ---
 
-## 3. Teil 1: EAM AI Suite (HTML) im Detail
+## 3. EAM AI Suite (HTML)
 
 ### 3.1 Bereitstellung & Start
 - **Direkt im Browser (ohne Download):** `https://mitchel85.github.io/EAM-Toolfamilie/eam-ai-suite/`
 - **Offline-Einzeldatei:** `EAM-AI-Suite.html` (enthält HTML, CSS, JS, SQLite-WASM und MDG-Engine in einer Datei — kein Nachladen aus dem Internet).
 - **SharePoint / IIS:** `EAM-AI-Suite.aspx` (identische Anwendung mit UTF-8-BOM für SharePoint-Dokumentbibliotheken).
 
-### 3.2 Der Arbeitsablauf in der Oberfläche
+### 3.2 Arbeitsablauf in der Oberfläche
 1. **Einstieg wählen:**
-   - **`🆕 Architektur neu bauen`**: Startet schlank ohne vorgefertigte Diagrammsichten (reine Modellsubstanz: Pakete, Elemente, Beziehungen, Tags, GUIDs).
+   - **`🆕 Architektur neu bauen`**: Startet ohne vorgefertigte Diagrammsichten (reine Modellsubstanz: Pakete, Elemente, Beziehungen, Tags, GUIDs).
    - **`🖼️ Architektur mit Sichten bauen`**: Legt zusätzlich die 52 ADMBw-Sichten vorab an.
    - **Bestandsmodell öffnen**: Bestehende `.qea`, `.xmi`, `.json` oder ArchiMate-`.xml` laden, um sie zu prüfen, zu befragen oder per Sprache weiterzubauen.
 2. **Regelwerk & Startpaket (Stufen 1 & 2):**
@@ -73,9 +71,9 @@ Diese Tabelle eignet sich ideal als Übergangsfolie, um klar zu machen, **wann w
 
 ---
 
-## 4. Teil 2: EAM AI Suite Python (`eam-ai`) — Vier Betriebsarten aus einem Kern
+## 4. EAM AI Suite Python (`eam-ai`) — Vier Betriebsarten aus einem Kern
 
-Der Python-Kern (`packages/core`) benötigt **keine externen `pip`-Pakete** — er nutzt ausschließlich die Python-Standardbibliothek (`sqlite3`, `xml.etree.ElementTree`, `json`, `zipfile`, `http.server`, `urllib`). Dadurch läuft er überall identisch: vom Laptop über Air-Gapped-Server bis in einen fremden Open-WebUI-Host.
+Der Python-Kern (`packages/core`) benötigt **keine externen `pip`-Pakete** — er nutzt ausschließlich die Python-Standardbibliothek (`sqlite3`, `xml.etree.ElementTree`, `json`, `zipfile`, `http.server`, `urllib`). Dadurch läuft er vom Laptop über Air-Gapped-Server bis in einen Open-WebUI-Host ohne externe Abhängigkeiten.
 
 ```mermaid
 flowchart TD
@@ -88,14 +86,14 @@ flowchart TD
 
 ### 4.1 Variante 1 — Python CLI, WebUI & Stdlib-MCP (`eam-ai-suite-python.zip`)
 
-**Installation (30 Sekunden):**
+**Installation:**
 ```bash
 unzip eam-ai-suite-python.zip
 pip install ./eam-ai-suite-python
 eam-ai --help
 ```
 
-**Die wichtigsten Befehle nach Lebenszyklus:**
+**Befehlsreferenz nach Lebenszyklus:**
 
 | Phase | Befehl | Zweck |
 |---|---|---|
@@ -116,14 +114,14 @@ eam-ai --help
 
 ### 4.2 Variante 2 — Docker-Container (`ghcr.io/mitchel85/eam-toolfamilie:latest`)
 
-Ideal für Teams oder Server ohne lokale Python-Einrichtung:
+Fertiger Webdienst ohne lokale Python-Installation:
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/mitchel85/eam-toolfamilie:latest
 ```
 - Startet direkt die vollständige WebUI (`eam-ai serve`) samt mitgeliefertem Regelwerk (`knowledge/regelwerk.json` + aktuelle MDG-XML).
-- **Entkoppelte Timeouts:** Gesamt-Laufzeitlimit (Default 1800 s = 30 Min.) ist sauber vom HTTP-Timeout je Einzelcharge (120 s) getrennt.
-- **Sicherheit:** Upload-Grenze, isolierte Job-Verzeichnisse mit TTL, API-Keys gehen ausschließlich über Prozessumgebung (nie in Logs/CLI).
-- **Immer aktuell:** Baut bei jedem grünen Push auf `main` automatisch neu (`:latest`, `:main`, `:v<version>`, `:sha-...`).
+- **Entkoppelte Timeouts:** Gesamt-Laufzeitlimit (Default 1800 s = 30 Min.) ist vom HTTP-Timeout je Einzelcharge (120 s) getrennt.
+- **Sicherheit:** Upload-Grenze, isolierte Job-Verzeichnisse mit TTL, API-Keys gehen ausschließlich über die Prozessumgebung (nie in Logs oder CLI-Argumenten).
+- **Automatische Aktualisierung:** Baut bei jedem grünen Push auf `main` neu (`:latest`, `:main`, `:v<version>`, `:sha-...`).
 
 ---
 
@@ -136,15 +134,15 @@ Für Umgebungen, in denen Open WebUI neben dem GHCR-Container (oder lokalem `eam
 | `eam_ai_suite_openwebui.py` | *Workspace → Tools* | Dual-Mode (`mode="http"` oder `mode="local"`): 8 Werkzeuge (`build_architecture`, `validate_and_qs`, `diff_architectures`, `repair_architecture`, `edit_architecture`, `undo_architecture`, `ask_architecture`, `convert_architecture`) |
 | `eam_ai_suite_pipe.py` | *Workspace → Functions* | Eigenes wählbares Modell **„EAM AI Suite (7-Stufen-Architekt)“** mit Live-Fortschritt, Download-Links und Folgekommandos (`frage`, `aendere`, `diff`, `repair`, `undo`) |
 | `eam_ai_suite_skill.md` | *Workspace → Skills* | Verbindlicher Leitfaden für das LLM (erst prüfen, Repair zuerst als Vorschau, Quellen nennen) |
-| `docker-compose.openwebui.yml` | Docker Compose | 1-Befehl-Stack: Open WebUI + `ghcr.io/mitchel85/eam-toolfamilie:latest` im internen Netz |
+| `docker-compose.openwebui.yml` | Docker Compose | Startet Open WebUI + `ghcr.io/mitchel85/eam-toolfamilie:latest` im internen Netz |
 
 ---
 
 ### 4.4 Variante 4 — Open WebUI Standalone ohne Container (`EAM-AI-Suite-OpenWebUI-Standalone.zip`)
 
-> **Das Highlight für restriktive Zielhosts:** Entwickelt für Umgebungen, in denen man **nur Open-WebUI-Funktionen und Skills importieren**, aber **keine Docker-Container deployen** und kein `pip install` ausführen kann (auch komplett **air-gapped**).
+Für Zielhosts, auf denen **nur Open-WebUI-Funktionen und Skills importiert**, aber **keine Docker-Container deployt** und kein `pip install` ausgeführt werden können (auch komplett **air-gapped**).
 
-- **Wie es technisch funktioniert:** Der gesamte Python-Kern (`packages/core`), der MDG-Parser (`mdg_parser.py`) und das aktuelle Regelwerk (`regelwerk.json` + MDG-XML) sind deterministisch komprimiert (ZIP + Base64) direkt in der `.py`-Datei eingebettet.
+- **Funktionsweise:** Der gesamte Python-Kern (`packages/core`), der MDG-Parser (`mdg_parser.py`) und das aktuelle Regelwerk (`regelwerk.json` + MDG-XML) sind deterministisch komprimiert (ZIP + Base64) direkt in der `.py`-Datei eingebettet.
 - Beim ersten Aufruf entpackt sich die Laufzeitumgebung einmalig atomar ins Cache-Verzeichnis und startet einen **internen Loopback-Dienst (`127.0.0.1:<freier Port>`)** im eigenen Python-Prozess von Open WebUI — von außen unerreichbar, ohne Port-Konflikte, ohne Root-Rechte.
 - **Enthaltene Dateien:**
   - `eam_ai_suite_openwebui_standalone.py` (*Workspace → Tools*, inkl. `export_artifact` für Host-Export oder Base64-Ausgabe)
@@ -153,9 +151,7 @@ Für Umgebungen, in denen Open WebUI neben dem GHCR-Container (oder lokalem `eam
 
 ---
 
-## 5. ArchiMate 3.2 — Klare Einordnung für die Diskussion
-
-In Websessions kommt fast immer die Frage: *„Kann das auch ArchiMate?“* — hier die ehrliche, saubere Antwort:
+## 5. ArchiMate 3.2 — Einordnung
 
 | Was funktioniert | Bewusste Grenzen |
 |---|---|
@@ -165,44 +161,30 @@ In Websessions kommt fast immer die Frage: *„Kann das auch ArchiMate?“* — 
 
 ---
 
-## 6. Nachhaltige Synchronität aller Artefakte
+## 6. Automatische Synchronität aller Artefakte
 
-Ein starkes Argument für IT-Betrieb und Qualitätssicherung: **Keine manuell gepflegten Kopien.**
 - **Ein-Quellen-Regel (CI-erzwungen):** Genau ein MDG-Parser (`packages/rules/mdg_parser.py`), eine Wissensbasis (`knowledge/`), geprüft durch `check_single_source.py`, `propagate.py --check` und `verify_graph.py`.
 - **Vollautomatischer Sync bei jedem grünen Push auf `main`:**
-  1. `_build.yml` prüft alles, baut alle HTML-/ASPX-Apps, Python-ZIPs und Open-WebUI-Standalone-Dateien und fährt sämtliche Tests inkl. EA-Öffnungstest (`ea_check.py`).
+  1. `_build.yml` prüft alle Regeln, baut alle HTML-/ASPX-Apps, Python-ZIPs und Open-WebUI-Standalone-Dateien und führt sämtliche Tests inkl. EA-Öffnungstest (`ea_check.py`) aus.
   2. `release.yml` synchronisiert das GitHub-Release (`EAM Toolfamilie v<version>` / `releases/latest/download/*` + `SHA256SUMS`).
   3. `pages.yml` deployed `https://mitchel85.github.io/EAM-Toolfamilie/` (Startseite + alle 5 Browser-Apps + MDG).
   4. `container.yml` pusht `ghcr.io/mitchel85/eam-toolfamilie:latest`, `:main` und `:v<version>`.
 
 ---
 
-## 7. Regieplan für deine Websession (30–45 Minuten)
+## 7. Häufige Fragen (FAQ)
 
-| Zeit | Block | Was du zeigst & sagst |
-|---|---|---|
-| **00–05 Min.** | **Problem & Vision** | Zeige `https://mitchel85.github.io/EAM-Toolfamilie/`. Botschaft: *Prosa/Handbuch rein → MDG-geprüftes `.qea`-Modell raus. Regelwerk ist Daten (MDG-XML), nicht Code. Läuft mit und ohne KI.* |
-| **05–15 Min.** | **Live-Demo: HTML AI Suite** | Öffne `EAM-AI-Suite.html` im Browser. 1) Kurze Fachprosa eingeben (oder kleines Bestandsmodell laden). 2) Kontextprofil (`4k`/`8k`/`16k`) kurz zeigen. 3) Modell bauen → **Explorer/Graph** → **`⚡ QS-Prüfung`** → Klick auf **`source_ref`** (Sprung zum Originalabsatz!) → **`🔧 Auto-Repair-Vorschau`** → **`🔀 Diff & Undo`** → Export als `.qea`. |
-| **15–22 Min.** | **Übergang: Warum Python?** | Zeige die Vergleichstabelle (Kapitel 2) und den Abschnitt **„EAM AI Suite Python“** auf GitHub Pages: *Was, wenn das Pflichtenheft 150 Seiten hat, im Team gearbeitet wird oder das Ganze in CI/CD bzw. Open WebUI laufen soll?* |
-| **22–32 Min.** | **Live-Demo: Python-Varianten** | 1) **CLI / WebUI:** `eam-ai serve` oder `docker run ... ghcr.io/mitchel85/eam-toolfamilie:latest` öffnen (zeigt identische Pipeline + Live-Viewer + Chat + Diff + Undo). 2) **Stufenlauf** (`stufe1`–`stufe4`) für große Quellen kurz erklären. 3) **Open WebUI:** Unterschied zwischen Variante 3 (mit Container) und **Variante 4 (Standalone ohne Container)** erklären — besonders relevant für behördliche/restriktive Hosts! |
-| **32–37 Min.** | **ArchiMate & Qualitätssicherung** | Kurze, ehrliche Einordnung von ArchiMate 3.2 (Kapitel 5) + Hinweis auf `ea_check.py` (EA-Öffnungstest) und automatische CI-Synchronität. |
-| **37–45 Min.** | **Q&A** | Offene Fragen (Spickzettel siehe Kapitel 8). |
+**Gehen interne Dokumente oder Modelle in die Cloud?**
+> Nein, standardmäßig nicht. Die HTML-Suite arbeitet lokal im Browser; die Python-Suite läuft on-prem, im eigenen Docker-Container oder als autarke Open-WebUI-Standalone-Datei. Nur wenn ausdrücklich ein KI-Backend konfiguriert wird, geht der ausgewählte Textabschnitt dorthin — das kann auch ein **lokales Modell** (Ollama, vLLM, interne Open-WebUI-Instanz) sein.
 
----
+**Funktioniert das auch mit kleinen lokalen Modellen (z. B. 8k-Kontext)?**
+> Ja. Beide Pipelines nutzen automatisches Chunking, dynamische Regelwerk-Kompression (~80 % weniger Tokens), rekursive Halbierung bei Token-Limits sowie in Python den unterbrechbaren Stufenlauf (`stufe1`–`stufe4`).
 
-## 8. Q&A-Spickzettel für typische Rückfragen
-
-**1. „Gehen unsere internen Dokumente oder Modelle in die Cloud?“**
-> Nein, standardmäßig nicht. Die HTML-Suite arbeitet komplett lokal im Browser; die Python-Suite läuft on-prem, im eigenen Docker-Container oder als autarke Open-WebUI-Standalone-Datei. Nur wenn du ausdrücklich ein KI-Backend konfigurierst, geht der ausgewählte Textabschnitt dorthin — und das kann genauso ein **lokales Modell** (Ollama, vLLM, interne Open-WebUI-Instanz) sein.
-
-**2. „Funktioniert das auch mit kleinen lokalen Modellen (z. B. 8k-Kontext)?“**
-> Ja. Beide Pipelines sind gezielt dafür gebaut: automatisches Chunking, dynamische Regelwerk-Kompression (~80 % weniger Tokens), rekursive Halbierung bei Token-Limits sowie in Python der unterbrechbare Stufenlauf (`stufe1`–`stufe4`).
-
-**3. „Öffnet Sparx Enterprise Architect die erzeugte `.qea` wirklich sauber?“**
+**Öffnet Sparx Enterprise Architect die erzeugten `.qea`-Dateien fehlerfrei?**
 > Ja. Jede erzeugte `.qea` ist eine vollständige EA-SQLite-Datenbank inklusive `t_object`, `t_connector`, `t_package`, `t_objectproperties`, `t_xref` und korrekten GUIDs. In der CI läuft zusätzlich bei jedem Build ein automatischer EA-Integritätstest (`ea_check.py`).
 
-**4. „Sind wir an ADMBw gebunden?“**
-> Nein. ADMBw ist nur die mitgelieferte Referenz-MDG. Du kannst jede eigene Sparx-EA-MDG-XML laden — Stereotypen, Metaklassen, erlaubte Kanten, Tags und Viewpoints werden dynamisch daraus gelesen.
+**Ist die Suite an ADMBw gebunden?**
+> Nein. ADMBw ist die mitgelieferte Referenz-MDG. Jede eigene Sparx-EA-MDG-XML kann geladen werden — Stereotypen, Metaklassen, erlaubte Kanten, Tags und Viewpoints werden dynamisch daraus gelesen.
 
-**5. „Wir dürfen auf unserem Zielsystem keine Docker-Container betreiben — sind wir bei Open WebUI raus?“**
-> Nein — genau dafür gibt es die **4. Variante (Open WebUI Standalone)**: eine einzelne `.py`-Datei ohne Docker, ohne `pip` und ohne Internetzugang, die sich direkt in *Workspace → Tools* oder *Workspace → Functions* importieren lässt.
+**Was tun, wenn auf dem Zielsystem keine Docker-Container betrieben werden dürfen?**
+> Dafür gibt es die **4. Variante (Open WebUI Standalone)**: eine einzelne `.py`-Datei ohne Docker, ohne `pip` und ohne Internetzugang, die sich direkt in *Workspace → Tools* oder *Workspace → Functions* importieren lässt.
