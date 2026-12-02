@@ -1,6 +1,6 @@
 # EAM AI Suite — Dokumentation (HTML & Python)
 
-Vollständige Übersicht der **EAM AI Suite (HTML)** und der **EAM AI Suite Python (`eam-ai`)** inklusive aller vier Python-Betriebsarten, Architektur-Einordnung, Befehlsreferenz und häufiger Fragen.
+Vollständige Übersicht der **EAM AI Suite (HTML)** und der **EAM AI Suite Python (`eam-ai`)** inklusive aller drei Python-Betriebsarten, Architektur-Einordnung, Befehlsreferenz und häufiger Fragen.
 
 ---
 
@@ -11,7 +11,7 @@ Die **EAM AI Suite** überführt fachliche Beschreibungen — Prosa, Handbücher
 ### Leitprinzipien
 1. **Technologie ist Daten, kein Code:** Kein Metamodell ist fest verdrahtet. Jede Sparx-EA-MDG-XML (Referenz: **ADMBw / NAF 4 / UAF**, offen für beliebige eigene MDGs) wird dynamisch eingelesen.
 2. **Mit und ohne KI einsetzbar:** Die KI unterstützt beim Extrahieren aus unstrukturierten Quellen und beim Weiterbau per Sprache. **Prüfen, Vergleichen, Reparieren, Konvertieren und Exportieren** laufen deterministisch und regelbasiert.
-3. **Keine Herstellerbindung, flexible Betriebsarten:** Läuft als einzelne HTML-Datei lokal im Browser, als SharePoint-ASPX, als abhängigkeitsfreie Python-CLI/WebUI, als Docker-Container oder direkt in **Open WebUI** (auch ohne Container).
+3. **Keine Herstellerbindung, flexible Betriebsarten:** Läuft als einzelne HTML-Datei lokal im Browser, als SharePoint-ASPX, als abhängigkeitsfreie Python-CLI/WebUI, als Docker-Container oder über **Open WebUI** (Tool, Pipe & Skill).
 
 ```mermaid
 flowchart LR
@@ -28,8 +28,8 @@ flowchart LR
 
 | Kriterium | EAM AI Suite (HTML) | EAM AI Suite Python (`eam-ai`) |
 |---|---|---|
-| **Auslieferung** | 1 HTML-Datei (`EAM-AI-Suite.html`), SharePoint `.aspx`, oder direkt auf GitHub Pages | 4 Varianten: Python-ZIP (CLI/WebUI), Docker-Container (GHCR), Open WebUI (Dual-Mode), Open WebUI Standalone |
-| **Installation** | **Keine** — herunterladen, öffnen, läuft im Browser | Python 3.10+ (nur Standardbibliothek) oder Docker oder Import einer `.py`-Datei in Open WebUI |
+| **Auslieferung** | 1 HTML-Datei (`EAM-AI-Suite.html`), SharePoint `.aspx`, oder direkt auf GitHub Pages | 3 Varianten: Python-ZIP (CLI/WebUI), Docker-Container (GHCR), Open WebUI (Tool, Pipe & Skill) |
+| **Installation** | **Keine** — herunterladen, öffnen, läuft im Browser | Python 3.10+ (nur Standardbibliothek) oder Docker |
 | **Typischer Einsatz** | Einzelplatz, Workshop, schnelle Prototypen, SharePoint/IIS, lokale Arbeit ohne Admin-Rechte | Große Handbücher/Pflichtenhefte, Team-Server, CI/CD, Automatisierung, MCP-Anbindung, Open WebUI |
 | **Eingaben** | Text, Markdown, `.docx`, `.pdf`, Bilder, `.csv`/`.tsv`, bestehende `.qea`/`.xmi`/`.json`/ArchiMate `.xml` | Identisch, zusätzlich Batch-/Stufenlauf (`stufe1`–`stufe4`) mit Pause/Resume und Mehrfachdateien |
 | **Kontextlimit-Schutz** | Kontextprofil (`Standard`, `16k`, `8k`, `4k`), automatisches Chunking, rekursive Halbierung, `localStorage`-Checkpoint | `--kontext-tokens`, dynamische Regelwerk-Kompression (~80 % weniger Tokens), rekursive Halbierung, Stufenlauf |
@@ -71,9 +71,9 @@ Die **HTML-Variante** deckt den sofort startbaren Einzelplatz ohne Installation 
 
 ---
 
-## 4. EAM AI Suite Python (`eam-ai`) — Vier Betriebsarten aus einem Kern
+## 4. EAM AI Suite Python (`eam-ai`) — Drei Betriebsarten aus einem Kern
 
-Der Python-Kern (`packages/core`) benötigt **keine externen `pip`-Pakete** — er nutzt ausschließlich die Python-Standardbibliothek (`sqlite3`, `xml.etree.ElementTree`, `json`, `zipfile`, `http.server`, `urllib`). Dadurch läuft er vom Laptop über Air-Gapped-Server bis in einen Open-WebUI-Host ohne externe Abhängigkeiten.
+Der Python-Kern (`packages/core`) benötigt **keine externen `pip`-Pakete** — er nutzt ausschließlich die Python-Standardbibliothek (`sqlite3`, `xml.etree.ElementTree`, `json`, `zipfile`, `http.server`, `urllib`).
 
 ```mermaid
 flowchart TD
@@ -81,7 +81,6 @@ flowchart TD
     Core --> V1["1. Python CLI & WebUI\neam-ai-suite-python.zip\nTerminal, Batch, Stufen 1-4, MCP"]
     Core --> V2["2. Docker-Container (GHCR)\nghcr.io/mitchel85/eam-toolfamilie:latest\nFertiger Webdienst + API"]
     Core --> V3["3. Open WebUI (Dual-Mode)\nEAM-AI-Suite-OpenWebUI.zip\nTool + Pipe + Skill + Docker Compose"]
-    Core --> V4["4. Open WebUI Standalone\nEAM-AI-Suite-OpenWebUI-Standalone.zip\nZero-Container, Zero-pip, Air-Gapped"]
 ```
 
 ### 4.1 Variante 1 — Python CLI, WebUI & Stdlib-MCP (`eam-ai-suite-python.zip`)
@@ -138,19 +137,6 @@ Für Umgebungen, in denen Open WebUI neben dem GHCR-Container (oder lokalem `eam
 
 ---
 
-### 4.4 Variante 4 — Open WebUI Standalone ohne Container (`EAM-AI-Suite-OpenWebUI-Standalone.zip`)
-
-Für Zielhosts, auf denen **nur Open-WebUI-Funktionen und Skills importiert**, aber **keine Docker-Container deployt** und kein `pip install` ausgeführt werden können (auch komplett **air-gapped**).
-
-- **Funktionsweise:** Der gesamte Python-Kern (`packages/core`), der MDG-Parser (`mdg_parser.py`) und das aktuelle Regelwerk (`regelwerk.json` + MDG-XML) sind deterministisch komprimiert (ZIP + Base64) direkt in der `.py`-Datei eingebettet.
-- Beim ersten Aufruf entpackt sich die Laufzeitumgebung einmalig atomar ins Cache-Verzeichnis und startet einen **internen Loopback-Dienst (`127.0.0.1:<freier Port>`)** im eigenen Python-Prozess von Open WebUI — von außen unerreichbar, ohne Port-Konflikte, ohne Root-Rechte.
-- **Enthaltene Dateien:**
-  - `eam_ai_suite_openwebui_standalone.py` (*Workspace → Tools*, inkl. `export_artifact` für Host-Export oder Base64-Ausgabe)
-  - `eam_ai_suite_pipe_standalone.py` (*Workspace → Functions*, Modell *„EAM AI Suite Standalone (7-Stufen-Architekt, ohne Container)“* inkl. `export <datei>`)
-  - `eam_ai_suite_skill.md` (*Workspace → Skills*)
-
----
-
 ## 5. ArchiMate 3.2 — Einordnung
 
 | Was funktioniert | Bewusste Grenzen |
@@ -165,7 +151,7 @@ Für Zielhosts, auf denen **nur Open-WebUI-Funktionen und Skills importiert**, a
 
 - **Ein-Quellen-Regel (CI-erzwungen):** Genau ein MDG-Parser (`packages/rules/mdg_parser.py`), eine Wissensbasis (`knowledge/`), geprüft durch `check_single_source.py`, `propagate.py --check` und `verify_graph.py`.
 - **Vollautomatischer Sync bei jedem grünen Push auf `main`:**
-  1. `_build.yml` prüft alle Regeln, baut alle HTML-/ASPX-Apps, Python-ZIPs und Open-WebUI-Standalone-Dateien und führt sämtliche Tests inkl. EA-Öffnungstest (`ea_check.py`) aus.
+  1. `_build.yml` prüft alle Regeln, baut alle HTML-/ASPX-Apps, Python-ZIPs und Open-WebUI-Pakete und führt sämtliche Tests inkl. EA-Öffnungstest (`ea_check.py`) aus.
   2. `release.yml` synchronisiert das GitHub-Release (`EAM Toolfamilie v<version>` / `releases/latest/download/*` + `SHA256SUMS`).
   3. `pages.yml` deployed `https://mitchel85.github.io/EAM-Toolfamilie/` (Startseite + alle 5 Browser-Apps + MDG).
   4. `container.yml` pusht `ghcr.io/mitchel85/eam-toolfamilie:latest`, `:main` und `:v<version>`.
@@ -175,7 +161,7 @@ Für Zielhosts, auf denen **nur Open-WebUI-Funktionen und Skills importiert**, a
 ## 7. Häufige Fragen (FAQ)
 
 **Gehen interne Dokumente oder Modelle in die Cloud?**
-> Nein, standardmäßig nicht. Die HTML-Suite arbeitet lokal im Browser; die Python-Suite läuft on-prem, im eigenen Docker-Container oder als autarke Open-WebUI-Standalone-Datei. Nur wenn ausdrücklich ein KI-Backend konfiguriert wird, geht der ausgewählte Textabschnitt dorthin — das kann auch ein **lokales Modell** (Ollama, vLLM, interne Open-WebUI-Instanz) sein.
+> Nein, standardmäßig nicht. Die HTML-Suite arbeitet lokal im Browser; die Python-Suite läuft on-prem, lokal oder im eigenen Docker-Container. Nur wenn ausdrücklich ein KI-Backend konfiguriert wird, geht der ausgewählte Textabschnitt dorthin — das kann auch ein **lokales Modell** (Ollama, vLLM, interne Open-WebUI-Instanz) sein.
 
 **Funktioniert das auch mit kleinen lokalen Modellen (z. B. 8k-Kontext)?**
 > Ja. Beide Pipelines nutzen automatisches Chunking, dynamische Regelwerk-Kompression (~80 % weniger Tokens), rekursive Halbierung bei Token-Limits sowie in Python den unterbrechbaren Stufenlauf (`stufe1`–`stufe4`).
@@ -185,6 +171,3 @@ Für Zielhosts, auf denen **nur Open-WebUI-Funktionen und Skills importiert**, a
 
 **Ist die Suite an ADMBw gebunden?**
 > Nein. ADMBw ist die mitgelieferte Referenz-MDG. Jede eigene Sparx-EA-MDG-XML kann geladen werden — Stereotypen, Metaklassen, erlaubte Kanten, Tags und Viewpoints werden dynamisch daraus gelesen.
-
-**Was tun, wenn auf dem Zielsystem keine Docker-Container betrieben werden dürfen?**
-> Dafür gibt es die **4. Variante (Open WebUI Standalone)**: eine einzelne `.py`-Datei ohne Docker, ohne `pip` und ohne Internetzugang, die sich direkt in *Workspace → Tools* oder *Workspace → Functions* importieren lässt.
