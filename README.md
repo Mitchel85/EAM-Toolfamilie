@@ -9,6 +9,8 @@ je eine Karte mit Zweck, Download und Direktlink. Ein Klick lädt die Datei; sie
 sich anschließend im Browser. Viele HTML-Werkzeuge laufen dort auch ohne Herunterladen
 direkt im Browser.
 
+**Ausführliche Dokumentation & Websession-Leitfaden (HTML & Python):** [docs/EAM-AI-SUITE-DOKUMENTATION.md](docs/EAM-AI-SUITE-DOKUMENTATION.md)
+
 ## Der Ablauf — und welches Werkzeug ihn trägt
 
 Eine Architektur entsteht in einem festen Prozess. Jeder Schritt hat sein Werkzeug; Daten
