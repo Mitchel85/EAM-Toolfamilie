@@ -32,16 +32,8 @@ Modelle zusammenfinden.
 
 ### Metamodelle & Formate: NAF 4 / UAF vs. ArchiMate 3.2
 
-Wichtige Abgrenzung zwischen **Dateiformat** und **Metamodell** — kurz & klar:
-
-- **Kern-Metamodell (NAF 4 / UAF, Standard-MDG: ADMBw, offen für eigene MDG-XMLs):** Die nativen Formate **`.qea`**, **`.xmi` (UML 2.x/1.3)** und **`.json`** transportieren dasselbe Metamodell und lassen sich verlustfrei ineinander konvertieren.
-- **ArchiMate 3.2 — Was die Pipeline kann:**
-  - *NAF 4 / UAF → ArchiMate 3.2 exportieren:* Deterministische Projektion gemäß **NAFv4.1-ArchiMate-Guide** (dokumentierte Mapping-Tabelle in `packages/core/archimate_writer.py`); im Python-Kern (`eam-ai archimate`) geprüft gegen die **ArchiMate-3.2-Beziehungsmatrix** (`relationships.xml` aus Archi, EPL-2.0) inkl. Näherungsreport (Browser: vereinfachte Projektion ohne Matrixprüfung).
-  - *Bestehende ArchiMate-3.2-Modelle einlesen & nativ prüfen:* `eam-ai archimate-check`, MCP-Analyzer **und beide Browser-Suiten (`EAMMDG.validateArchimate`)** prüfen nativ gegen die offizielle **ArchiMate-3.2-Beziehungsmatrix** (61 Konzepte, 7 Schichten, offene Referenzen, Waisen) — **ohne** NAFv4/UAF-MDG-Fehlalarme.
-  - *Verlustfreier Rückweg für eigene Exporte:* Dateien aus dem eigenen Exporter (mit eingebetteten Metadaten-Properties) lassen sich verlustfrei zurück in `.qea`/IR lesen.
-- **ArchiMate 3.2 — Was die Pipeline nicht kann:**
-  - *Kein nativer KI-Modellbau in ArchiMate 3.2:* Die KI baut NAF 4 / UAF (bzw. die geladene MDG); ArchiMate entsteht erst beim Export als Projektion.
-  - *Keine automatische 1:1-Übersetzung „fremdes ArchiMate → NAF 4 / UAF“* und *keine verlustfreie 1:1-Gleichheit* zwischen UAF und ArchiMate (z. B. UAF-Ports/Parts, Default-Schichten, Viewpoints).
+- **Kern-Metamodell (NAF 4 / UAF, Standard-MDG: ADMBw, offen für eigene MDG-XMLs):** `.qea`, `.xmi` (UML 2.x/1.3) und `.json` transportieren dasselbe Metamodell und lassen sich verlustfrei ineinander konvertieren.
+- **ArchiMate 3.2 (`.xml`, Brücken- & Prüf-Format):** Deterministische Export-Projektion gemäß NAFv4.1-ArchiMate-Guide (`packages/core/archimate_writer.py`) inkl. Näherungsreport und verlustfreiem Rückweg für eigene Exporte. Bestehende ArchiMate-3.2-Modelle werden über `eam-ai archimate-check`, MCP und beide Browser-Suiten (`EAMMDG.validateArchimate`) nativ gegen die offizielle **ArchiMate-3.2-Beziehungsmatrix** (61 Konzepte, 7 Schichten) geprüft — ohne NAFv4/UAF-Fehlalarme. Kein nativer KI-Modellbau in ArchiMate und keine automatische 1:1-Übersetzung fremder ArchiMate-Modelle nach NAF 4 / UAF.
 
 ## Die Werkzeuge im Vergleich
 
@@ -62,28 +54,23 @@ analysiert, validiert und bearbeitet** sie (bewusst ohne KI), der **EAM Analyzer
 in Open WebUI bzw. MCP), der **ADMBw Extraktor** liefert das Regelwerk und **BPMN Studio**
 arbeitet an Prozessen.
 
-**Abgrenzung.** Die HTML-Werkzeuge sind eigenständige Einzeldateien mit eigenem
-Quellstand — es gibt keinen gemeinsamen UI-Kern. Die gemeinsame MDG- und Format-Schicht
-liegt kanonisch in `vendor/eam-mdg.js` bzw. `vendor/eam-formats.js`. Der EAM Analyzer
-arbeitet direkt auf `.qea`, `.xmi`, ArchiMate-`.xml` und `.json`.
-
 ### Bewusste Grenzen — was die Toolfamilie nicht kann
 
 Transparenz schafft Vertrauen — diese Dinge sind bewusst **nicht** Teil der EAM Tool-Familie:
 
-- **Kein Mehrbenutzer-Repository-Server:** Es gibt kein Live-Locking, kein RBAC/Rechtemanagement und keine zentrale Mandanten-Datenbank (wie z. B. Sparx Pro Cloud Server, LeanIX oder Alfabet). Modelle bleiben portabel als Dateien (`.qea`/`.xmi`/`.json`); Zusammenarbeit läuft über Git, `eam-ai merge` und `eam-ai diff`.
-- **Kein WYSIWYG-Diagramm-Zeichenbrett:** Diagramme werden deterministisch nach MDG, Leitfaden oder Model Wizard erzeugt (max. 30 Elemente je Sicht). Freies grafisches Layouting, manuelles Kanten-Routing oder Druck-Feinschliff bleiben bei Bedarf im Desktop-Modellierungswerkzeug (z. B. Sparx EA).
-- **Keine Portfolio-/Governance-Suite:** Keine mehrstufigen Freigabe-Workflows, kein Kosten-/Budget-Management, kein Zeitachsen-Portfolio-Server und keine automatische CMDB-/Infrastruktur-Discovery.
-- **Kein Neo4j-Server & kein nativer ArchiMate-KI-Bau:** Die Abfragekonsole bietet bewusst volles **Read-Only-SQL (SQLite)** plus ein abhängigkeitsfreies **Cypher-Subset** ohne externen Graphdatenbank-Server. Die KI baut NAF 4 / UAF (bzw. die geladene MDG); ArchiMate 3.2 entsteht beim Export als Projektion (und lässt sich nativ gegen die ArchiMate-3.2-Matrix prüfen).
-- **Keine automatische Fachabnahme:** KI-gestützte Extraktion und Prompt-Weiterbau beschleunigen die Modellierung, ersetzen aber keine fachliche Prüfung — deshalb sind MDG-Validierung, Sichten-/Leitfaden-QS, klickbare Quellbelege (`source_ref`) und Diff fester Bestandteil des Ablaufs.
+- **Kein Mehrbenutzer-Repository-Server:** Kein Live-Locking, kein RBAC und keine zentrale Mandanten-Datenbank (wie Sparx Pro Cloud Server, LeanIX oder Alfabet). Modelle bleiben portabel als Dateien (`.qea`/`.xmi`/`.json`); Zusammenarbeit läuft über Git, `eam-ai merge` und `eam-ai diff`.
+- **Kein WYSIWYG-Diagramm-Zeichenbrett:** Diagramme werden deterministisch nach MDG, Leitfaden oder Model Wizard erzeugt (max. 30 Elemente je Sicht). Freies grafisches Layouting oder Druck-Feinschliff bleiben bei Bedarf im Desktop-Werkzeug (z. B. Sparx EA).
+- **Keine Portfolio-/Governance-Suite:** Keine Freigabe-Workflows, kein Budget-/Zeitachsen-Server und keine automatische CMDB-Discovery.
+- **Kein Neo4j-Server & kein nativer ArchiMate-KI-Bau:** Abfragen laufen direkt über Read-Only-SQL (SQLite) und ein abhängigkeitsfreies Cypher-Subset ohne externen Graphserver; ArchiMate 3.2 ist Export-Projektion und Prüf-Format.
+- **Keine automatische Fachabnahme:** KI beschleunigt Extraktion und Weiterbau, ersetzt aber keine fachliche Prüfung — deshalb sind MDG-Validierung, Sichten-/Leitfaden-QS, Quellbelege (`source_ref`) und Diff fester Bestandteil des Ablaufs.
 
-## Große Architekturen & Schutz vor KI-Kontextlimits (auch für kleine LLMs)
+## Große Architekturen & Schutz vor KI-Kontextlimits
 
-Damit auch umfangreiche Handbücher selbst mit Sprachmodellen mit kleinem Kontextfenster (4k–16k Tokens, z. B. lokale Ollama-/LM-Studio-Modelle) zuverlässig verarbeitet werden, arbeiten beide KI-Pipelines adaptiv und gechunked:
+Auch umfangreiche Handbücher laufen mit kleinen lokalen LLMs (4k–16k Tokens, z. B. Ollama / LM Studio) zuverlässig durch:
 
-- **HTML AI Suite (`part6_ki.js`)**: Wählbares **Kontextprofil** (`Standard`, `16k`, `8k`, `4k`) passt `max_tokens`, Regelwerk-Kompaktheit, Katalog-Limit und Abschnittsgrenze (`ki-charge`, ab 600 Zeichen) automatisch an. Große Eingaben werden über `zerlegeInTeile()` in Abschnitte zerlegt und über `inTeilenHolen()` sequentiell mit `localStorage`-Checkpoint abgearbeitet. Läuft ein Abschnitt in ein Token- oder Kontextlimit (`finish_reason=length` oder HTTP-400-Kontextfehler), halbiert `holeAbschnitt()` ihn automatisch rekursiv bis auf 600 Zeichen und verschmilzt die Teilergebnisse.
-- **Python-Pipeline (`extract.py`, `eam_ai.py`, `webui.py`, `stufen.py`)**: `extract_batched()` teilt große Quellen (inkl. überlanger Einzelabsätze ohne Leerzeilen) in Chargen (`plan_batches`) und deckelt bereits erfasste Elemente über `_bekannte_fuer()` (inkl. Wortstamm-/Token-Treffer). Mit `--kontext-tokens <N>` (auch in `stufe2`, `alle` und in der WebUI wählbar) werden kompaktes Regelwerk (~80 % weniger Prompt-Tokens), dynamisch auf aktive Element-Stereotype gefilterte Konnektor-Regeln, sicheres `max_tokens` (OpenAI-kompatibel), `num_ctx` (Ollama) und passende Chargengrößen automatisch gesetzt — zusätzlich schaltet die Pipeline bei jedem Kontext-/Tokenlimit-Fehler automatisch in den Kompaktmodus und halbiert die Charge rekursiv. In der WebUI (`eam-ai serve` & Docker) ist das Gesamt-Zeitlimit (Default `1800 s` = 30 Min.) sauber vom HTTP-Timeout je Einzelcharge (`120 s`) entkoppelt, sodass mehrstufige Läufe nicht nach 120 s abbrechen. Für sehr große Läufe mit Pause/Resume gibt es zusätzlich den Stufenlauf (`eam-ai stufe1` bis `stufe4` / `alle`).
-- **BPMN Studio (`studio.js`, `packages/bpmn/ki.py`)**: Die Standard-Extraktion im Browser arbeitet deterministisch/regelbasiert ohne LLM-Kontextlimit; zusätzlich zerlegen sowohl der optionale Python-KI-Adapter (`ki.py`) als auch der Browser-KI-Pfad lange Prozesstexte automatisch in überlappende Abschnitte mit rekursiver Halbierung bei `finish_reason=length` bzw. Kontextfehlern.
+- **HTML AI Suite:** Wählbares Kontextprofil (`Standard`, `16k`, `8k`, `4k`), automatisches Chunking mit `localStorage`-Checkpoint und rekursive Abschnittshalbierung bei Token- oder Kontextlimits.
+- **Python-Pipeline (`eam-ai` & WebUI):** Automatisches Batching mit `--kontext-tokens <N>` (~80 % komprimiertes Regelwerk, sichere `max_tokens`/`num_ctx`), automatische Halbierung bei Kontextfehlern, entkoppeltes Gesamt-Zeitlimit in der WebUI (`1800 s` vs. `120 s` je Charge) sowie fortsetzbarer Stufenlauf (`stufe1`–`stufe4`).
+- **BPMN Studio:** Regelbasierte Standard-Extraktion ohne Kontextlimit; optionale KI-Pfade chunken lange Prozesstexte automatisch mit rekursiver Halbierung.
 
 ## Optionale Sichten (Sparx EA MDG, Leitfaden & Model Wizard)
 
@@ -125,13 +112,7 @@ komplettes Paket (Anwendung + Kurzanleitung).
 [RELEASES.md](https://github.com/Mitchel85/EAM-Toolfamilie/releases/latest/download/RELEASES.md) ·
 [SHA256SUMS](https://github.com/Mitchel85/EAM-Toolfamilie/releases/latest/download/SHA256SUMS)
 
-So geht's
-1. Datei herunterladen.
-2. Datei öffnen — sie öffnet sich im Browser.
-3. Die eigene Modell- bzw. MDG-Datei hineinziehen.
-
-`.aspx` ist dieselbe Anwendung für SharePoint/IIS (UTF-8 mit BOM). `.py`-Dateien sind für
-Kommandozeile, Open WebUI oder MCP; sie werden nicht im Browser geöffnet.
+So geht's: Datei herunterladen, im Browser öffnen (`.py`-Dateien sind für CLI, Open WebUI oder MCP) und die eigene Modell- bzw. MDG-Datei hineinziehen.
 
 ## Schnell in den Werkzeugen
 
@@ -143,77 +124,21 @@ pip install ./eam-ai-suite-python
 eam-ai --help
 ```
 
-- `eam-ai build --mdg technologie.xml --text beschreibung.pdf --out modell.qea` — bauen;
-  braucht ein KI-Backend (`--backend openai` oder `ollama`, offline `--backend datei`).
-  Unterstützt `--bild`, Mehrfachdateien sowie alle vier Zielformate (`.qea`, `.xmi`, `.xml`
-  für ArchiMate, `.json`; `--format {qea,xmi,xml,json}` erzwingt das Format).
-- `eam-ai convert --in quelle.xmi --out ziel.qea` — Konvertierung zwischen den nativen
-  NAFv4/UAF-Formaten `.qea`, `.xmi` und `.json` (verlustfrei) sowie Projektion nach
-  ArchiMate 3.2 `.xml` (mit Report über `eam-ai archimate`).
-- `eam-ai validate --in modell.qea --mdg technologie.xml` — Architektur gegen MDG-Regeln
-  (inkl. `AppliesTo`, `metarelationships`, abstrakter Stereotypen, Tags, GUIDs) prüfen.
-- `eam-ai qs --in modell.qea --mdg technologie.xml [--text pflichtenheft.docx] --out qs.json` —
-  kombinierter QS-Lauf (MDG-Validierung, Waisen-Erkennung, Quellbelege, EA-Tabellenprüfung,
-  **Sichten- & Leitfaden-QS** [leere/überfüllte Sichten > 30, Sicht-Waisen, Viewpoint-Treue] sowie
-  prozentuale **Pflichtenheft-/Textabdeckung** über `--text` oder `quellen.json`).
-- `eam-ai query --in modell.qea (--sql "…" | --cypher "…" | --nl "…") [--format table|md|json|csv]` —
-  Read-Only **SQL-Abfragen** (inkl. 7 EAM-Views `v_elements`, `v_connectors`, `v_diagrams`,
-  `v_orphans`, `v_unplaced_elements`, `v_tags`), abhängigkeitsfreies **Cypher-Subset** (`MATCH … RETURN …`)
-  oder **KI-gestützte Text-to-Query-Übersetzung** (`--nl`). Auch in der WebUI (`serve`) und in der
-  HTML EAM AI Suite im Fragen-Tab verfügbar.
-- `eam-ai diff --alt v1.qea --neu v2.qea [--mdg technologie.xml] --format md` — semantischer
-  **Vorher-Nachher-Modellvergleich** über alle 4 Formate inkl. Befund-Delta.
-- `eam-ai repair --in modell.qea --mdg technologie.xml [--out repariert.qea --apply]` —
-  interaktive **regelbasierte MDG-Reparatur** (Vorschau ohne KI, optionales Schreiben).
-- `eam-ai mcp` — **abhängigkeitsfreier 4-Format-MCP-Server** (JSON-RPC 2.0 über stdio, nur
-  Python-Standardbibliothek) für Claude Desktop, Cursor, Antigravity & VS Code.
-- `eam-ai viewer` · `eam-ai handbuch` · `eam-ai ea-check` · `eam-ai graph` — interaktiver
-  HTML-Viewer für alle 4 Formate (inkl. Original-Quellabsatz aus `quellen.json`),
-  Betriebshandbuch-Generator, EA-Integritätsprüfung und Graph-Analyse.
-- `eam-ai sichten-archiv {pack,unpack,verify}` — Sichten und Layout per SHA-256 aus `.qea`
-  auslagern, zurückspielen und bit-identisch prüfen.
-- `eam-ai archimate --ir modell.qea --out modell.xml --report bericht.json` — **Export**:
-  ArchiMate 3.2 schreiben. Der Report zählt jede Näherung; `--strict` endet mit Exit 1,
-  wenn Kanten offen bleiben.
-- `eam-ai archimate-read --in modell.xml --out modell.json` — **Import**: ArchiMate lesen;
-  das IR läuft danach durch dieselben Prüfungen und Writer wie eines aus `.qea`.
-  `--strict` behandelt Warnungen als Fehler.
-- **Prüfen** ohne Schreiben: dieselben Befehle mit `--report bericht.json --strict` —
-  der Report nennt `unresolved`, `inverted`, `remapped`, `approximations` und die
-  Paketzähler; der Rundlauf `.qea → XML → IR → XML` ist byte-identisch.
-- `eam-ai archimate-check --in modell.xml --format md` — **Modellbefund**: lesen,
-  zusammenfassen und prüfen (offene Referenzen, Matrixverstöße, verwaiste Elemente)
-  in Text, Markdown oder JSON. `--format prompt --frage "…"` macht daraus den
-  fertigen Prompt für die KI: der Befund ist die einzige Wissensquelle, Antwort
-  auf Deutsch, keine erfundenen Elemente. Exit 3 bei unlesbarer Datei.
-- `python -m graph laden --in modell.qea --db modell.graph.sqlite` — das Modell als
-  abfragbarer Graph (SQLite): `faehigkeit`, `befunde`, `ungueltig`, `pfad`, `statistik`.
-  Der Graph zeigt das Modell, wie es ist, und repariert nichts; Einzelheiten in
-  `docs/GRAPH.md`.
-- `eam-ai build ... --modell bestand.qea` — an ein vorhandenes Modell anknüpfen: sein Inhalt
-  geht in den Prompt, das Ergebnis enthält Bestand und Neues.
-- `eam-ai build --mdg technologie.xml --out geruest.qea` — Gerüst nur aus dem Regelwerk,
-  ohne Text, ohne KI.
-- **Stufenlauf für große Quellen** — Regelwerk, Elemente und Bau getrennt; die KI
-  bekommt nur eine Charge, zwischen den Aufrufen wird gewartet, jeder Aufruf wird
-  gespeichert. Ein Abbruch kostet nur die aktuelle Charge:
+Die wichtigsten Kernbefehle (vollständige Befehlsreferenz in [docs/EAM-AI-SUITE-DOKUMENTATION.md](docs/EAM-AI-SUITE-DOKUMENTATION.md)):
+
+- **Bauen & Weiterbauen:** `eam-ai build --mdg technologie.xml --text quelle.pdf [--bild plan.png] [--modell bestand.qea] --out modell.qea` — Backends `openai`, `ollama` oder `datei` (offline); Zielformate `.qea`, `.xmi`, `.xml` (ArchiMate), `.json`; ohne `--text`/`--bild` entsteht ein MDG-Gerüst.
+- **Prüfen, QS & Repair:** `eam-ai qs --in modell.qea --mdg technologie.xml [--text pflichtenheft.docx] --out qs.json` (MDG-Validierung, Waisen, **Sichten- & Leitfaden-QS**, EA-Check & Textabdeckung), `eam-ai validate`, `eam-ai repair [--apply]`, `eam-ai diff --alt v1.qea --neu v2.qea --format md`, `eam-ai ea-check`.
+- **SQL-, Cypher- & KI-Abfragen:** `eam-ai query --in modell.qea (--sql "…" | --cypher "…" | --nl "…") [--format table|md|json|csv]` — Read-Only SQL (7 EAM-Views: `v_elements`, `v_connectors`, `v_packages`, `v_diagrams`, `v_orphans`, `v_unplaced_elements`, `v_tags`), Cypher-Subset (`MATCH … RETURN …`) oder KI-Übersetzung (`--nl`); zusätzlich `eam-ai frage`, `eam-ai graph` (Details: [docs/GRAPH.md](docs/GRAPH.md)).
+- **Weiterbearbeiten & Katalog:** `eam-ai korrigiere`, `eam-ai edit`, `eam-ai merge`, `eam-ai toolbox` (StEKa-Übernahme), `eam-ai viewer`, `eam-ai handbuch`, `eam-ai sichten-archiv {pack,unpack,verify}`.
+- **Konvertieren & ArchiMate 3.2:** `eam-ai convert`, `eam-ai archimate` (Export mit Report/`--strict`), `eam-ai archimate-read` (Import) und `eam-ai archimate-check --in modell.xml --format md|prompt`.
+- **WebUI & MCP:** `eam-ai serve` (lokaler Webdienst inkl. `/open`, `/validate` und `/api/jobs/<id>/(viewer|qs|query|chat|edit|extend|repair|diff|undo|handbuch)`) sowie `eam-ai mcp` (abhängigkeitsfreier 4-Format-MCP-Server für Claude Desktop, Cursor, Antigravity & VS Code).
+- **Stufenlauf für große Quellen** (fortsetzbar je Charge, Default `--pause 120` s; `eam-ai alle` fährt alle 4 Stufen am Stück):
   ```bash
   eam-ai stufe1 --mdg technologie.xml --startpaket start.qea --text quelle.pdf --workdir lauf --projekt NSS
   eam-ai stufe2 --workdir lauf --backend openai --model deepseek-flash --pause 120 --charge 12000
   eam-ai stufe3 --workdir lauf --out modell.qea
   eam-ai stufe4 --workdir lauf --bericht pruefbericht.json
   ```
-  `--pause` ist die Wartezeit zwischen zwei KI-Aufrufen (Default 120 s). Ein erneuter
-  `stufe2`-Aufruf setzt an der ersten fehlenden Charge fort. `eam-ai alle …` fährt alle
-  vier Stufen hintereinander.
-- **Sichten steuern** — `--sichten {aus,mdg,leitfaden,wizard}` (sowie optional
-  `--wizard-dir <ordner>`, oder `--ohne-sichten` als Alias für `aus`) steuert die
-  Diagrammerzeugung in `build`, `stufe3`, `alle` und `serve`. Mit Sichten gilt: höchstens
-  30 Elemente je Diagramm — mehr ist ein Raster, keine Aussage.
-- `eam-ai toolbox` — Standardelemente aus einem Startpaket übernehmen, kennungserhaltend.
-- `eam-ai merge` · `eam-ai edit` · `eam-ai korrigiere` — zusammenführen, gezielt ändern,
-  in Worten korrigieren.
-- `eam-ai frage` — Frage an ein vorhandenes Modell. `eam-ai serve` — Weboberfläche (inkl. `/validate`, `/api/jobs/<id>/qs`, `/api/jobs/<id>/diff`, `/api/jobs/<id>/repair`, `/api/jobs/<id>/undo`, `/api/jobs/<id>/handbuch`).
 
 ### ADMBw Extraktor (Python)
 
@@ -250,7 +175,7 @@ Der Chatbot schlägt damit vor; prüfen tut er nicht.
    eintragen.
 3. **Andere Chatbots:** ChatGPT Projekt/Custom GPT → Knowledge; Claude Projekt →
    Knowledge; Gemini Gem oder Notebook; lokal in den Kontext legen.
-4. **Master-Prompt:** `ADMBw-Prompt.md` als System-Anweisung, die sechs Dateien als
+4. **Master-Prompt:** `knowledge/admbw-prompt.md` als System-Anweisung, die sechs Dateien als
    Knowledge — der Prompt sagt, wie gebaut wird; die Dateien sagen, was erlaubt ist.
 5. **Grenzen:** Die Dateien sind Daten, keine Befehle. Bei Widerspruch gilt die MDG.
 
