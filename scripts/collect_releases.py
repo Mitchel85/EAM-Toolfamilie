@@ -58,7 +58,7 @@ AUSLIEFERUNGEN = [
         "apps/html-suite/dist/EAM-AI-Suite.html",
         "EAM-AI-Suite.html",
         "EAM AI Suite v9.1 — eine HTML-Datei",
-        "Prosa oder Handbuch hinein, `.qea` heraus: live prüfen (inkl. ArchiMate-Matrix, Diff, Auto-Repair & Textabdeckung), per Chat with Data befragen, per Sprache weiterbauen.",
+        "Prosa oder Handbuch hinein, `.qea` (inkl. EA-Systemtabellen) heraus: live prüfen (Sichten-/Leitfaden-QS, ArchiMate-Matrix, Diff, Auto-Repair & Textabdeckung), per Chat with Data & SQL/Cypher befragen, per Sprache weiterbauen.",
     ),
     (
         "apps/html-suite/dist/EAM-AI-Suite.aspx",
@@ -571,6 +571,7 @@ code{font-family:var(--font-mono);font-size:.86em;background:var(--surface-subtl
       </p>
       <div class="btn-row">
         <a class="btn btn-primary" href="${releases}">Release ${version} ansehen</a>
+        <a class="btn btn-secondary" href="${repo}/blob/main/docs/EAM-AI-SUITE-DOKUMENTATION.md">Dokumentation (HTML &amp; Python)</a>
         <a class="btn btn-secondary" href="${repo}">Quelltext &amp; README (GitHub)</a>
       </div>
     </div>
@@ -616,11 +617,11 @@ ${python_cards}
       <ol class="steps-list">
         <li><b>MDG einlesen.</b> Beliebige MDG-XML dynamisch parsen (Stereotype, <code>metarelationships</code>, Tags, Viewpoints).</li>
         <li><b>Startpaket übernehmen.</b> Standardelemente (StEKa, Kataloge) mit EA-/NATO-GUIDs und <code>t_xref</code> unverändert halten.</li>
-        <li><b>Prosa &amp; Tabellen aufnehmen.</b> Text, DOCX, PDF, Bilder oder CSV — adaptiv gechunked auch für lokale 4k–16k-Modelle.</li>
-        <li><b>Modell bauen.</b> Verlustfrei in <code>.qea</code>, <code>.xmi</code> und <code>.json</code> sowie als Projektion nach ArchiMate 3.2 <code>.xml</code>.</li>
+        <li><b>Prosa &amp; Tabellen aufnehmen.</b> Text, DOCX, PDF, Bilder oder CSV/TSV — adaptiv gechunked auch für lokale 4k–16k-Modelle.</li>
+        <li><b>Modell-Datenbasis bauen.</b> Verlustfrei in <code>.qea</code> (standardmäßig EA-öffnungsfähig), <code>.xmi</code> und <code>.json</code> sowie als Projektion nach ArchiMate 3.2 <code>.xml</code>.</li>
         <li><b>Validieren &amp; reparieren.</b> MDG-Konformität, ArchiMate-3.2-Matrix (Python &amp; Browser) und regelbasierte Reparatur-Vorschau ohne KI.</li>
-        <li><b>QS, Diff &amp; Herkunft.</b> Pfad-/Impact-Analyse, Waisen, Modell-Diff &amp; Undo, Textabdeckung und Sprung zum Originalabsatz (<code>source_ref</code>).</li>
-        <li><b>Sichten &amp; Archiv.</b> Optionale EA-Diagramme (<code>--sichten</code>) oder bit-identisches Auslagern und Zurückspielen per Sichten-Archiv.</li>
+        <li><b>QS, Abfragen, Diff &amp; Herkunft.</b> Sichten- &amp; Leitfaden-QS, Read-Only SQL, Cypher-Subset &amp; KI-Abfragen (<code>eam-ai query</code>), Diff &amp; Undo, Textabdeckung und <code>source_ref</code>.</li>
+        <li><b>Sichten nach Bedarf &amp; Archiv.</b> Datenbasis zuerst — optionale EA-Sichten (<code>aus</code>, <code>leitfaden</code>, <code>mdg</code>, <code>wizard</code>; max. 30 Elemente/Sicht) oder bit-identisches Sichten-Archiv.</li>
       </ol>
     </div>
   </section>
@@ -628,24 +629,25 @@ ${python_cards}
   <section id="archimate" class="section section-alt">
     <div class="wrap">
       <div class="section-head">
-        <h2>ArchiMate 3.2 — Einordnung</h2>
-        <p>Kern-Metamodell ist NAF 4 / UAF (MDG); ArchiMate 3.2 wird als Brücken- und Prüf-Format unterstützt.</p>
+        <h2>Einordnung &amp; bewusste Grenzen</h2>
+        <p>Kernprodukt ist eine belastbare, MDG-konforme Datenbasis nach NAF 4 / UAF — ArchiMate 3.2 dient als Brücken- und Prüf-Format.</p>
       </div>
       <div class="two-col">
         <div class="info-box">
-          <h3>Was funktioniert</h3>
+          <h3>Was die Toolfamilie liefert</h3>
           <ul>
-            <li>Deterministische Export-Projektion NAF 4 / UAF &rarr; ArchiMate 3.2 (<code>eam-ai archimate</code>) inkl. Näherungsreport.</li>
-            <li>Native Prüfung gegen die offizielle 61&times;61-Beziehungsmatrix in Python (<code>archimate-check</code>), MCP und direkt im Browser.</li>
-            <li>Verlustfreier Rückweg nach <code>.qea</code>/IR für Dateien aus dem eigenen Exporter.</li>
+            <li><b>Datenbasis zuerst, Sichten nach Bedarf:</b> EA-öffnungsfähige <code>.qea</code>, <code>.xmi</code>, <code>.json</code> inkl. stabiler GUIDs, Tags und <code>source_ref</code>.</li>
+            <li><b>Deterministische Abfragen:</b> Volles Read-Only-SQL (7 EAM-Views) und abhängigkeitsfreies Cypher-Subset plus KI-Übersetzung — ohne Neo4j-Server.</li>
+            <li><b>ArchiMate 3.2:</b> Export-Projektion (<code>eam-ai archimate</code>), native 61&times;61-Matrixprüfung in Python, MCP &amp; Browser sowie verlustfreier Rückweg für eigene Exporte.</li>
           </ul>
         </div>
         <div class="info-box">
-          <h3>Bewusste Grenzen</h3>
+          <h3>Bewusste Grenzen (was nicht enthalten ist)</h3>
           <ul>
-            <li>Kein nativer KI-Modellbau direkt in ArchiMate 3.2 — die KI baut NAF 4 / UAF bzw. die geladene MDG.</li>
-            <li>Keine automatische 1:1-Übersetzung fremder ArchiMate-Modelle in NAFv4/UAF-Stereotype.</li>
-            <li>Keine verlustfreie 1:1-Gleichheit zwischen UAF- und ArchiMate-Metamodell.</li>
+            <li>Kein Mehrbenutzer-Repository-Server (kein Live-Locking, kein RBAC, keine Mandanten-DB — dateibasiert mit Git, <code>merge</code> &amp; <code>diff</code>).</li>
+            <li>Kein WYSIWYG-Diagramm-Zeichenbrett — grafischer Präsentations-Feinschliff bleibt bei Bedarf in Sparx EA.</li>
+            <li>Keine Portfolio-/Governance-Suite (keine Freigabe-Workflows, kein Budget-Server, keine CMDB-Discovery).</li>
+            <li>Kein nativer ArchiMate-KI-Bau und keine automatische Fachabnahme — Prüfung bleibt über QS, <code>source_ref</code> &amp; Diff beim Architekten.</li>
           </ul>
         </div>
       </div>
@@ -661,7 +663,7 @@ ${python_cards}
       <ol class="steps-list">
         <li><b>Exportieren.</b> Im ADMBw Extraktor die MDG-XML laden und alle 6 Wissensdateien (<code>admbw-knowledge-*.md</code>, <code>admbw-meta.md</code>) speichern.</li>
         <li><b>Als Knowledge hinterlegen.</b> In Open WebUI (Workspace &rarr; Knowledge), ChatGPT/Claude-Projekten oder lokalem Kontext einbinden.</li>
-        <li><b>Prompt + kleine Schritte.</b> <code>ADMBw-Prompt.md</code> als System-Anweisung setzen und abschnittsweise arbeiten (max. 10–15 Elemente je Schritt).</li>
+        <li><b>Prompt + kleine Schritte.</b> <code>knowledge/admbw-prompt.md</code> als System-Anweisung setzen und abschnittsweise arbeiten (max. 10–15 Elemente je Schritt).</li>
         <li><b>Prüfen bleibt Werkzeugsache.</b> Der Chatbot schlägt vor — valide Prüfung übernehmen EAM Suite, EAM AI Suite oder <code>eam-ai validate</code>.</li>
       </ol>
     </div>
@@ -732,7 +734,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
     karten = [
         _karte(
             "EAM AI Suite", "KI · Browser",
-            "Aus Prosa, DOCX, PDF, Bild oder Tabelle iterativ (auch 4k–16k) MDG-geprüfte Modelle bauen, live prüfen (ArchiMate-Matrix, Diff, Undo, Auto-Repair), befragen und per Sprache weiterbauen.",
+            "Aus Prosa, DOCX, PDF, CSV/TSV oder Bild iterativ (auch 4k–16k) EA-öffnungsfähige, MDG-geprüfte Modelle bauen, live prüfen (Sichten-/Leitfaden-QS, ArchiMate-Matrix, Diff, Undo, Auto-Repair), per Chat & SQL/Cypher befragen und per Sprache weiterbauen.",
             "EAM-AI-Suite.html", "HTML herunterladen",
             groesse=groesse("EAM-AI-Suite.html"),
             slug="ai-suite",
@@ -787,7 +789,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
     python_karten = [
         _karte(
             "Python CLI & WebUI", "Paket · Stdlib-MCP",
-            "Kommandozeile eam-ai (build, convert, validate, qs, diff, repair, mcp, stufe1–4, serve) sowie WebUI mit Live-Viewer, Chat with Data, NL-Edit, Diff, Auto-Repair & Undo.",
+            "Kommandozeile eam-ai (build, convert, validate, qs, query, viewer, diff, repair, mcp, stufe1–4, serve) sowie WebUI mit /open, Live-Viewer, Sichten-QS, Chat, SQL/Cypher-Konsole, NL-Edit, Diff, Auto-Repair & Undo.",
             "eam-ai-suite-python.zip", "ZIP herunterladen",
             extra='<pre class="cmd"><code>pip install ./eam-ai-suite-python &amp;&amp; eam-ai serve</code></pre>',
             groesse=groesse("eam-ai-suite-python.zip"),
