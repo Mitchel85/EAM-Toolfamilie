@@ -803,6 +803,10 @@
               <label class="ki-field"><span>STT-Modell (Audio, optional)</span><input type="text" id="ki-stt" placeholder="z.B. whisper-1 — nur wenn Sprachnotizen angehängt werden" spellcheck="false"></label>
               <label class="ki-field"><span>API-Schlüssel</span><input type="password" id="ki-key" placeholder="sk-…" autocomplete="off"></label>
             </div>
+            <div class="ki-row" style="margin-top:8px;gap:8px;align-items:center">
+              <button type="button" class="btn-sm" id="ki-test-btn" onclick="KI.testApi()">🔌 API testen</button>
+              <span id="ki-test-status" class="dim"></span>
+            </div>
             <div class="ki-note warn">⚠ Der Schlüssel bleibt nur in diesem Browser (localStorage). Ihre Architekturbeschreibung wird an den KI-Anbieter übertragen — <b>keine Verschlusssachen / VS-Inhalte</b> eingeben.</div>
           </div>
 

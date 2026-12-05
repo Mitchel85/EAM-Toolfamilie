@@ -2309,7 +2309,76 @@
     statusMsg('↺ Gespeicherter Laufstand gelöscht — der nächste Lauf beginnt bei Abschnitt 1.');
   }
 
-  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); },
+  function testApi() {
+    var btn = el('ki-test-btn');
+    var out = el('ki-test-status');
+    var base = (el('ki-base') ? el('ki-base').value : '').trim().replace(/\/+$/, '');
+    var model = (el('ki-model') ? el('ki-model').value : '').trim();
+    var key = (el('ki-key') ? el('ki-key').value : '').trim();
+    function show(cls, msg) {
+      if (!out) return;
+      out.className = cls || 'dim';
+      out.textContent = msg;
+    }
+    if (!base) { show('ki-bad', '❌ Bitte zuerst eine Basis-URL eintragen.'); return; }
+    if (!model) { show('ki-bad', '❌ Bitte zuerst ein Modell eintragen.'); return; }
+    if (btn) btn.disabled = true;
+    show('dim', '⏳ Prüfe Verbindung zu ' + base + ' …');
+    var t0 = Date.now();
+    var headers = { 'Content-Type': 'application/json' };
+    if (key) headers.Authorization = 'Bearer ' + key;
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
+    var opts = {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({
+        model: model,
+        messages: [{ role: 'user', content: 'Antworte nur mit OK.' }],
+        max_tokens: 8,
+        temperature: 0
+      })
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    fetch(base + '/chat/completions', opts).then(function (r) {
+      return r.text().then(function (txt) {
+        var ms = Date.now() - t0;
+        if (r.ok) {
+          show('ki-good', '✅ Verbindung OK (' + ms + ' ms · Modell: ' + model + ')');
+          return;
+        }
+        var detail = '';
+        try {
+          var j = JSON.parse(txt);
+          detail = (j.error && (j.error.message || j.error)) || j.message || '';
+        } catch (e) { detail = txt || ''; }
+        detail = String(detail).replace(/\s+/g, ' ').trim().substring(0, 180);
+        if (r.status === 401 || r.status === 403) {
+          show('ki-bad', '❌ Authentifizierung fehlgeschlagen (HTTP ' + r.status + ') — API-Schlüssel prüfen.' + (detail ? ' (' + detail + ')' : ''));
+        } else if (r.status === 404) {
+          show('ki-bad', '❌ Endpunkt oder Modell nicht gefunden (HTTP 404) — Basis-URL & Modellnamen prüfen.' + (detail ? ' (' + detail + ')' : ''));
+        } else if (r.status === 429) {
+          show('ki-bad', '❌ Kontingent / Rate-Limit erreicht (HTTP 429).' + (detail ? ' ' + detail : ''));
+        } else {
+          show('ki-bad', '❌ HTTP ' + r.status + (detail ? ' — ' + detail : ''));
+        }
+      });
+    }).catch(function (e) {
+      var msg = String((e && e.message) || e || '');
+      if (e && e.name === 'AbortError') {
+        show('ki-bad', '❌ Zeitüberschreitung (20 s) — Server antwortet nicht.');
+      } else if (/generativelanguage\.googleapis\.com/i.test(base) && !/\/openai\b/i.test(base)) {
+        show('ki-bad', '❌ Verbindung blockiert (Failed to fetch) — für Google Gemini bitte /v1beta/openai an die Basis-URL anhängen.');
+      } else {
+        show('ki-bad', '❌ Verbindung blockiert (' + (msg || 'Failed to fetch') + ') — CORS-Freigabe, https→http oder Basis-URL prüfen.');
+      }
+    }).then(function () {
+      if (timer) clearTimeout(timer);
+      if (btn) btn.disabled = false;
+    });
+  }
+
+  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, testApi: testApi, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); },
     /* Nur LESENDER Zugriff auf die bestehende KI-Konfiguration (Felder des KI-Tabs,
        Fallback: zuletzt gespeicherte Einstellungen). Wird vom Rückweg (Teil 7)
        genutzt, damit es KEINE zweite Konfiguration gibt. Kein Schreiben. */
