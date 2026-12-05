@@ -87,7 +87,7 @@ Damit auch umfangreiche Handbücher selbst mit Sprachmodellen mit kleinem Kontex
 
 ## Optionale Sichten (Sparx EA MDG, Leitfaden & Model Wizard)
 
-Sichten sind in allen Pipelines optional steuerbar:
+> **Leitprinzip — Datenbasis zuerst, Sichten nach Bedarf:** Kernprodukt jeder Pipeline ist eine belastbare, MDG-konforme und abfragbare Modell-Datenbasis (Pakete, Elemente, Beziehungen, stabile GUIDs, Tags und Quellbelege). Sichten sind in allen Pipelines optional steuerbar — entweder bewusst deaktiviert für die reine Datenbasis oder automatisch nach Leitfaden erzeugt für QS, Vollständigkeitsprüfung und schnellen Überblick:
 
 - **Python CLI (`build`, `stufe3`, `alle`) & WebUI (`serve`)**: `--sichten {aus,mdg,leitfaden,wizard}` (bzw. `--ohne-sichten` als Alias für `aus`) sowie `--wizard-dir <ordner>` für lokale Model-Wizard-XMI-Vorlagen; `view_builder.py` platziert Elemente deterministisch (`RectTop > RectBottom`) und setzt `DefaultDiagram` in `usys_system`.
 - **EAM AI Suite (HTML)**: `🆕 Architektur neu bauen` startet ohne Sichten, `🖼️ Architektur mit Sichten bauen` (bzw. Auswahlfeld **`Sichten-Erstellung`** im KI-Tab: `Leitfaden` / `Nur KI-Sichten` / `Aus`) ordnet extrahierte Elemente automatisch und deterministisch den passenden ADMBw-Leitfaden-Sichten (max. 30 Elemente/Sicht) zu — auch nach Prompt-Änderungen.
