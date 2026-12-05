@@ -163,12 +163,21 @@ def _metaklasse(entry: Mapping[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _normalize_texts(text: str | Path | Sequence[str | Path] | None) -> list[str]:
+    if text is None:
+        return []
+    if isinstance(text, (str, Path)):
+        s = str(text).strip()
+        return [s] if s else []
+    return [str(p).strip() for p in text if str(p).strip()]
+
+
 def stufe1(
     *,
     mdg: str | Path,
     workdir: str | Path,
     startpaket: str | Path | None = None,
-    text: str | Path | None = None,
+    text: str | Path | Sequence[str | Path] | None = None,
     images: Sequence[str | Path] = (),
     projekt: str = eam_ai.DEFAULT_PACKAGE,
     package: str | None = None,
@@ -382,12 +391,14 @@ def stufe1(
         katalog_datei = str(wd / "01_steka.qea")
         qea_writer.write_qea(steka_ir, katalog_datei)
 
+    text_list = _normalize_texts(text)
     state = {
         "mdg": str(Path(mdg)),
         "startpaket": str(Path(startpaket)) if startpaket is not None else "",
         "startpaket_hinweis": startpaket_hinweis,
         "katalog": katalog_datei,
-        "text": str(Path(text)) if text is not None else "",
+        "text": text_list[0] if text_list else "",
+        "texts": text_list,
         "images": [str(Path(p)) for p in images],
         "projekt": str(projekt),
         "package": str(package or projekt),
@@ -657,7 +668,7 @@ def stufe2(
     charge: int = extract.DEFAULT_BATCH_CHARS,
     context_tokens: int | None = None,
     compact: bool = False,
-    text: str | Path | None = None,
+    text: str | Path | Sequence[str | Path] | None = None,
     images: Sequence[str | Path] = (),
     backend: extract.Backend | None = None,
     log: eam_ai.Log | None = None,
@@ -666,15 +677,16 @@ def stufe2(
     wd = _wd(workdir)
     state = _read_json(wd / STATE)
     mdg = state["mdg"]
-    quelle = str(text or state.get("text") or "")
+    text_list = _normalize_texts(text) or _normalize_texts(state.get("texts") or state.get("text"))
     img_list = list(images) if images else [Path(p) for p in state.get("images", [])]
-    if not quelle and not img_list:
+    if not text_list and not img_list:
         raise StufenFehler("Stufe 2: keine Quelle gesetzt (--text, --bild oder Stufe 1 mit Quelle)")
-    if quelle and not Path(quelle).is_file():
-        raise StufenFehler(f"Stufe 2: Quelle {quelle} fehlt")
+    for q in text_list:
+        if not Path(q).is_file():
+            raise StufenFehler(f"Stufe 2: Quelle {q} fehlt")
     rules = eam_ai.load_technology(mdg)
     rulebook = extract.load_rules(rules)
-    dokument = eam_ai.read_text_source(quelle) if quelle else ""
+    dokument = "\n\n".join(eam_ai.read_text_source(q) for q in text_list) if text_list else ""
 
     if backend is None:
         backend = extract.make_backend(

@@ -88,6 +88,7 @@ modules = [
     "archimate_check",
     "model_io",
     "view_builder",
+    "query_engine",
 ]
 resources = [
     "rules.schema.json",

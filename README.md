@@ -145,8 +145,14 @@ eam-ai --help
 - `eam-ai validate --in modell.qea --mdg technologie.xml` — Architektur gegen MDG-Regeln
   (inkl. `AppliesTo`, `metarelationships`, abstrakter Stereotypen, Tags, GUIDs) prüfen.
 - `eam-ai qs --in modell.qea --mdg technologie.xml [--text pflichtenheft.docx] --out qs.json` —
-  kombinierter QS-Lauf (MDG-Validierung, Waisen-Erkennung, Quellbelege, EA-Tabellenprüfung sowie
+  kombinierter QS-Lauf (MDG-Validierung, Waisen-Erkennung, Quellbelege, EA-Tabellenprüfung,
+  **Sichten- & Leitfaden-QS** [leere/überfüllte Sichten > 30, Sicht-Waisen, Viewpoint-Treue] sowie
   prozentuale **Pflichtenheft-/Textabdeckung** über `--text` oder `quellen.json`).
+- `eam-ai query --in modell.qea (--sql "…" | --cypher "…" | --nl "…") [--format table|md|json|csv]` —
+  Read-Only **SQL-Abfragen** (inkl. 7 EAM-Views `v_elements`, `v_connectors`, `v_diagrams`,
+  `v_orphans`, `v_unplaced_elements`, `v_tags`), abhängigkeitsfreies **Cypher-Subset** (`MATCH … RETURN …`)
+  oder **KI-gestützte Text-to-Query-Übersetzung** (`--nl`). Auch in der WebUI (`serve`) und in der
+  HTML EAM AI Suite im Fragen-Tab verfügbar.
 - `eam-ai diff --alt v1.qea --neu v2.qea [--mdg technologie.xml] --format md` — semantischer
   **Vorher-Nachher-Modellvergleich** über alle 4 Formate inkl. Befund-Delta.
 - `eam-ai repair --in modell.qea --mdg technologie.xml [--out repariert.qea --apply]` —
@@ -199,7 +205,7 @@ eam-ai --help
 - `eam-ai toolbox` — Standardelemente aus einem Startpaket übernehmen, kennungserhaltend.
 - `eam-ai merge` · `eam-ai edit` · `eam-ai korrigiere` — zusammenführen, gezielt ändern,
   in Worten korrigieren.
-- `eam-ai frage` — Frage an ein vorhandenes Modell. `eam-ai serve` — Weboberfläche (inkl. `/validate`, `/jobs/<id>/qs`, `/jobs/<id>/diff`, `/jobs/<id>/repair`, `/jobs/<id>/undo`, `/jobs/<id>/handbuch`).
+- `eam-ai frage` — Frage an ein vorhandenes Modell. `eam-ai serve` — Weboberfläche (inkl. `/validate`, `/api/jobs/<id>/qs`, `/api/jobs/<id>/diff`, `/api/jobs/<id>/repair`, `/api/jobs/<id>/undo`, `/api/jobs/<id>/handbuch`).
 
 ### ADMBw Extraktor (Python)
 

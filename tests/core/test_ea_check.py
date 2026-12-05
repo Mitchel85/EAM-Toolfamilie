@@ -76,8 +76,15 @@ def _ir_mit_sicht() -> dict:
 # --------------------------------------------------------------------------
 
 def test_pruefer_erkennt_fehlende_ea_tabellen(tmp_path: Path) -> None:
-    """Der nackte Writer-Output ist AAroN-tauglich, aber nicht EA-tauglich."""
+    """Fehlen EA-Systemtabellen, meldet ea_check sie zuverlaessig als FEHLER."""
     ziel = qea_writer.write_qea(_ir_mit_sicht(), tmp_path / "roh.qea")
+    con = sqlite3.connect(ziel)
+    try:
+        for name in ("t_document", "t_genopt", "t_rules", "t_datatypes", "t_maintypes"):
+            con.execute(f'DROP TABLE IF EXISTS "{name}"')
+        con.commit()
+    finally:
+        con.close()
     befunde = ea_check.pruefe_datei(ziel)
     fehlend = {b.objekt for b in befunde if b.bereich == "tabelle"}
     # Die Tabellen aus den echten EA-Meldungen müssen erkannt werden.
@@ -186,14 +193,15 @@ def test_write_qea_mit_vorlage_ist_ea_fertig(tmp_path: Path, monkeypatch) -> Non
     assert [b for b in befunde if b.severity == "FEHLER"] == [], ea_check.formatieren(befunde)
 
 
-def test_ohne_vorlage_bleibt_es_leseformat(tmp_path: Path, monkeypatch) -> None:
-    """Ohne Schalter ändert sich nichts — AAroN-Pipelines bleiben unberührt."""
+def test_ohne_vorlage_erzeugt_ea_oeffnungsfaehige_qea(tmp_path: Path, monkeypatch) -> None:
+    """Auch ohne EAM_EA_VORLAGE enthaelt jede erzeugte .qea alle EA-Systemtabellen."""
     monkeypatch.delenv("EAM_EA_VORLAGE", raising=False)
     ziel = qea_writer.write_qea(_ir_mit_sicht(), tmp_path / "roh.qea")
     tabellen = {r[0] for r in sqlite3.connect(ziel).execute(
         "SELECT name FROM sqlite_master WHERE type='table'")}
-    assert "t_document" not in tabellen
+    assert "t_document" in tabellen
     assert "t_object" in tabellen
+    assert ea_check.ist_ea_oeffnungsfaehig(ziel)
 
 
 def test_finalize_erhaelt_mdg_kennung(tmp_path: Path) -> None:

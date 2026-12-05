@@ -666,7 +666,7 @@
           <button class="btn-sm" id="undobtn" style="display:none" onclick="EDIT.undoLive()" title="Letzte Direktänderung oder KI-Erweiterung rückgängig machen">↩️ Undo</button>
           <button class="btn-sm amber" id="editbtn" onclick="EDIT.openPanel()" title="Änderungen vormerken &amp; als neue QEA-Datei speichern">✏️ Bearbeiten <span id="editcnt">0</span></button>
           <input type="file" id="diff-file-in" accept=".qea,.qeax,.eapx,.sqlite,.xmi,.xml,.archimate,.json" style="display:none" onchange="onDiffFileChosen(this)">
-          <input type="file" id="cov-file-in" accept=".txt,.md" style="display:none" onchange="onCoverageFileChosen(this)">
+          <input type="file" id="cov-file-in" accept=".txt,.md,.docx,.pdf,.csv,.tsv" style="display:none" onchange="onCoverageFileChosen(this)">
         </div>
       </div>
 
@@ -819,8 +819,8 @@
               <span id="ki-status" class="dim"></span>
             </div>
             <div class="ki-row" style="margin-top:8px;gap:8px">
-              <label class="btn-sm" style="cursor:pointer">📎 Anhänge: Text/Word/PDF/Bilder/Audio
-                <input type="file" id="ki-files" multiple accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp,.gif,.m4a,.mp3,.wav" style="display:none">
+              <label class="btn-sm" style="cursor:pointer">📎 Anhänge: Text/Word/PDF/CSV/Bilder/Audio
+                <input type="file" id="ki-files" multiple accept=".txt,.md,.docx,.pdf,.csv,.tsv,.png,.jpg,.jpeg,.webp,.gif,.m4a,.mp3,.wav" style="display:none">
               </label>
               <span id="ki-files-info" class="dim"></span>
             </div>
@@ -835,6 +835,13 @@
               </label>
               <label class="ki-field"><span>Pause zwischen Abschnitten (Sekunden)</span><input type="number" id="ki-pause" value="120" min="0" step="10" title="Wartezeit zwischen zwei KI-Aufrufen; verhindert das Zugriffslimit"></label>
               <label class="ki-field"><span>Zeichen je Abschnitt</span><input type="number" id="ki-charge" value="6000" min="600" step="200" title="Kleinere Abschnitte = kleinere Antworten = weniger Limit-Risiko"></label>
+              <label class="ki-field"><span>Sichten-Erstellung</span>
+                <select id="ki-sichten" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
+                  <option value="leitfaden" selected>Leitfaden (ADMBw-Sichten auto-befüllen)</option>
+                  <option value="ki">Nur KI-Sichten</option>
+                  <option value="aus">Aus (keine Sichten)</option>
+                </select>
+              </label>
               <label class="ki-field"><span>Laufstand</span><button type="button" class="btn-sm" id="ki-reset-run" onclick="KI.resetRun()">↺ Zurücksetzen</button></label>
             </div>
             <div class="ki-note">Lange Texte werden in Abschnitten verarbeitet. Zwischen zwei Abschnitten wird gewartet; nach einem Abbruch setzt derselbe Lauf beim nächsten Start an der ersten fehlenden Stelle fort (Laufstand im Browser).</div>
@@ -912,6 +919,31 @@
           <h3 style="margin-top:0">Antwort <span id="qa-badge" class="qa-badge none">noch keine</span></h3>
           <div id="qa-answer" class="qa-answer"><span class="dim">Noch keine Antwort — Ausschnitt wählen und Frage stellen.</span></div>
           <div id="qa-meta" class="qa-meta"></div>
+        </div>
+
+        <div class="qa-card" id="qa-query-card">
+          <h3 style="margin-top:0">🔎 SQL- &amp; Cypher-Abfragen <span class="dim" style="font-weight:400;font-size:12px">— deterministisch (Read-Only) oder per KI übersetzt</span></h3>
+          <div class="qa-row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">
+            <select id="qa-q-mode" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
+              <option value="sql">SQL (Read-Only)</option>
+              <option value="cypher">Cypher (Graph-Subset)</option>
+              <option value="nl_sql">🤖 KI → SQL</option>
+              <option value="nl_cypher">🤖 KI → Cypher</option>
+            </select>
+            <button type="button" class="btn-sm" onclick="KI.setQueryPreset('sql','SELECT stereotype, COUNT(*) AS anzahl FROM v_elements GROUP BY stereotype ORDER BY anzahl DESC')">Elemente/Stereotyp</button>
+            <button type="button" class="btn-sm" onclick="KI.setQueryPreset('sql','SELECT name, stereotype, package_name FROM v_orphans ORDER BY stereotype, name')">Waisen</button>
+            <button type="button" class="btn-sm" onclick="KI.setQueryPreset('sql','SELECT name, stereotype, package_name FROM v_unplaced_elements ORDER BY stereotype, name')">Sicht-Waisen</button>
+            <button type="button" class="btn-sm" onclick="KI.setQueryPreset('sql','SELECT name, object_count, link_count FROM v_diagrams WHERE object_count = 0 OR object_count > 30 ORDER BY object_count DESC')">Leitfaden: Sichten (&gt;30/leer)</button>
+            <button type="button" class="btn-sm" onclick="KI.setQueryPreset('cypher','MATCH (a)-[r:Exhibits]->(c:Capability) RETURN a.name, a.stereotype, c.name ORDER BY c.name')">Cypher: Exhibits</button>
+            <button type="button" class="btn-sm" onclick="KI.setQueryPreset('cypher','MATCH (n) WHERE NOT (n)-[]-() RETURN n.name, n.stereotype, n.package')">Cypher: Waisen</button>
+          </div>
+          <textarea id="qa-q-input" class="qa-q" rows="3" placeholder="SQL (Views: v_elements, v_connectors, v_diagrams, v_orphans, v_unplaced_elements, v_tags) oder Cypher (MATCH (a:System)-[r]->(b) RETURN a.name, type(r), b.name) oder deutsche Frage bei KI-Modus …"></textarea>
+          <div class="qa-row" style="margin-top:8px">
+            <button type="button" class="btn-sm pri" id="qa-q-run" onclick="KI.runQueryUi()">▶ Abfrage ausführen</button>
+            <button type="button" class="btn-sm" onclick="KI.exportQueryCsv()">⤓ CSV exportieren</button>
+            <span id="qa-q-status" class="qa-status"></span>
+          </div>
+          <div id="qa-q-out" style="margin-top:10px;max-height:320px;overflow:auto"></div>
         </div>
       </div>
     </div>

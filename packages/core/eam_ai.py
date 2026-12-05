@@ -418,7 +418,7 @@ def read_text_source(path: str | Path, image_sink: list[tuple[bytes, str, str]] 
     else:
         raise BuildError(
             f"Text {source}: Endung {suffix or '(ohne)'} wird nicht gelesen "
-            f"(erlaubt: .txt, .md, .docx, .pdf, .csv)"
+            f"(erlaubt: .txt, .md, .docx, .pdf, .csv, .tsv)"
         )
     if not text.strip():
         raise BuildError(f"Text {source}: leerer Text ist kein Ergebnis")
@@ -1810,7 +1810,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_st1.add_argument("--mdg", required=True, type=Path, help="MDG-/Technologie-XML")
     p_st1.add_argument("--startpaket", type=Path, default=None, help="Startpaket (StEKa) als .qea")
-    p_st1.add_argument("--text", type=Path, default=None, help="Quelltext fuer Stufe 2 merken")
+    p_st1.add_argument("--text", type=Path, action="append", default=[], help="Quelltext(e) fuer Stufe 2 merken, mehrfach angebbar")
     p_st1.add_argument("--bild", type=Path, action="append", default=[], help="Bild(er) fuer Stufe 2 merken")
     p_st1.add_argument("--workdir", required=True, type=Path, help="Arbeitsordner fuer alle Stufen")
     p_st1.add_argument("--projekt", default=DEFAULT_PACKAGE, help=f"Projektkuerzel (Default: {DEFAULT_PACKAGE})")
@@ -1823,7 +1823,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Prosa in Chargen extrahieren, mit Pause und Fortsetzung",
     )
     p_st2.add_argument("--workdir", required=True, type=Path, help="Arbeitsordner aus Stufe 1")
-    p_st2.add_argument("--text", type=Path, default=None, help="Quelle (Default: aus Stufe 1)")
+    p_st2.add_argument("--text", type=Path, action="append", default=[], help="Quelle(n) (Default: aus Stufe 1), mehrfach angebbar")
     p_st2.add_argument("--bild", type=Path, action="append", default=[], help="Zusaetzliche Bild(er)")
     p_st2.add_argument("--backend", default=None, help="openai oder ollama (Default: openai)")
     p_st2.add_argument("--model", default=None, help="Modellname")
@@ -1895,7 +1895,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Stufe 1 bis 4 in einem Lauf (Stufe 2 mit Pausen)",
     )
     p_alle.add_argument("--mdg", required=True, type=Path, help="MDG-/Technologie-XML")
-    p_alle.add_argument("--text", required=True, type=Path, help="Quelltext")
+    p_alle.add_argument("--text", required=True, type=Path, action="append", help="Quelltext(e), mehrfach angebbar")
     p_alle.add_argument(
         "--bild",
         type=Path,
@@ -2006,6 +2006,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_handbuch.add_argument("--in", "-i", dest="modell", required=True, type=Path, help="Modell-Datei")
     p_handbuch.add_argument("--out", "-o", dest="ausgabe", required=True, type=Path, help="Zieldatei (Markdown .md)")
     p_handbuch.set_defaults(func=cmd_handbuch)
+
+    p_viewer = sub.add_parser(
+        "viewer",
+        help="Interaktiven HTML-Viewer aus einem Modell generieren (.qea, .xmi, .xml, .json)",
+    )
+    p_viewer.add_argument("--in", "-i", dest="modell", required=True, type=Path, help="Modell-Datei (.qea, .xmi, .xml, .json)")
+    p_viewer.add_argument("--out", "-o", dest="ausgabe", required=True, type=Path, help="Zieldatei (.html)")
+    p_viewer.add_argument("--title", default=None, help="Optionaler Seitentitel")
+    p_viewer.add_argument("--max-nodes", type=int, default=None, help="Maximale Knotenanzahl im Graph")
+    p_viewer.set_defaults(func=cmd_viewer)
+
+    p_query = sub.add_parser(
+        "query",
+        help="Read-Only SQL-, Cypher-Subset- oder KI-Abfrage (NL->SQL/Cypher) auf einem Modell ausfuehren",
+    )
+    p_query.add_argument("--in", "-i", dest="modell", required=True, type=Path, help="Modell-Datei (.qea, .xmi, .xml, .json)")
+    q_src = p_query.add_mutually_exclusive_group(required=True)
+    q_src.add_argument("--sql", default=None, help="Read-Only SQL-Abfrage (SELECT / WITH, Views: v_elements, v_connectors, v_diagrams, v_orphans, v_unplaced_elements, v_tags)")
+    q_src.add_argument("--cypher", default=None, help="Cypher-Subset-Abfrage (MATCH ... [WHERE ...] RETURN ...)")
+    q_src.add_argument("--nl", default=None, help="Natuerlichsprachliche Frage (wird per KI in SQL oder Cypher uebersetzt und lokal ausgefuehrt)")
+    q_src.add_argument("--presets", action="store_true", help="Beispiel-Abfragen (SQL & Cypher) auflisten")
+    p_query.add_argument("--mode", choices=("sql", "cypher"), default="sql", help="Zielsprache fuer --nl (Default: sql)")
+    p_query.add_argument("--format", dest="ausgabe_format", choices=("table", "md", "json", "csv"), default="table", help="Ausgabeformat")
+    p_query.add_argument("--limit", type=int, default=200, help="Maximale Zeilenzahl (Default: 200)")
+    p_query.add_argument("--backend", default="openai", help="KI-Backend fuer --nl (openai oder ollama)")
+    p_query.add_argument("--model", default=None, help="KI-Modellname fuer --nl")
+    p_query.add_argument("--base-url", default=None, help="Basis-URL fuer --nl")
+    p_query.add_argument("--timeout", type=float, default=120.0, help="HTTP-Timeout in s")
+    p_query.add_argument("-o", "--out", type=Path, default=None, help="Ergebnis in Datei schreiben")
+    p_query.set_defaults(func=cmd_query)
 
     p_eacheck = sub.add_parser(
         "ea-check",
@@ -2168,6 +2198,104 @@ def cmd_handbuch(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001
         print(f"FEHLER Handbuch: {exc}", file=sys.stderr)
         return 1
+
+
+def cmd_viewer(args: argparse.Namespace) -> int:
+    import viewer_html
+
+    argv = [str(args.modell), "--out", str(args.ausgabe)]
+    if getattr(args, "title", None):
+        argv += ["--title", str(args.title)]
+    if getattr(args, "max_nodes", None) is not None:
+        argv += ["--max-nodes", str(args.max_nodes)]
+    try:
+        return int(viewer_html.main(argv))
+    except Exception as exc:  # noqa: BLE001
+        print(f"FEHLER Viewer: {exc}", file=sys.stderr)
+        return 1
+
+
+def _format_query_result(res: Mapping[str, Any], fmt: str) -> str:
+    cols = [str(c) for c in res.get("columns", ())]
+    rows = res.get("rows", ())
+    if fmt == "json":
+        return json.dumps(res, ensure_ascii=False, indent=2) + "\n"
+    if fmt == "csv":
+        import csv
+        import io
+
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(cols)
+        for r in rows:
+            w.writerow(["" if v is None else str(v) for v in r])
+        return buf.getvalue()
+    if fmt == "md":
+        if not cols:
+            return "_Keine Spalten._\n"
+        lines = [
+            "| " + " | ".join(cols) + " |",
+            "| " + " | ".join("---" for _ in cols) + " |",
+        ]
+        for r in rows:
+            vals = [str("" if v is None else v).replace("|", "\\|").replace("\n", " ") for v in r]
+            lines.append("| " + " | ".join(vals) + " |")
+        return "\n".join(lines) + "\n"
+    # table
+    if not cols:
+        return "(keine Ergebnisse)\n"
+    str_rows = [[str("" if v is None else v).replace("\n", " ") for v in r] for r in rows]
+    widths = [min(50, max([len(c)] + [len(r[i]) for r in str_rows])) for i, c in enumerate(cols)]
+    hdr = " | ".join(c[: widths[i]].ljust(widths[i]) for i, c in enumerate(cols))
+    sep = "-+-".join("-" * w for w in widths)
+    body = [
+        " | ".join(r[i][: widths[i]].ljust(widths[i]) for i in range(len(cols)))
+        for r in str_rows
+    ]
+    footer = f"\n({res.get('row_count', len(rows))} Zeilen" + (", gekuerzt)" if res.get("truncated") else ")")
+    return "\n".join([hdr, sep, *body]) + footer + "\n"
+
+
+def cmd_query(args: argparse.Namespace) -> int:
+    import query_engine
+
+    if getattr(args, "presets", False):
+        print(json.dumps(query_engine.QUERY_PRESETS, ensure_ascii=False, indent=2))
+        return 0
+    try:
+        if args.sql:
+            res = query_engine.run_sql(args.modell, args.sql, limit=args.limit)
+        elif args.cypher:
+            res = query_engine.run_cypher(args.modell, args.cypher, limit=args.limit)
+        elif args.nl:
+            backend = extract.make_backend(
+                args.backend,
+                model=args.model,
+                base_url=args.base_url,
+                timeout=args.timeout,
+            )
+            res = query_engine.nl_to_query(
+                args.modell,
+                args.nl,
+                mode=args.mode,
+                backend=backend,
+                limit=args.limit,
+            )
+            print(f"# Generiertes {res['mode'].upper()}: {res['query']}", file=sys.stderr)
+        else:
+            print("FEHLER: Bitte --sql, --cypher, --nl oder --presets angeben.", file=sys.stderr)
+            return 2
+    except Exception as exc:  # noqa: BLE001
+        print(f"FEHLER Query: {exc}", file=sys.stderr)
+        return 1
+
+    rendered = _format_query_result(res, args.ausgabe_format)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(rendered, encoding="utf-8", newline="\n")
+    else:
+        print(rendered, end="")
+    return 0
 
 
 def cmd_ea_check(args: argparse.Namespace) -> int:
@@ -2390,12 +2518,21 @@ def cmd_qs(args: argparse.Namespace) -> int:
         summary["text_coverage_pct"] = cov.coverage_pct
         summary["uncovered_segments"] = cov.uncovered_segments
 
+    import query_engine
+    sichten_qs = query_engine.check_views_leitfaden(model_path, mdg_path=getattr(args, "mdg", None))
+    summary["sichten_gesamt"] = sichten_qs["sichten_gesamt"]
+    summary["sichten_abdeckung_pct"] = sichten_qs["sichten_abdeckung_prozent"]
+    summary["leere_sichten"] = len(sichten_qs["leere_sichten"])
+    summary["ueberfuellte_sichten"] = len(sichten_qs["ueberfuellte_sichten"])
+    summary["sicht_waisen"] = sichten_qs["sicht_waisen_anzahl"]
+
     report = {
         "modell": str(model_path),
         "ok": summary["error"] == 0 and (not args.strict or summary["warning"] == 0),
         "summary": summary,
         "waisen": waisen,
         "ea": ea_stats,
+        "sichten_qs": sichten_qs,
         "findings": findings,
     }
     if cov is not None:

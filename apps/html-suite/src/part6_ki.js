@@ -346,7 +346,7 @@
       var shortRules = ruleText ? String(ruleText).split('\n').slice(0, 60).join('; ') : '';
       var compactLines = [
         'Du bist Enterprise-Architekt (ADMBw / NAFv4). Extrahiere Elemente, Beziehungen, Pakete und Sichten als reines JSON (kein Markdown):',
-        '{"name":"...","beschreibung":"...","packages":[{"name":"...","parent":null}],"elements":[{"name":"...","stereotype":"...","package":"...","note":"..."}],"connectors":[{"from":"...","to":"...","stereotype":"...","name":""}],"diagrams":[{"name":"...","package":"...","elements":["..."],"code":"C1"}]}',
+        '{"name":"...","beschreibung":"...","packages":[{"name":"...","parent":null}],"elements":[{"name":"...","stereotype":"...","package":"...","note":"...","source_ref":"D1-S1"}],"connectors":[{"from":"...","to":"...","stereotype":"...","name":""}],"diagrams":[{"name":"...","package":"...","elements":["..."],"code":"C1"}]}',
         'ELEMENT-STEREOTYPEN: ' + voc.els.join(', '),
         'BEZIEHUNGS-STEREOTYPEN: ' + voc.rels.join(', '),
         'Regeln: Namen deutsch, Stereotypen exakt wie gelistet, nichts erfinden, nur MDG-konforme Endpunkte.'
@@ -361,7 +361,7 @@
       'ANTWORTE AUSSCHLIESSLICH MIT JSON (kein Kommentar, kein Markdown). Format:',
       '{"name": "<Modellname>", "beschreibung": "<1-2 Saetze>",',
       ' "packages": [{"name": "...", "parent": null|<Name>}],',
-      ' "elements": [{"name": "...", "stereotype": "...", "package": "<Name>", "note": "..."}],',
+      ' "elements": [{"name": "...", "stereotype": "...", "package": "<Name>", "note": "...", "source_ref": "D1-S<n>"}],',
       ' "connectors": [{"from": "<Elementname>", "to": "<Elementname>", "stereotype": "...", "name": ""}],',
       ' "diagrams": [{"name": "...", "package": "<Name>", "elements": ["<Name>", "..."], "code": "<C1|S1|L2|P2|...>"}]}',
       '',
@@ -396,7 +396,8 @@
       '   Element ohne "package" landet im Stammpaket.',
       '6. Sichten ("diagrams"): gruppiere Elemente inhaltlich; "code" = NAF-Viewpoint-Code (C1, C2, C3, C4, C5, C7, C8, S1, S2, S3, S4, S5, S6, S7, S8, L1, L2, L3, L4, L5, L6, L7, L8, P1, P2, P3, P4, P5, P6, P7, P8, A1, A2, A3, R2, R3, R7, R8) oder null.',
       '7. Fehlende Information NICHT erfinden — nur aus der Beschreibung modellieren.',
-      '8. "connectors": "name" leer lassen, wenn die Beziehung keine eigene Beschriftung braucht.'
+      '8. "connectors": "name" leer lassen, wenn die Beziehung keine eigene Beschriftung braucht.',
+      '9. "source_ref": Setze bei jedem Element die passende Absatzkennung (z.B. "D1-S1") aus den markierten Absätzen [D1-S1], [D1-S2], ... des Eingabetexts.'
     ];
     if (ruleText) {
       base.push('', 'OFFIZIELLE VERBINDUNGSREGELN (ADMBw-MDG). Format: Beziehungsstereotyp: Quelle → Ziel. Nutze NUR diese Kombinationen; Quelle/Ziel dürfen auch Untertypen (Spezialisierungen) der genannten Stereotypen sein:', ruleText);
@@ -555,6 +556,7 @@
       var results = runOps(ir, ops);
       var okCount = results.filter(function (r) { return r.ok; }).length;
       var errCount = results.length - okCount;
+      populateLeitfadenViews(ir);
       ir.validation = validateModel(ir);
       ir.mdgCoverage = mdgCoverage(ir);
       S.bytes = null;
@@ -906,6 +908,9 @@
   /* ---------- Neu bauen: leeres Modell (wahlweise mit Sichten) anlegen ---------- */
   function newArchitecture(withViews) {
     // Wechselt in den KI-Tab und setzt S.model auf ein leeres Modell
+    S.withViews = !!withViews;
+    var sSel = el('ki-sichten');
+    if (sSel) sSel.value = withViews ? 'leitfaden' : 'aus';
     var initialDiagrams = [];
     if (withViews && window.ADMBW_DATA && ADMBW_DATA.vp) {
       for (var vpId in ADMBW_DATA.vp) {
@@ -917,7 +922,8 @@
           diagram_type_raw: 'Logical',
           notes: vpObj.desc || ('ADMBw-Sicht ' + vpId),
           package: 'Modell',
-          members: []
+          code: vpId,
+          elements: []
         });
       }
     }
@@ -935,7 +941,69 @@
     var mn = el('modellname'); if (mn) mn.textContent = withViews ? 'Neue Architektur (mit ' + initialDiagrams.length + ' Sichten)' : 'Neue Architektur (leer)';
     // Direkt in den KI-Tab wechseln (showView blendet alle Views + Tabs korrekt)
     try { showView('ki'); } catch (e) { }
-    statusMsg(withViews ? '✔ Vorlage mit ' + initialDiagrams.length + ' ADMBw-Sichten angelegt.' : '✔ Leeres Modell angelegt — im KI-Tab beschreiben oder MDG laden.');
+    statusMsg(withViews ? '✔ Vorlage mit ' + initialDiagrams.length + ' ADMBw-Sichten angelegt (Modus: Leitfaden).' : '✔ Leeres Modell angelegt — im KI-Tab beschreiben oder MDG laden.');
+  }
+
+  /* ---------- ADMBw-Leitfaden-Sichten deterministisch aus Elementen befuellen ---------- */
+  var DEFAULT_STEREO_TO_VP = {
+    Capability: ['C1'], StrategicConstraint: ['C8'], EnterpriseVision: ['C1'], EnterpriseGoal: ['C1'],
+    ServiceSpecification: ['S1', 'S2'], ServiceRole: ['S1'], ServiceFunction: ['S4'], ServicePolicy: ['S8'],
+    OperationalPerformer: ['L1', 'L2'], OperationalRole: ['L2'], OperationalActivity: ['L4'],
+    InformationElement: ['L7'], OperationalConstraint: ['L8'],
+    CapabilityConfiguration: ['P1'], System: ['P1', 'P2'], ResourceArtifact: ['P1'], Software: ['P1'],
+    Organization: ['P1'], Function: ['P4'], DataElement: ['P7'], ResourceConstraint: ['P8'],
+    FunctionalRequirement: ['R7'], NonfunctionalRequirement: ['R7'], BWRequirement: ['R7'],
+    Standard: ['A8'], Protocol: ['A8'], DocumentReference: ['A2'], SMEReference: ['A2']
+  };
+  function populateLeitfadenViews(ir) {
+    if (!ir || !(ir.elements || []).length) return;
+    var mode = el('ki-sichten') ? el('ki-sichten').value : (S.withViews ? 'leitfaden' : 'ki');
+    if (mode === 'aus') { ir.diagrams = []; return; }
+    if (mode !== 'leitfaden') return;
+    var stereoToVp = {};
+    if (S.mdg && S.mdg.toolbox) {
+      for (var k in S.mdg.toolbox) {
+        var m = String(k).match(/([CSLPRA]r?\d+)/i);
+        var code = m ? m[1] : null;
+        if (!code) continue;
+        (S.mdg.toolbox[k] || []).forEach(function (sname) {
+          (stereoToVp[sname] = stereoToVp[sname] || []);
+          if (stereoToVp[sname].indexOf(code) < 0) stereoToVp[sname].push(code);
+        });
+      }
+    }
+    var byVp = {};
+    (ir.elements || []).forEach(function (e) {
+      var codes = stereoToVp[e.stereotype] || DEFAULT_STEREO_TO_VP[e.stereotype] || [];
+      codes.slice(0, 2).forEach(function (c) {
+        (byVp[c] = byVp[c] || []);
+        if (byVp[c].indexOf(e.name) < 0 && byVp[c].length < 30) byVp[c].push(e.name);
+      });
+    });
+    var existingByCode = {};
+    (ir.diagrams || []).forEach(function (d) {
+      if (d.code) existingByCode[d.code] = d;
+    });
+    var basePkg = (ir.packages && ir.packages[0] && ir.packages[0].name) || 'Modell';
+    Object.keys(byVp).sort().forEach(function (code) {
+      var els = byVp[code];
+      if (!els.length) return;
+      if (existingByCode[code]) {
+        var target = existingByCode[code];
+        target.elements = target.elements || [];
+        els.forEach(function (en) {
+          if (target.elements.indexOf(en) < 0 && target.elements.length < 30) target.elements.push(en);
+        });
+      } else {
+        var vpInfo = (window.ADMBW_DATA && ADMBW_DATA.vp && ADMBW_DATA.vp[code]) || null;
+        ir.diagrams.push({
+          name: code + ' : ' + (ir.name || 'Architektur') + ' : ' + (vpInfo ? vpInfo.n : code),
+          package: basePkg,
+          code: code,
+          elements: els
+        });
+      }
+    });
   }
 
   /* ---------- Datei-Anhänge verarbeiten ---------- */
@@ -1083,7 +1151,7 @@
     var tasks = [];
     for (var i = 0; i < files.length; i++) (function (f) {
       var ext = (f.name.match(/\.([a-z0-9]+)$/i) || [])[1] ? f.name.toLowerCase() : '';
-      if (/\.(txt|md|markdown|log|csv|json)$/i.test(f.name)) {
+      if (/\.(txt|md|markdown|log|csv|tsv|json)$/i.test(f.name)) {
         tasks.push(readFileText(f).then(function (t) {
           return { type: 'text', text: '=== DOKUMENT: ' + f.name + ' ===\n' + t.substring(0, 120000) };
         }));
@@ -1185,14 +1253,25 @@
         /* Lange Beschreibungen in Abschnitten auswerten -- sonst schneidet
            das Antwortlimit das Modell ab, und der Rest fehlt still. */
         window.__EAM_LAST_SOURCE_TEXT = gesamt;
+        var nummeriert = gesamt;
         if (typeof EAMMDG !== 'undefined' && EAMMDG.evaluateCoverage) {
           var initCov = EAMMDG.evaluateCoverage({ elements: [], connectors: [] }, gesamt);
-          if (initCov && initCov.quellen) window.__EAM_LAST_QUELLEN = initCov.quellen;
+          if (initCov && initCov.quellen) {
+            window.__EAM_LAST_QUELLEN = initCov.quellen;
+            var abs = (initCov.quellen.absaetze || initCov.quellen.segments || []);
+            if (abs.length) {
+              nummeriert = abs.map(function (a, idx) {
+                var id = a.id || a.ref || ('D1-S' + (idx + 1));
+                var txt = a.text || a.inhalt || '';
+                return '[' + id + '] ' + txt;
+              }).join('\n\n');
+            }
+          }
         }
-        if (gesamt.length > grenze) {
-          return inTeilenHolen(set, sysMsg, gesamt, grenze, pauseSekunden());
+        if (nummeriert.length > grenze) {
+          return inTeilenHolen(set, sysMsg, nummeriert, grenze, pauseSekunden());
         }
-        return chatComplete(set, [{ role: 'system', content: sysMsg }, { role: 'user', content: gesamt }], { maxTokens: prof.maxTokens })
+        return chatComplete(set, [{ role: 'system', content: sysMsg }, { role: 'user', content: nummeriert }], { maxTokens: prof.maxTokens })
           .catch(function (e) {
             var zuLang = /Tokenlimit|finish_reason=length|context[_ ]?length|maximum context|too many tokens|max_tokens|prompt is too long/i.test(e && e.message ? e.message : '');
             if (!zuLang || gesamt.length < 600) throw e;
@@ -1210,6 +1289,7 @@
         ir = zusammen.ir;
         bericht = zusammen.bericht;
       }
+      populateLeitfadenViews(ir);
       ir.validation = validateModel(ir);
       ir.mdgCoverage = mdgCoverage(ir);
       S.model = ir;
@@ -1778,6 +1858,9 @@
   function createMinimalEaDb(SQL) {
     var db = new SQL.Database();
     db.run(
+      'CREATE TABLE usys_system (Property TEXT NOT NULL PRIMARY KEY, Value TEXT);' +
+      "INSERT INTO usys_system (Property, Value) VALUES ('SchemaVersion', '4.01');" +
+      "INSERT INTO usys_system (Property, Value) VALUES ('ProjectGUID', '" + stableGuid('project', 'EAM-AI-Suite') + "');" +
       'CREATE TABLE t_package (Package_ID INTEGER PRIMARY KEY, Name TEXT, Parent_ID INTEGER, CreatedDate TEXT, ModifiedDate TEXT, Notes TEXT, ea_guid TEXT);' +
       'CREATE TABLE t_object (Object_ID INTEGER PRIMARY KEY, Object_Type TEXT, Diagram_ID INTEGER, Name TEXT, Alias TEXT, Author TEXT, Version TEXT, Note TEXT, Package_ID INTEGER, Stereotype TEXT, NType INTEGER, CreatedDate TEXT, ModifiedDate TEXT, Status TEXT, Abstract INTEGER, PDATA1 TEXT, PDATA2 TEXT, PDATA3 TEXT, PDATA4 TEXT, PDATA5 TEXT, TPos INTEGER, ParentID INTEGER, Classifier INTEGER, StyleEx TEXT, StateFlags TEXT, ActionFlags TEXT, EventFlags TEXT, PackageFlags TEXT, Classifier_guid TEXT, ea_guid TEXT);' +
       'CREATE TABLE t_connector (Connector_ID INTEGER PRIMARY KEY, Name TEXT, Direction TEXT, Notes TEXT, Connector_Type TEXT, SubType TEXT, SourceAccess TEXT, DestAccess TEXT, Start_Object_ID INTEGER, End_Object_ID INTEGER, Stereotype TEXT, RouteStyle INTEGER, DiagramID INTEGER, Top_Start_Label TEXT, Top_Mid_Label TEXT, Top_End_Label TEXT, Btm_Start_Label TEXT, Btm_Mid_Label TEXT, Btm_End_Label TEXT, PDATA1 TEXT, PDATA2 TEXT, PDATA3 TEXT, PDATA4 TEXT, PDATA5 TEXT, StyleEx TEXT, StateFlags TEXT, ActionFlags TEXT, EventFlags TEXT, ea_guid TEXT);' +
@@ -1786,9 +1869,37 @@
       'CREATE TABLE t_diagramlinks (DiagramID INTEGER, ConnectorID INTEGER, Geometry TEXT, Style TEXT, Hidden INTEGER, Path TEXT, Instance_ID INTEGER PRIMARY KEY);' +
       'CREATE TABLE t_objectproperties (PropertyID INTEGER PRIMARY KEY, Object_ID INTEGER, Property TEXT, Value TEXT, Notes TEXT, ea_guid TEXT);' +
       'CREATE TABLE t_connectortag (PropertyID INTEGER PRIMARY KEY, ElementID INTEGER, Property TEXT, VALUE TEXT, NOTES TEXT, ea_guid TEXT);' +
+      'CREATE TABLE t_connectorconstraint (ConnectorID INTEGER NOT NULL DEFAULT 0, "Constraint" TEXT NOT NULL, ConstraintType TEXT, Notes TEXT, PRIMARY KEY (ConnectorID, "Constraint"));' +
       'CREATE TABLE t_attribute (Object_ID INTEGER, Name TEXT, Stereotype TEXT, Type TEXT, ID INTEGER PRIMARY KEY, ea_guid TEXT);' +
       'CREATE TABLE t_attributetag (PropertyID INTEGER PRIMARY KEY, ElementID INTEGER, Property TEXT, VALUE TEXT, NOTES TEXT, ea_guid TEXT);' +
-      'CREATE TABLE t_xref (XrefID TEXT PRIMARY KEY, Name TEXT, Type TEXT, Visibility TEXT, Namespace TEXT, Requirement TEXT, Constraint_ TEXT, Behavior TEXT, Partition TEXT, Description TEXT, Client TEXT, Supplier TEXT, Link TEXT);'
+      'CREATE TABLE t_attributeconstraints (Object_ID INTEGER DEFAULT 0, "Constraint" TEXT NOT NULL, AttName TEXT, Type TEXT, Notes TEXT, ID INTEGER NOT NULL, PRIMARY KEY ("Constraint", ID));' +
+      'CREATE TABLE t_operation (OperationID INTEGER PRIMARY KEY, Object_ID INTEGER DEFAULT 0, Name TEXT, Scope TEXT, Type TEXT, Stereotype TEXT, Notes TEXT, ea_guid TEXT);' +
+      'CREATE TABLE t_operationtag (PropertyID INTEGER PRIMARY KEY, ElementID INTEGER DEFAULT 0, Property TEXT, VALUE TEXT, NOTES TEXT, ea_guid TEXT);' +
+      'CREATE TABLE t_xref (XrefID TEXT PRIMARY KEY, Name TEXT, Type TEXT, Visibility TEXT, Namespace TEXT, Requirement TEXT, Constraint_ TEXT, Behavior TEXT, Partition TEXT, Description TEXT, Client TEXT, Supplier TEXT, Link TEXT);' +
+      'CREATE TABLE t_document (DocID TEXT NOT NULL PRIMARY KEY, DocName TEXT, Notes TEXT, Style TEXT, ElementID TEXT NOT NULL, ElementType TEXT NOT NULL, StrContent TEXT, BinContent BLOB, DocType TEXT, Author TEXT, Version TEXT, IsActive INTEGER DEFAULT 1, Sequence INTEGER DEFAULT 0, DocDate TEXT);' +
+      'CREATE TABLE t_genopt (AppliesTo TEXT, Option TEXT);' +
+      'CREATE TABLE t_datatypes (Type TEXT, ProductName TEXT, DataType TEXT, Size INTEGER, MaxLen INTEGER, MaxPrec INTEGER, MaxScale INTEGER DEFAULT 0, DefaultLen INTEGER, DefaultPrec INTEGER, DefaultScale INTEGER, User INTEGER, PDATA1 TEXT, PDATA2 TEXT, PDATA3 TEXT, PDATA4 TEXT, HasLength TEXT, GenericType TEXT, DatatypeID INTEGER PRIMARY KEY);' +
+      'CREATE TABLE t_rules (RuleID TEXT NOT NULL PRIMARY KEY, RuleName TEXT, RuleType TEXT, RuleActive INTEGER DEFAULT 0, ErrorMsg TEXT, Flags TEXT, RuleOCL TEXT, Notes TEXT, RuleXML TEXT);' +
+      'CREATE TABLE t_maintypes (MainType TEXT NOT NULL PRIMARY KEY, Description TEXT);' +
+      'CREATE TABLE t_objecttypes (Object_Type TEXT NOT NULL PRIMARY KEY, Description TEXT, DesignObject INTEGER, ImageID INTEGER DEFAULT 0);' +
+      'CREATE TABLE t_diagramtypes (Diagram_Type TEXT NOT NULL PRIMARY KEY, Name TEXT, Package_ID INTEGER DEFAULT 0);' +
+      'CREATE TABLE t_connectortypes (Connector_Type TEXT NOT NULL PRIMARY KEY, Description TEXT);' +
+      'CREATE TABLE t_statustypes (Status TEXT NOT NULL PRIMARY KEY, Description TEXT);' +
+      'CREATE TABLE t_requiretypes (Requirement TEXT NOT NULL PRIMARY KEY, Description TEXT, NumericWeight REAL DEFAULT 1, Notes TEXT);' +
+      'CREATE TABLE t_complexitytypes (Complexity TEXT NOT NULL PRIMARY KEY, NumericWeight INTEGER DEFAULT 0);' +
+      'CREATE TABLE t_efforttypes (EffortType TEXT NOT NULL PRIMARY KEY, Description TEXT, NumericWeight REAL DEFAULT 0, Notes TEXT);' +
+      'CREATE TABLE t_constrainttypes ("Constraint" TEXT NOT NULL PRIMARY KEY, Description TEXT, Notes TEXT);' +
+      'CREATE TABLE t_authors (AuthorName TEXT NOT NULL PRIMARY KEY, Roles TEXT, Notes TEXT);' +
+      'CREATE TABLE t_cardinality (Cardinality TEXT NOT NULL PRIMARY KEY);' +
+      'CREATE TABLE t_clients (Name TEXT NOT NULL PRIMARY KEY, Organisation TEXT, Phone1 TEXT, Phone2 TEXT, Mobile TEXT, Fax TEXT, Email TEXT, Roles TEXT, Notes TEXT);' +
+      'CREATE TABLE t_metrictypes (Metric TEXT NOT NULL PRIMARY KEY, Description TEXT, NumericWeight REAL DEFAULT 1, Notes TEXT);' +
+      'CREATE TABLE t_phase (PhaseID TEXT NOT NULL PRIMARY KEY, PhaseName TEXT, PhaseNotes TEXT, PhaseStyle TEXT, StartDate TEXT, EndDate TEXT, PhaseContent TEXT);' +
+      'CREATE TABLE t_problemtypes (ProblemType TEXT NOT NULL PRIMARY KEY, Description TEXT, NumericWeight REAL DEFAULT 1, Notes TEXT);' +
+      'CREATE TABLE t_projectroles (Role TEXT NOT NULL PRIMARY KEY, Description TEXT, Notes TEXT);' +
+      'CREATE TABLE t_resources (Name TEXT NOT NULL PRIMARY KEY, Organisation TEXT, Phone1 TEXT, Phone2 TEXT, Mobile TEXT, Fax TEXT, Email TEXT, Roles TEXT, Notes TEXT);' +
+      'CREATE TABLE t_risktypes (Risk TEXT NOT NULL PRIMARY KEY, Description TEXT, NumericWeight REAL DEFAULT 0, Notes TEXT);' +
+      'CREATE TABLE t_scenariotypes (ScenarioType TEXT NOT NULL PRIMARY KEY, Description TEXT, NumericWeight REAL DEFAULT 1, Notes TEXT);' +
+      'CREATE TABLE t_testtypes (TestType TEXT NOT NULL PRIMARY KEY, Description TEXT, NumericWeight REAL DEFAULT 1, Notes TEXT);'
     );
     return db;
   }
@@ -2378,7 +2489,325 @@
     });
   }
 
-  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, testApi: testApi, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); },
+  function extractFileText(f) {
+    if (!f) return Promise.resolve('');
+    if (/\.docx$/i.test(f.name)) {
+      return f.arrayBuffer().then(function (ab) { return extractDocx(ab).then(function (r) { return r.text || ''; }); });
+    }
+    if (/\.pdf$/i.test(f.name)) {
+      return f.arrayBuffer().then(function (ab) { return extractPdf(ab); });
+    }
+    return readFileText(f);
+  }
+
+  /* ---------- Sichten- & Leitfaden-QS (Browser) ---------- */
+  function checkViewsLeitfaden() {
+    var objs = (typeof OBJS !== 'undefined' && OBJS) ? OBJS : {};
+    var diags = (typeof DIAGS !== 'undefined' && DIAGS) ? DIAGS : [];
+    var diagObj = (typeof DIAGOBJ !== 'undefined' && DIAGOBJ) ? DIAGOBJ : {};
+    var placedSet = {};
+    var leere = [];
+    var ueberfuellte = [];
+    var presentVps = {};
+    diags.forEach(function (d) {
+      var list = diagObj[d.id] || [];
+      if (list.length === 0) leere.push(d.name);
+      if (list.length > 30) ueberfuellte.push({ name: d.name, object_count: list.length });
+      list.forEach(function (it) { placedSet[it.oid] = true; });
+      var m = String(d.name || '').trim().match(/^([CSLPRA]r?\d+)\b/i);
+      if (m) presentVps[m[1].toUpperCase()] = true;
+      if (d.prefix) presentVps[String(d.prefix).toUpperCase()] = true;
+    });
+    var total = 0, unplaced = [], presentStereos = {};
+    Object.keys(objs).forEach(function (k) {
+      var o = objs[k];
+      if (!o || o.type === 'Package' || !o.name) return;
+      total++;
+      if (o.stereo) presentStereos[o.stereo] = true;
+      if (!placedSet[o.id]) unplaced.push({ id: o.id, name: o.name, stereotype: o.stereo || '' });
+    });
+    var fehlendeVps = [];
+    Object.keys(DEFAULT_STEREO_TO_VP).forEach(function (st) {
+      if (!presentStereos[st]) return;
+      DEFAULT_STEREO_TO_VP[st].forEach(function (code) {
+        if (!presentVps[code.toUpperCase()] && fehlendeVps.indexOf(code) < 0) fehlendeVps.push(code);
+      });
+    });
+    fehlendeVps.sort();
+    var placedCount = Math.max(0, total - unplaced.length);
+    return {
+      sichten_gesamt: diags.length,
+      elemente_gesamt: total,
+      elemente_platziert: placedCount,
+      sichten_abdeckung_prozent: total ? Math.round((placedCount / total) * 1000) / 10 : 100,
+      leere_sichten: leere,
+      ueberfuellte_sichten: ueberfuellte,
+      sicht_waisen_anzahl: unplaced.length,
+      sicht_waisen: unplaced.slice(0, 50),
+      fehlende_leitfaden_viewpoints: fehlendeVps,
+      leitfaden_ok: diags.length > 0 && leere.length === 0 && ueberfuellte.length === 0
+    };
+  }
+
+  /* ---------- Read-Only SQL & Cypher-Subset im Browser ---------- */
+  var LAST_QUERY_RESULT = null;
+  var FORBIDDEN_SQL_RE = /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|DETACH|VACUUM|REINDEX|TRIGGER)\b/i;
+  var EAM_SQL_VIEWS = [
+    "CREATE TEMP VIEW IF NOT EXISTS v_packages AS SELECT Package_ID AS id, Name AS name, Parent_ID AS parent_id, ea_guid AS guid, Notes AS notes FROM t_package",
+    "CREATE TEMP VIEW IF NOT EXISTS v_elements AS SELECT o.Object_ID AS id, o.Name AS name, COALESCE(o.Stereotype,'') AS stereotype, COALESCE(o.Object_Type,'') AS object_type, o.Package_ID AS package_id, COALESCE(p.Name,'') AS package_name, COALESCE(o.ea_guid,'') AS guid, COALESCE(o.Alias,'') AS alias, COALESCE(o.Status,'') AS status, COALESCE(o.Note,'') AS notes FROM t_object o LEFT JOIN t_package p ON p.Package_ID = o.Package_ID WHERE COALESCE(o.Object_Type,'') <> 'Package' AND o.Name IS NOT NULL AND o.Name <> ''",
+    "CREATE TEMP VIEW IF NOT EXISTS v_connectors AS SELECT c.Connector_ID AS id, COALESCE(c.Name,'') AS name, COALESCE(c.Stereotype,'') AS stereotype, COALESCE(c.Connector_Type,'') AS connector_type, COALESCE(c.Direction,'') AS direction, c.Start_Object_ID AS source_id, COALESCE(s.Name,'') AS source_name, COALESCE(s.Stereotype,'') AS source_stereotype, c.End_Object_ID AS target_id, COALESCE(t.Name,'') AS target_name, COALESCE(t.Stereotype,'') AS target_stereotype, COALESCE(c.ea_guid,'') AS guid, COALESCE(c.Notes,'') AS notes FROM t_connector c LEFT JOIN t_object s ON s.Object_ID = c.Start_Object_ID LEFT JOIN t_object t ON t.Object_ID = c.End_Object_ID",
+    "CREATE TEMP VIEW IF NOT EXISTS v_diagrams AS SELECT d.Diagram_ID AS id, COALESCE(d.Name,'') AS name, COALESCE(d.Diagram_Type,'') AS diagram_type, d.Package_ID AS package_id, COALESCE(p.Name,'') AS package_name, (SELECT COUNT(*) FROM t_diagramobjects o WHERE o.Diagram_ID = d.Diagram_ID) AS object_count, (SELECT COUNT(*) FROM t_diagramlinks l WHERE l.DiagramID = d.Diagram_ID) AS link_count, COALESCE(d.ea_guid,'') AS guid, COALESCE(d.Notes,'') AS notes FROM t_diagram d LEFT JOIN t_package p ON p.Package_ID = d.Package_ID",
+    "CREATE TEMP VIEW IF NOT EXISTS v_orphans AS SELECT e.id, e.name, e.stereotype, e.object_type, e.package_name, e.guid FROM v_elements e WHERE NOT EXISTS (SELECT 1 FROM t_connector c WHERE c.Start_Object_ID = e.id OR c.End_Object_ID = e.id)",
+    "CREATE TEMP VIEW IF NOT EXISTS v_unplaced_elements AS SELECT e.id, e.name, e.stereotype, e.object_type, e.package_name, e.guid FROM v_elements e WHERE NOT EXISTS (SELECT 1 FROM t_diagramobjects d WHERE d.Object_ID = e.id)",
+    "CREATE TEMP VIEW IF NOT EXISTS v_tags AS SELECT op.Object_ID AS object_id, COALESCE(o.Name,'') AS object_name, COALESCE(o.Stereotype,'') AS stereotype, COALESCE(op.Property,'') AS tag, COALESCE(op.Value,'') AS value, COALESCE(op.Notes,'') AS notes FROM t_objectproperties op LEFT JOIN t_object o ON o.Object_ID = op.Object_ID"
+  ];
+
+  function validateReadOnlySql(sql) {
+    var cleaned = String(sql || '').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    if (!cleaned) throw new Error('Leere SQL-Abfrage.');
+    if (cleaned.endsWith(';')) cleaned = cleaned.slice(0, -1).trim();
+    if (cleaned.indexOf(';') >= 0) throw new Error('Nur eine einzelne SQL-Abfrage erlaubt.');
+    var head = (cleaned.split(/\s+/)[0] || '').toUpperCase();
+    if (head !== 'SELECT' && head !== 'WITH') throw new Error('Nur Read-Only-Abfragen (SELECT / WITH) erlaubt.');
+    if (FORBIDDEN_SQL_RE.test(cleaned)) throw new Error('Schreibende SQL-Befehle sind im Read-Only-Modus gesperrt.');
+    return cleaned;
+  }
+
+  function runSql(sql, limit) {
+    var stmt = validateReadOnlySql(sql);
+    var maxRows = limit || 500;
+    var rawDb = (typeof DB !== 'undefined' && DB && (DB.raw || DB.db || (typeof DB.exec === 'function' ? DB : null))) || null;
+    if (!rawDb || typeof rawDb.exec !== 'function') {
+      throw new Error('Keine SQLite-Datenbank geladen (bitte .qea laden oder zuerst ein Modell bauen).');
+    }
+    EAM_SQL_VIEWS.forEach(function (ddl) { try { rawDb.run(ddl); } catch (e) { } });
+    var resArr = rawDb.exec(stmt);
+    if (!resArr || !resArr.length) return { mode: 'sql', query: stmt, columns: [], rows: [], row_count: 0, truncated: false };
+    var first = resArr[0];
+    var truncated = first.values.length > maxRows;
+    var rows = first.values.slice(0, maxRows);
+    return { mode: 'sql', query: stmt, columns: first.columns, rows: rows, row_count: rows.length, truncated: truncated };
+  }
+
+  function runCypher(cypher, limit) {
+    var raw = String(cypher || '').trim().replace(/;$/, '').trim();
+    if (!raw) throw new Error('Leere Cypher-Abfrage.');
+    if (/\b(CREATE|MERGE|DELETE|DETACH|SET|REMOVE)\b/i.test(raw)) throw new Error('Nur lesende Cypher-Abfragen (MATCH ... RETURN ...) erlaubt.');
+    var m = raw.match(/^MATCH\s+([\s\S]+?)\s+(?:WHERE\s+([\s\S]+?)\s+)?RETURN\s+(DISTINCT\s+)?([\s\S]+?)(?:\s+ORDER\s+BY\s+([\s\S]+?))?(?:\s+LIMIT\s+(\d+))?$/i);
+    if (!m) throw new Error('Cypher-Syntax nicht erkannt. Beispiel: MATCH (a:System)-[r]->(b) RETURN a.name, type(r), b.name');
+    var pattern = m[1].replace(/\s+/g, ' ').trim();
+    var whereStr = (m[2] || '').trim();
+    var distinct = !!m[3];
+    var returnStr = m[4].trim();
+    var orderStr = (m[5] || '').trim();
+    var effLimit = Math.min(m[6] ? parseInt(m[6], 10) : (limit || 500), limit || 500);
+
+    var objs = (typeof OBJS !== 'undefined' && OBJS) ? OBJS : {};
+    var cons = (typeof CONS !== 'undefined' && CONS) ? CONS : [];
+    var nodes = {}, degree = {}, outAdj = {}, inAdj = {};
+    Object.keys(objs).forEach(function (k) {
+      var o = objs[k];
+      if (!o || o.type === 'Package' || !o.name) return;
+      nodes[o.id] = { id: o.id, name: o.name || '', stereotype: o.stereo || '', type: o.type || '', package: o.pkgPath || '', guid: o.guid || '', notes: o.note || '' };
+    });
+    cons.forEach(function (c) {
+      if (!nodes[c.from] || !nodes[c.to]) return;
+      var e = { id: c.id, source: c.from, target: c.to, type: c.stereo || c.type || '', stereotype: c.stereo || '', connector_type: c.type || '', name: c.name || '' };
+      degree[e.source] = (degree[e.source] || 0) + 1;
+      degree[e.target] = (degree[e.target] || 0) + 1;
+      (outAdj[e.source] = outAdj[e.source] || []).push(e);
+      (inAdj[e.target] = inAdj[e.target] || []).push(e);
+    });
+    function nMatch(n, lbl) { return !lbl || n.stereotype.toLowerCase() === lbl.toLowerCase() || n.type.toLowerCase() === lbl.toLowerCase(); }
+    function eMatch(e, rt) { return !rt || e.type.toLowerCase() === rt.toLowerCase() || e.connector_type.toLowerCase() === rt.toLowerCase(); }
+    function evalEx(ex, b) {
+      var s = ex.trim();
+      var mt = s.match(/^type\(\s*([A-Za-z_]\w*)\s*\)$/i);
+      if (mt) { var v = b[mt[1]]; return Array.isArray(v) ? v.map(function (x) { return x.type; }).join(' -> ') : (v && v.type) || ''; }
+      var mp = s.match(/^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$/);
+      if (mp) return (b[mp[1]] && b[mp[1]][mp[2].toLowerCase()] != null) ? b[mp[1]][mp[2].toLowerCase()] : '';
+      if (b[s]) return b[s].name != null ? b[s].name : b[s];
+      if ((s[0] === "'" && s[s.length - 1] === "'") || (s[0] === '"' && s[s.length - 1] === '"')) return s.slice(1, -1);
+      return s;
+    }
+    function evalWhere(b) {
+      if (!whereStr) return true;
+      return whereStr.split(/\bOR\b/i).some(function (orPart) {
+        return orPart.split(/\bAND\b/i).every(function (cond) {
+          var c = cond.trim();
+          if (!c) return true;
+          var mo = c.match(/^NOT\s*\(\s*([A-Za-z_]\w*)\s*\)\s*-\s*\[\s*\]\s*-\s*\(\s*\)$/i);
+          if (mo) { var nd = b[mo[1]]; return !!nd && !(degree[nd.id] > 0); }
+          var mc = c.match(/^(.+?)\s*(=|<>|!=|CONTAINS|STARTS\s+WITH|ENDS\s+WITH)\s*(.+)$/i);
+          if (!mc) throw new Error('Nicht unterstützte WHERE-Bedingung: ' + c);
+          var lhs = String(evalEx(mc[1], b)).toLowerCase();
+          var op = mc[2].replace(/\s+/g, ' ').trim().toUpperCase();
+          var rhs = String(evalEx(mc[3], b)).toLowerCase();
+          if (op === '=') return lhs === rhs;
+          if (op === '<>' || op === '!=') return lhs !== rhs;
+          if (op === 'CONTAINS') return lhs.indexOf(rhs) >= 0;
+          if (op === 'STARTS WITH') return lhs.indexOf(rhs) === 0;
+          if (op === 'ENDS WITH') return lhs.slice(-rhs.length) === rhs;
+          return false;
+        });
+      });
+    }
+
+    var bindings = [];
+    var mn = pattern.match(/^\(\s*([A-Za-z_]\w*)?\s*(?::\s*([A-Za-z_][\w-]*))?\s*\)$/);
+    var me = pattern.match(/^\(\s*([A-Za-z_]\w*)?\s*(?::\s*([A-Za-z_][\w-]*))?\s*\)\s*(<-|-)\[\s*([A-Za-z_]\w*)?\s*(?::\s*([A-Za-z_][\w-]*))?\s*(?:\*(\d+)(?:\.\.(\d+))?)?\s*\](->|-)\s*\(\s*([A-Za-z_]\w*)?\s*(?::\s*([A-Za-z_][\w-]*))?\s*\)$/);
+    if (mn) {
+      var va = mn[1] || 'n', la = mn[2];
+      Object.keys(nodes).forEach(function (id) {
+        if (nMatch(nodes[id], la)) { var b = {}; b[va] = nodes[id]; if (evalWhere(b)) bindings.push(b); }
+      });
+    } else if (me) {
+      var vA = me[1] || 'a', lA = me[2], lArr = me[3], vR = me[4] || 'r', rT = me[5];
+      var minH = me[6] ? parseInt(me[6], 10) : 1, maxH = Math.min(me[7] ? parseInt(me[7], 10) : minH, 5);
+      var rArr = me[8], vB = me[9] || 'b', lB = me[10];
+      var dir = (lArr === '<-' && rArr === '-') ? 'in' : ((lArr === '-' && rArr === '-') ? 'both' : 'out');
+      Object.keys(nodes).forEach(function (sid) {
+        var sNode = nodes[sid];
+        if (!nMatch(sNode, lA)) return;
+        var q = [[sid, [], {}]];
+        q[0][2][sid] = true;
+        var seenPairs = {};
+        while (q.length) {
+          var cur = q.shift(), cid = cur[0], path = cur[1], vis = cur[2];
+          if (path.length >= maxH) continue;
+          var cands = [];
+          if (dir === 'out' || dir === 'both') (outAdj[cid] || []).forEach(function (e) { cands.push([e, e.target]); });
+          if (dir === 'in' || dir === 'both') (inAdj[cid] || []).forEach(function (e) { cands.push([e, e.source]); });
+          cands.forEach(function (pair) {
+            var e = pair[0], nid = pair[1];
+            if (vis[nid] || !eMatch(e, rT)) return;
+            var np = path.concat([e]);
+            if (np.length >= minH && nodes[nid] && nMatch(nodes[nid], lB)) {
+              var pk = sid + '->' + nid + (minH === 1 && maxH === 1 ? ':' + e.id : '');
+              if (!seenPairs[pk]) {
+                seenPairs[pk] = true;
+                var b = {}; b[vA] = sNode; b[vR] = (minH === 1 && maxH === 1) ? e : np; b[vB] = nodes[nid];
+                if (evalWhere(b)) bindings.push(b);
+              }
+            }
+            if (np.length < maxH) {
+              var nv = Object.assign({}, vis); nv[nid] = true;
+              q.push([nid, np, nv]);
+            }
+          });
+        }
+      });
+    } else {
+      throw new Error('Cypher-Muster nicht unterstützt: ' + pattern);
+    }
+
+    var cols = [], exprs = [];
+    returnStr.split(',').forEach(function (it) {
+      var s = it.trim(); if (!s) return;
+      var ma = s.match(/^(.+?)\s+AS\s+([A-Za-z_]\w*)$/i);
+      exprs.push(ma ? ma[1].trim() : s);
+      cols.push(ma ? ma[2].trim() : s);
+    });
+    if (exprs.length === 1 && /^count\(/i.test(exprs[0])) {
+      return { mode: 'cypher', query: raw, columns: cols, rows: [[bindings.length]], row_count: 1, truncated: false };
+    }
+    var rows = [], seenR = {};
+    bindings.forEach(function (b) {
+      var row = exprs.map(function (ex) { return evalEx(ex, b); });
+      if (distinct) { var rk = row.join('\u0001'); if (seenR[rk]) return; seenR[rk] = true; }
+      rows.push(row);
+    });
+    if (orderStr) {
+      var mo2 = orderStr.match(/^(.+?)(?:\s+(ASC|DESC))?$/i);
+      if (mo2) {
+        var oc = mo2[1].trim(), desc = (mo2[2] || 'ASC').toUpperCase() === 'DESC';
+        var oi = cols.indexOf(oc); if (oi < 0) oi = exprs.indexOf(oc); if (oi < 0) oi = 0;
+        rows.sort(function (a, b) {
+          var sa = String(a[oi] || '').toLowerCase(), sb = String(b[oi] || '').toLowerCase();
+          return desc ? sb.localeCompare(sa) : sa.localeCompare(sb);
+        });
+      }
+    }
+    var truncated = rows.length > effLimit;
+    rows = rows.slice(0, effLimit);
+    return { mode: 'cypher', query: raw, columns: cols, rows: rows, row_count: rows.length, truncated: truncated };
+  }
+
+  function setQueryPreset(mode, q) {
+    if (el('qa-q-mode')) el('qa-q-mode').value = mode || 'sql';
+    if (el('qa-q-input')) el('qa-q-input').value = q || '';
+  }
+
+  function renderQueryResult(res) {
+    LAST_QUERY_RESULT = res;
+    var out = el('qa-q-out');
+    if (!out) return;
+    if (!res.columns || !res.columns.length) {
+      out.innerHTML = '<div class="dim">Keine Treffer.</div>';
+      return;
+    }
+    var h = ['<table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr style="background:#e5e7eb;text-align:left">'];
+    res.columns.forEach(function (c) { h.push('<th style="padding:4px 8px">' + esc(c) + '</th>'); });
+    h.push('</tr></thead><tbody>');
+    res.rows.forEach(function (r, idx) {
+      h.push('<tr style="background:' + (idx % 2 ? '#f9fafb' : '#fff') + ';border-bottom:1px solid #e5e7eb">');
+      r.forEach(function (v) { h.push('<td style="padding:4px 8px">' + esc(v == null ? '' : String(v)) + '</td>'); });
+      h.push('</tr>');
+    });
+    h.push('</tbody></table>');
+    out.innerHTML = h.join('');
+  }
+
+  function runQueryUi() {
+    var mode = el('qa-q-mode') ? el('qa-q-mode').value : 'sql';
+    var q = el('qa-q-input') ? el('qa-q-input').value.trim() : '';
+    var st = el('qa-q-status');
+    if (!q) { if (st) st.textContent = '⚠ Bitte Abfrage eingeben.'; return; }
+    if (mode === 'sql' || mode === 'cypher') {
+      try {
+        var res = mode === 'cypher' ? runCypher(q) : runSql(q);
+        if (st) st.textContent = '✔ ' + res.row_count + ' Zeile(n)' + (res.truncated ? ' (gekürzt)' : '');
+        renderQueryResult(res);
+      } catch (e) {
+        if (st) st.textContent = '⚠ ' + e.message;
+      }
+      return;
+    }
+    var set = readSettings();
+    if (!set.key) { if (st) st.textContent = '⚠ Für KI-Übersetzung bitte API-Schlüssel im Tab „🤖 KI-Architekt“ eintragen.'; return; }
+    var target = mode === 'nl_cypher' ? 'cypher' : 'sql';
+    if (st) st.textContent = '⏳ KI erzeugt ' + target.toUpperCase() + ' …';
+    var sys = 'Übersetze die Frage zu einem ADMBw/NAFv4-Architekturmodell in genau EINE lesende ' + target.toUpperCase() +
+      '-Abfrage. Antworte NUR mit der reinen Abfrage (kein Markdown).\n' +
+      'SQL-Views: v_elements(id,name,stereotype,object_type,package_name,notes), v_connectors(source_name,source_stereotype,stereotype,target_name,target_stereotype), v_diagrams(name,object_count,link_count), v_orphans(name,stereotype,package_name), v_unplaced_elements(name,stereotype,package_name), v_tags(object_name,tag,value).\n' +
+      'Cypher-Subset: MATCH (a:Stereotyp)-[r:Typ]->(b:Stereotyp) WHERE ... RETURN a.name, type(r), b.name LIMIT 50.';
+    chatComplete(set, [{ role: 'system', content: sys }, { role: 'user', content: q }]).then(function (gen) {
+      var clean = String(gen || '').replace(/^```(?:sql|cypher)?\s*/i, '').replace(/\s*```$/, '').trim();
+      var res = target === 'cypher' ? runCypher(clean) : runSql(clean);
+      if (st) st.textContent = '✔ ' + res.row_count + ' Zeile(n) · ' + target.toUpperCase() + ': ' + clean;
+      renderQueryResult(res);
+    }).catch(function (e) {
+      if (st) st.textContent = '⚠ ' + e.message;
+    });
+  }
+
+  function exportQueryCsv() {
+    if (!LAST_QUERY_RESULT || !LAST_QUERY_RESULT.columns || !LAST_QUERY_RESULT.columns.length) {
+      if (el('qa-q-status')) el('qa-q-status').textContent = '⚠ Zuerst eine Abfrage ausführen.';
+      return;
+    }
+    var lines = [LAST_QUERY_RESULT.columns.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';')];
+    LAST_QUERY_RESULT.rows.forEach(function (r) {
+      lines.push(r.map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(';'));
+    });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'abfrage-ergebnis.csv';
+    a.click();
+  }
+
+  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, testApi: testApi, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); }, extractFileText: extractFileText, populateLeitfadenViews: populateLeitfadenViews, checkViewsLeitfaden: checkViewsLeitfaden, runSql: runSql, runCypher: runCypher, setQueryPreset: setQueryPreset, runQueryUi: runQueryUi, exportQueryCsv: exportQueryCsv,
     /* Nur LESENDER Zugriff auf die bestehende KI-Konfiguration (Felder des KI-Tabs,
        Fallback: zuletzt gespeicherte Einstellungen). Wird vom Rückweg (Teil 7)
        genutzt, damit es KEINE zweite Konfiguration gibt. Kein Schreiben. */

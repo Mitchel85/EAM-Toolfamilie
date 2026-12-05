@@ -1432,6 +1432,25 @@ function openQsModal() {
   }
   h.push('</div>');
 
+  if (window.KI && typeof KI.checkViewsLeitfaden === 'function') {
+    var vqs = KI.checkViewsLeitfaden();
+    if (vqs) {
+      var vCol = vqs.leitfaden_ok ? '#15803d' : '#b45309';
+      h.push('<div style="margin-bottom:10px;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px">');
+      h.push('<b>🖼️ Sichten- &amp; Leitfaden-QS:</b> ');
+      h.push('<span style="color:' + vCol + ';font-weight:bold">' + (vqs.leitfaden_ok ? '✔ Leitfaden-konform' : '⚠ Handlungsbedarf') + '</span> · ');
+      h.push('Sichten: <b>' + vqs.sichten_gesamt + '</b> · ');
+      h.push('Sichten-Abdeckung: <b>' + vqs.sichten_abdeckung_prozent + '%</b> (' + vqs.elemente_platziert + '/' + vqs.elemente_gesamt + ') · ');
+      h.push('Leer: <b>' + vqs.leere_sichten.length + '</b> · ');
+      h.push('&gt;30 Elemente: <b>' + vqs.ueberfuellte_sichten.length + '</b> · ');
+      h.push('Sicht-Waisen: <b>' + vqs.sicht_waisen_anzahl + '</b>');
+      if (vqs.fehlende_leitfaden_viewpoints.length) {
+        h.push('<div style="margin-top:4px;color:#64748b">Fehlende Leitfaden-Viewpoints trotz passender Elemente: <code>' + esc(vqs.fehlende_leitfaden_viewpoints.join(', ')) + '</code></div>');
+      }
+      h.push('</div>');
+    }
+  }
+
   if (cov && cov.uncovered && cov.uncovered.length) {
     h.push('<details style="margin-bottom:10px;padding:8px 10px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;font-size:12px">');
     h.push('<summary style="cursor:pointer;font-weight:bold;color:#0f766e">📄 Noch unmodellierte Quellabsätze (' + cov.uncovered.length + ' von ' + cov.content_segments + ')</summary>');
@@ -1478,6 +1497,17 @@ function openQsModal() {
 function onCoverageFileChosen(inp) {
   var f = inp && inp.files && inp.files[0];
   if (!f) return;
+  if (window.KI && typeof KI.extractFileText === 'function' && /\.(docx|pdf)$/i.test(f.name)) {
+    KI.extractFileText(f).then(function (txt) {
+      window.__EAM_LAST_SOURCE_TEXT = String(txt || '');
+      inp.value = '';
+      openQsModal();
+    }).catch(function () {
+      inp.value = '';
+      openQsModal();
+    });
+    return;
+  }
   var r = new FileReader();
   r.onload = function () {
     window.__EAM_LAST_SOURCE_TEXT = String(r.result || '');

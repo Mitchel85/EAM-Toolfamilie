@@ -829,6 +829,7 @@ class Job:
             links["edit"] = f"/api/jobs/{self.token}/edit"
             links["extend"] = f"/api/jobs/{self.token}/extend"
             links["repair"] = f"/api/jobs/{self.token}/repair"
+            links["query"] = f"/api/jobs/{self.token}/query"
             if self.revision > 0:
                 links["diff"] = f"/api/jobs/{self.token}/diff"
                 links["undo"] = f"/api/jobs/{self.token}/undo"
@@ -2054,11 +2055,51 @@ class Handler(BaseHTTPRequestHandler):
             job.add_log(f"Rueckgaengig gemacht -> Stand #{job.revision}")
             self._send_json(HTTPStatus.OK, {"ok": True, "job": job.as_json()})
 
+    def _job_query(self, token: str) -> None:
+        """Fuehrt Read-Only SQL, Cypher-Subset oder NL->Query auf dem Job-Modell aus."""
+        import query_engine
+
+        job = self._require_done_job(token)
+        if job is None:
+            return
+        try:
+            body = self._read_json_body()
+        except RequestError as exc:
+            self._error(exc.status, str(exc))
+            return
+        mode = str(body.get("mode") or "sql").strip().lower()
+        q_text = str(body.get("query") or "").strip()
+        if not q_text:
+            self._error(HTTPStatus.BAD_REQUEST, "Abfrage ('query') fehlt.")
+            return
+        lim = max(1, min(1000, int(body.get("limit") or 200)))
+        with job._op_lock:
+            qea_path = job.ensure_qea()
+            try:
+                if mode == "cypher":
+                    res = query_engine.run_cypher(qea_path, q_text, limit=lim)
+                elif mode in ("nl", "nl_sql", "nl_cypher"):
+                    import extract as extract_mod
+
+                    target_mode = "cypher" if mode == "nl_cypher" or str(body.get("nl_mode") or "").lower() == "cypher" else "sql"
+                    backend = extract_mod.make_backend(
+                        str(body.get("backend") or job.backend or "openai"),
+                        model=body.get("model") or job.model,
+                        base_url=body.get("base_url") or job.base_url,
+                        timeout=float(body.get("timeout") or 120.0),
+                    )
+                    res = query_engine.nl_to_query(qea_path, q_text, mode=target_mode, backend=backend, limit=lim)
+                else:
+                    res = query_engine.run_sql(qea_path, q_text, limit=lim)
+                self._send_json(HTTPStatus.OK, {"ok": True, "result": res})
+            except Exception as exc:  # noqa: BLE001
+                self._error(HTTPStatus.BAD_REQUEST, str(exc))
+
     def do_POST(self) -> None:  # noqa: N802 - Vorgabe von http.server
         path = urlsplit(self.path).path
         if path.startswith("/api/jobs/"):
             rest = [segment for segment in path[len("/api/jobs/") :].split("/") if segment]
-            if len(rest) == 2 and rest[1] in ("chat", "edit", "extend", "repair", "undo"):
+            if len(rest) == 2 and rest[1] in ("chat", "edit", "extend", "repair", "undo", "query"):
                 token = unquote(rest[0])
                 if rest[1] == "chat":
                     self._job_chat(token)
@@ -2068,13 +2109,15 @@ class Handler(BaseHTTPRequestHandler):
                     self._job_repair(token)
                 elif rest[1] == "undo":
                     self._job_undo(token)
+                elif rest[1] == "query":
+                    self._job_query(token)
                 else:
                     self._job_extend(token)
                 return
-        if path not in ("/build", "/validate"):
+        if path not in ("/build", "/validate", "/open"):
             self._error(
                 HTTPStatus.NOT_FOUND,
-                "Erlaubt sind /build, /validate sowie /api/jobs/<id>/(chat|edit|extend|repair|undo).",
+                "Erlaubt sind /build, /open, /validate sowie /api/jobs/<id>/(chat|edit|extend|repair|undo|query).",
             )
             return
         try:
@@ -2105,6 +2148,38 @@ class Handler(BaseHTTPRequestHandler):
                 return
             body = self._read_body(length)
             parts = parse_multipart(body, self.headers.get("Content-Type", ""))
+
+            if path == "/open":
+                model_part = parts.get("model") or parts.get("file")
+                if not model_part or not model_part[0].data:
+                    self._error(HTTPStatus.BAD_REQUEST, "Modell-Datei ('model' oder 'file') fehlt.")
+                    return
+                raw_name = sanitize_filename(model_part[0].filename, default="modell.qea")
+                token = secrets.token_hex(12)
+                job_dir = self.server.config.work_dir / token
+                job_dir.mkdir(parents=True, exist_ok=True)
+                target_file = job_dir / raw_name
+                target_file.write_bytes(model_part[0].data)
+                mdg_part = parts.get("mdg")
+                mdg_file: Path | None = None
+                if mdg_part and mdg_part[0].data:
+                    mdg_file = job_dir / sanitize_filename(mdg_part[0].filename, default="mdg.xml")
+                    mdg_file.write_bytes(mdg_part[0].data)
+                job = Job(
+                    token=token,
+                    directory=job_dir,
+                    project=Path(raw_name).stem,
+                    out_name=raw_name,
+                    mdg_path=mdg_file or self.server.config.default_mdg,
+                )
+                job.state = "done"
+                job.files = [{"name": raw_name, "size": target_file.stat().st_size}]
+                job.refresh_model_info()
+                job.add_log(f"Modell geladen: {raw_name} ({target_file.stat().st_size} Bytes)")
+                with self.server._lock:
+                    self.server._jobs[token] = job
+                self._send_json(HTTPStatus.OK, {"ok": True, "job": job.as_json(), "status": f"/api/jobs/{token}"})
+                return
 
             if path == "/validate":
                 import tempfile
@@ -2446,6 +2521,31 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
           <span id="ext-status" class="limits"></span>
         </div>
       </div>
+    </div>
+
+    <div class="subcard" style="grid-column:1 / -1">
+      <h3>SQL- &amp; Cypher-Abfragen (inkl. Sichten-QS &amp; KI-Uebersetzung)</h3>
+      <p class="hint">Read-Only SQL (Views: <code>v_elements</code>, <code>v_connectors</code>, <code>v_diagrams</code>, <code>v_orphans</code>, <code>v_unplaced_elements</code>, <code>v_tags</code>), Cypher-Subset (<code>MATCH ... RETURN ...</code>) oder deutsche Frage per KI in SQL/Cypher uebersetzen.</p>
+      <div class="sub-actions" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">
+        <select id="q-mode" style="width:auto">
+          <option value="sql">SQL (Read-Only)</option>
+          <option value="cypher">Cypher (Graph-Subset)</option>
+          <option value="nl_sql">KI &rarr; SQL</option>
+          <option value="nl_cypher">KI &rarr; Cypher</option>
+        </select>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT stereotype, COUNT(*) AS anzahl FROM v_elements GROUP BY stereotype ORDER BY anzahl DESC">Elemente/Stereotyp</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_orphans ORDER BY stereotype, name">Waisen</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_unplaced_elements ORDER BY stereotype, name">Sicht-Waisen</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, object_count, link_count FROM v_diagrams WHERE object_count = 0 OR object_count > 30 ORDER BY object_count DESC">Sichten-Leitfaden (&gt;30 / leer)</button>
+        <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (a)-[r:Exhibits]->(c:Capability) RETURN a.name, a.stereotype, c.name ORDER BY c.name">Cypher: Exhibits</button>
+        <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (n) WHERE NOT (n)-[]-() RETURN n.name, n.stereotype, n.package">Cypher: Waisen</button>
+      </div>
+      <textarea id="q-input" rows="3" placeholder="SELECT name, stereotype, package_name FROM v_elements LIMIT 50"></textarea>
+      <div class="sub-actions">
+        <button type="button" id="q-run">Abfrage ausfuehren</button>
+        <span id="q-status" class="limits"></span>
+      </div>
+      <div id="q-out" class="out-box" hidden style="overflow:auto;max-height:320px"></div>
     </div>
   </div>
 
@@ -2885,6 +2985,51 @@ $("ext-go").addEventListener("click", async () => {
     $("ext-status").textContent = "Fehler: " + err.message;
   } finally {
     $("ext-go").disabled = false;
+  }
+});
+
+document.querySelectorAll(".q-preset").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    $("q-mode").value = btn.dataset.mode || "sql";
+    $("q-input").value = btn.dataset.q || "";
+  });
+});
+
+$("q-run").addEventListener("click", async () => {
+  if (!currentJob || !currentJob.links || !currentJob.links.query) return;
+  const q = $("q-input").value.trim();
+  const mode = $("q-mode").value;
+  if (!q) { $("q-status").textContent = "Bitte eine Abfrage eingeben."; return; }
+  $("q-run").disabled = true;
+  $("q-status").textContent = "Abfrage laeuft ...";
+  try {
+    const r = await fetch(currentJob.links.query, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, query: q })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+    const res = data.result || {};
+    const cols = res.columns || [];
+    const rows = res.rows || [];
+    $("q-status").textContent = rows.length + " Zeile(n)" + (res.truncated ? " (gekuerzt)" : "") + (res.generated_by_ai ? " | Generiert: " + res.query : "");
+    const out = $("q-out");
+    if (!cols.length) { out.textContent = "Keine Ergebnisse."; }
+    else {
+      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+      let html = "<table style='width:100%;border-collapse:collapse;font-size:12px'><thead><tr>" +
+        cols.map((c) => "<th style='text-align:left;padding:4px 6px;border-bottom:1px solid #334155'>" + esc(c) + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        rows.map((row) => "<tr>" + row.map((v) => "<td style='padding:4px 6px;border-bottom:1px solid #1e293b'>" + esc(v) + "</td>").join("") + "</tr>").join("") +
+        "</tbody></table>";
+      out.innerHTML = html;
+    }
+    out.hidden = false;
+  } catch (err) {
+    $("q-status").textContent = "Fehler: " + err.message;
+  } finally {
+    $("q-run").disabled = false;
   }
 });
 

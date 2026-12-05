@@ -33,7 +33,7 @@ flowchart LR
 | **Typischer Einsatz** | Einzelplatz, Workshop, schnelle Prototypen, SharePoint/IIS, lokale Arbeit ohne Admin-Rechte | Große Handbücher/Pflichtenhefte, Team-Server, CI/CD, Automatisierung, MCP-Anbindung, Open WebUI |
 | **Eingaben** | Text, Markdown, `.docx`, `.pdf`, Bilder, `.csv`/`.tsv`, bestehende `.qea`/`.xmi`/`.json`/ArchiMate `.xml` | Identisch, zusätzlich Batch-/Stufenlauf (`stufe1`–`stufe4`) mit Pause/Resume und Mehrfachdateien |
 | **Kontextlimit-Schutz** | Kontextprofil (`Standard`, `16k`, `8k`, `4k`), automatisches Chunking, rekursive Halbierung, `localStorage`-Checkpoint | `--kontext-tokens`, dynamische Regelwerk-Kompression (~80 % weniger Tokens), rekursive Halbierung, Stufenlauf |
-| **Nachbearbeitung** | Explorer, Graph, QS, Diff & Undo, Auto-Repair-Vorschau, Chat with Data, Weiterbau per Sprache | Identisch in WebUI (`eam-ai serve`), CLI, Open WebUI (Tool & Pipe) sowie Stdlib-MCP (`eam-ai mcp`) |
+| **Nachbearbeitung** | Explorer, Graph, QS (inkl. Sichten-/Leitfaden-QS), Diff & Undo, Auto-Repair-Vorschau, Chat with Data, **SQL/Cypher/KI-Abfragekonsole**, Weiterbau per Sprache | Identisch in WebUI (`eam-ai serve` inkl. `/open` & `/query`), CLI (`eam-ai query`), Open WebUI (Tool & Pipe) sowie Stdlib-MCP (`eam-ai mcp`) |
 | **Datenschutz** | 100 % lokal im Browser; Netz nur zur selbst gewählten KI-API (oder lokal z. B. Ollama) | 100 % on-prem / air-gapped möglich; keine externen `pip`-Abhängigkeiten |
 
 Die **HTML-Variante** deckt den sofort startbaren Einzelplatz ohne Installation ab. Die **Python-Variante** bietet denselben Workflow für große Quellen, Teams, Automatisierung, Docker und Open WebUI.
@@ -61,13 +61,13 @@ Die **HTML-Variante** deckt den sofort startbaren Einzelplatz ohne Installation 
    - Läuft ein Abschnitt in ein Kontext- oder Token-Limit (`finish_reason=length` oder HTTP 400), halbiert die App den Abschnitt automatisch rekursiv bis auf 600 Zeichen und sichert Zwischenstände im `localStorage`.
 4. **Prüfen, Vergleichen, Reparieren & Befragen (Stufen 4–6):**
    - **Explorer & Interaktiver Graph:** Navigation durch Pakete, Elemente, Beziehungen und Tagged Values.
-   - **`⚡ QS-Prüfung`:** Dynamische MDG-Konformitätsprüfung (Stereotypen, Metaklassen, `metarelationships`, abstrakte Stereotypen, Tags, GUIDs), Waisen-Erkennung, **Textabdeckung** gegen die Eingabequelle sowie native **ArchiMate-3.2-Matrixprüfung** (`EAMMDG.validateArchimate`, 61 Konzepte, 7 Schichten).
+   - **`⚡ QS-Prüfung`:** Dynamische MDG-Konformitätsprüfung (Stereotypen, Metaklassen, `metarelationships`, abstrakte Stereotypen, Tags, GUIDs), Waisen-Erkennung, **Sichten- & Leitfaden-QS** (Sichten-Abdeckung %, leere/überfüllte Sichten > 30, Sicht-Waisen, fehlende Viewpoints), **Textabdeckung** (`.txt`, `.md`, `.docx`, `.pdf`, `.csv`, `.tsv`) sowie native **ArchiMate-3.2-Matrixprüfung** (`EAMMDG.validateArchimate`, 61 Konzepte, 7 Schichten).
    - **Herkunft (`source_ref`):** Klickbarer Sprung von einem erzeugten Element zurück zum exakten Originalabsatz in der Quelle.
    - **`🔧 Auto-Repair`:** Regelbasierte Reparatur-Vorschau **ohne KI** — erst prüfen, dann übernehmen.
    - **`🔀 Diff & Undo`:** Vorher-Nachher-Modellvergleich nach jeder Änderung mit 1-Klick-Undo.
-   - **Chat with Data & Weiterbau:** Fragen strikt anhand des geladenen Modells stellen oder per deutscher Anweisung neue Elemente/Beziehungen anlegen.
+   - **Chat with Data, Weiterbau & SQL-/Cypher-Konsole:** Fragen strikt anhand des geladenen Modells stellen, per deutscher Anweisung weiterbauen (inkl. automatischem Sichten-Update) oder im Fragen-Tab direkt **Read-Only SQL** (7 EAM-Views auf `sql.js`), **Cypher-Subset** (`MATCH … RETURN …`) bzw. **KI → SQL/Cypher** ausführen und als CSV exportieren.
 5. **Export (Stufe 7):**
-   - Direkt als **`.qea`** (sofort in Sparx Enterprise Architect öffenbar), **`.xmi`**, **`.json`** oder als **ArchiMate-3.2-`.xml`**.
+   - Direkt als **`.qea`** (standardmäßig inkl. aller EA-Systemtabellen, sofort in Sparx Enterprise Architect öffenbar), **`.xmi`**, **`.json`** oder als **ArchiMate-3.2-`.xml`**.
 
 ---
 
@@ -101,13 +101,14 @@ eam-ai --help
 | **Große Quellen** | `eam-ai stufe1` → `stufe2` → `stufe3` → `stufe4` (oder `eam-ai alle`) | Chargenweiser Stufenlauf mit `--pause`, `--charge`, `--kontext-tokens` und sicherem Fortsetzen nach Abbruch |
 | **Standardelemente** | `eam-ai toolbox --kasten katalog.qea --nur "StEKa Bw" --out neu.qea` | GUID-erhaltende Übernahme bzw. Harmonisierung mit Standardkatalogen |
 | **Zusammenführen** | `eam-ai merge --qea a.qea --qea b.qea --out gesamt.qea [--per-name]` | Mehrere Läufe über `ea_guid` (optional auch Name) zusammenführen |
-| **Prüfen & QS** | `eam-ai validate` / `eam-ai qs --text pflichtenheft.docx` / `eam-ai ea-check` | MDG-Validierung, Waisen, Textabdeckung, EA-SQLite-Integritätsprüfung |
+| **Prüfen & QS** | `eam-ai validate` / `eam-ai qs --text pflichtenheft.docx` / `eam-ai ea-check` | MDG-Validierung, Waisen, **Sichten- & Leitfaden-QS** (leere/>30 Sichten, Sicht-Waisen, Viewpoint-Treue), Textabdeckung, EA-SQLite-Integritätsprüfung |
 | **Diff & Repair** | `eam-ai diff --alt v1.qea --neu v2.qea --format md` · `eam-ai repair [--apply]` | Semantischer 4-Format-Vergleich inkl. Befund-Delta; regelbasierte Reparatur ohne KI |
 | **Dialog & Edit** | `eam-ai frage` · `eam-ai edit` · `eam-ai korrigiere` | Chat with Data, gezielte Operationen, natürlichsprachliche Änderungen |
+| **SQL & Cypher** | `eam-ai query --in modell.qea (--sql "…" \| --cypher "…" \| --nl "…")` | Read-Only SQL (7 EAM-Views `v_elements`, `v_connectors`, `v_diagrams`, `v_orphans`, `v_unplaced_elements`, `v_tags`), Cypher-Subset (`MATCH … RETURN …`) & KI Text-to-Query |
 | **Konvertieren** | `eam-ai convert` · `eam-ai archimate` · `eam-ai archimate-read` · `eam-ai archimate-check` | Verlustfreier Tausch (`.qea`↔`.xmi`↔`.json`) sowie ArchiMate-3.2-Export, -Import & Matrixprüfung |
 | **Ansicht & Doku** | `eam-ai viewer` · `eam-ai handbuch` · `eam-ai graph` | Selbsttragender HTML-Viewer (inkl. `source_ref`), Betriebshandbuch, SQLite-Graph-Abfragen |
 | **Sichten** | `--sichten {aus,mdg,leitfaden,wizard}` · `eam-ai sichten-archiv {pack,unpack,verify}` | Optionale Diagramme (max. 30 Elemente/Sicht) bzw. bit-identisches SHA-256-Sichten-Archiv |
-| **WebUI & MCP** | `eam-ai serve --host 127.0.0.1 --port 8080` · `eam-ai mcp` | Lokaler Webdienst (Live-Viewer, Chat, NL-Edit, Diff, Repair, Undo) & abhängigkeitsfreier Stdlib-MCP-Server |
+| **WebUI & MCP** | `eam-ai serve --host 127.0.0.1 --port 8080` · `eam-ai mcp` | Lokaler Webdienst (Live-Viewer, `/open`, QS, Chat, NL-Edit, **SQL/Cypher-Konsole**, Diff, Repair, Undo) & Stdlib-MCP-Server (inkl. `eam_query_sql_cypher`, `eam_views_qs`) |
 
 ---
 

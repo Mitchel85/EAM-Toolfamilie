@@ -169,6 +169,32 @@ TOOLS: tuple[dict[str, Any], ...] = (
             "required": ["path"],
         },
     },
+    {
+        "name": "eam_query_sql_cypher",
+        "description": "Fuehrt eine Read-Only SQL-Abfrage (SELECT/WITH, Views: v_elements, v_connectors, v_diagrams, v_orphans, v_unplaced_elements, v_tags) oder Cypher-Subset-Abfrage (MATCH ... RETURN ...) auf dem Modell aus.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Modelldatei (.qea, .xmi, .xml, .json)"},
+                "mode": {"type": "string", "enum": ["sql", "cypher"], "default": "sql"},
+                "query": {"type": "string", "description": "SQL- oder Cypher-Abfrage"},
+                "limit": {"type": "integer", "default": 200},
+            },
+            "required": ["path", "query"],
+        },
+    },
+    {
+        "name": "eam_views_qs",
+        "description": "Prueft Sichten-Aufbereitung & Leitfaden-Konformitaet (leere/ueberfuellte Sichten >30, Sicht-Waisen, fehlende Diagramm-Links, Viewpoint-Treue, Geometrie).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Modelldatei (.qea, .xmi, .xml, .json)"},
+                "mdg": {"type": "string", "description": "Optionale MDG-XML"},
+            },
+            "required": ["path"],
+        },
+    },
 )
 
 
@@ -307,6 +333,24 @@ def _call_tool(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
                 con.close()
         finally:
             tmp_db.unlink(missing_ok=True)
+
+    if name == "eam_query_sql_cypher":
+        import query_engine
+
+        mp = Path(str(args["path"]))
+        mode = str(args.get("mode") or "sql").lower()
+        q = str(args["query"])
+        lim = max(1, min(1000, int(args.get("limit") or 200)))
+        if mode == "cypher":
+            return query_engine.run_cypher(mp, q, limit=lim)
+        return query_engine.run_sql(mp, q, limit=lim)
+
+    if name == "eam_views_qs":
+        import query_engine
+
+        mp = Path(str(args["path"]))
+        mdg_p = Path(str(args["mdg"])) if args.get("mdg") else None
+        return query_engine.check_views_leitfaden(mp, mdg_path=mdg_p)
 
     raise KeyError(f"Unbekanntes MCP-Werkzeug: {name}")
 
