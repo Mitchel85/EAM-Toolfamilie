@@ -65,9 +65,17 @@ arbeitet an Prozessen.
 **Abgrenzung.** Die HTML-Werkzeuge sind eigenständige Einzeldateien mit eigenem
 Quellstand — es gibt keinen gemeinsamen UI-Kern. Die gemeinsame MDG- und Format-Schicht
 liegt kanonisch in `vendor/eam-mdg.js` bzw. `vendor/eam-formats.js`. Der EAM Analyzer
-arbeitet direkt auf `.qea`, `.xmi`, ArchiMate-`.xml` und `.json`. Kein Ersatz für ein
-Modellierungswerkzeug ist das Ganze auch nicht: Substanz sind Pakete, Elemente, Beziehungen,
-GUIDs und Tags — Diagramme sind wahlweise erzeugte Darstellung.
+arbeitet direkt auf `.qea`, `.xmi`, ArchiMate-`.xml` und `.json`.
+
+### Bewusste Grenzen — was die Toolfamilie nicht kann
+
+Transparenz schafft Vertrauen — diese Dinge sind bewusst **nicht** Teil der EAM Tool-Familie:
+
+- **Kein Mehrbenutzer-Repository-Server:** Es gibt kein Live-Locking, kein RBAC/Rechtemanagement und keine zentrale Mandanten-Datenbank (wie z. B. Sparx Pro Cloud Server, LeanIX oder Alfabet). Modelle bleiben portabel als Dateien (`.qea`/`.xmi`/`.json`); Zusammenarbeit läuft über Git, `eam-ai merge` und `eam-ai diff`.
+- **Kein WYSIWYG-Diagramm-Zeichenbrett:** Diagramme werden deterministisch nach MDG, Leitfaden oder Model Wizard erzeugt (max. 30 Elemente je Sicht). Freies grafisches Layouting, manuelles Kanten-Routing oder Druck-Feinschliff bleiben bei Bedarf im Desktop-Modellierungswerkzeug (z. B. Sparx EA).
+- **Keine Portfolio-/Governance-Suite:** Keine mehrstufigen Freigabe-Workflows, kein Kosten-/Budget-Management, kein Zeitachsen-Portfolio-Server und keine automatische CMDB-/Infrastruktur-Discovery.
+- **Kein Neo4j-Server & kein nativer ArchiMate-KI-Bau:** Die Abfragekonsole bietet bewusst volles **Read-Only-SQL (SQLite)** plus ein abhängigkeitsfreies **Cypher-Subset** ohne externen Graphdatenbank-Server. Die KI baut NAF 4 / UAF (bzw. die geladene MDG); ArchiMate 3.2 entsteht beim Export als Projektion (und lässt sich nativ gegen die ArchiMate-3.2-Matrix prüfen).
+- **Keine automatische Fachabnahme:** KI-gestützte Extraktion und Prompt-Weiterbau beschleunigen die Modellierung, ersetzen aber keine fachliche Prüfung — deshalb sind MDG-Validierung, Sichten-/Leitfaden-QS, klickbare Quellbelege (`source_ref`) und Diff fester Bestandteil des Ablaufs.
 
 ## Große Architekturen & Schutz vor KI-Kontextlimits (auch für kleine LLMs)
 
