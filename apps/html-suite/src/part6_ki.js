@@ -2863,16 +2863,21 @@
       });
       return;
     }
-    var set = readSettings();
+    var set = saveSettings();
     if (!set.key) { if (st) st.textContent = '⚠ Für KI-Übersetzung bitte API-Schlüssel im Tab „🤖 KI-Architekt“ eintragen.'; return; }
     var target = mode === 'nl_cypher' ? 'cypher' : 'sql';
     if (st) st.textContent = '⏳ KI erzeugt ' + target.toUpperCase() + ' …';
     var sys = 'Übersetze die Frage zu einem ADMBw/NAFv4-Architekturmodell in genau EINE lesende ' + target.toUpperCase() +
-      '-Abfrage. Antworte NUR mit der reinen Abfrage (kein Markdown).\n' +
-      'SQL-Views: v_elements(id,name,stereotype,object_type,package_name,notes), v_connectors(source_name,source_stereotype,stereotype,target_name,target_stereotype), v_diagrams(name,object_count,link_count), v_orphans(name,stereotype,package_name), v_unplaced_elements(name,stereotype,package_name), v_tags(object_name,tag,value).\n' +
+      '-Abfrage. Antworte AUSSCHLIESSLICH mit gültigem JSON im Format {"query": "<Abfrage>"}.\n' +
+      'SQL-Views: v_elements(id,name,stereotype,object_type,package_name,notes), v_connectors(source_name,source_stereotype,stereotype,target_name,target_stereotype), v_packages(id,name,parent_id), v_diagrams(name,object_count,link_count), v_orphans(name,stereotype,package_name), v_unplaced_elements(name,stereotype,package_name), v_tags(object_name,tag,value).\n' +
       'Cypher-Subset: MATCH (a:Stereotyp)-[r:Typ]->(b:Stereotyp) WHERE ... RETURN a.name, type(r), b.name LIMIT 50.';
     chatComplete(set, [{ role: 'system', content: sys }, { role: 'user', content: q }]).then(function (gen) {
-      var clean = String(gen || '').replace(/^```(?:sql|cypher)?\s*/i, '').replace(/\s*```$/, '').trim();
+      var clean = String(gen || '').trim();
+      try {
+        var parsed = JSON.parse(clean);
+        if (parsed && parsed.query) clean = String(parsed.query).trim();
+      } catch (e) { }
+      clean = clean.replace(/^```(?:sql|cypher)?\s*/i, '').replace(/\s*```$/, '').trim();
       return Promise.resolve(target === 'cypher' ? runCypher(clean) : runSql(clean)).then(function (res) {
         if (st) st.textContent = '✔ ' + res.row_count + ' Zeile(n) · ' + target.toUpperCase() + ': ' + clean;
         renderQueryResult(res);
