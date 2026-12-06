@@ -2268,17 +2268,14 @@ def cmd_query(args: argparse.Namespace) -> int:
         elif args.cypher:
             res = query_engine.run_cypher(args.modell, args.cypher, limit=args.limit)
         elif args.nl:
-            backend = extract.make_backend(
-                args.backend,
-                model=args.model,
-                base_url=args.base_url,
-                timeout=args.timeout,
-            )
             res = query_engine.nl_to_query(
                 args.modell,
                 args.nl,
                 mode=args.mode,
-                backend=backend,
+                backend_name=args.backend,
+                model=args.model,
+                base_url=args.base_url,
+                timeout=args.timeout,
                 limit=args.limit,
             )
             print(f"# Generiertes {res['mode'].upper()}: {res['query']}", file=sys.stderr)

@@ -795,10 +795,19 @@ def nl_to_query(
     system_prompt = (
         "Du uebersetzt Fragen zu einem Enterprise-Architecture-Modell (NAFv4/ADMBw) "
         f"in genau EINE lesende {target_mode.upper()}-Abfrage. "
-        "Antworte AUSSCHLIESSLICH mit der reinen Abfrage (kein Markdown, keine Erklaerung).\n\n"
+        'Antworte AUSSCHLIESSLICH mit gueltigem JSON im Format {"query": "<Abfrage>"}.\n\n'
         + _NL_SCHEMA_HINT
     )
-    raw_query = backend.complete(system_prompt, frage).strip()
+    raw_resp = backend.complete(system_prompt + "\n\nFrage:\n" + frage).strip()
+    raw_query = raw_resp
+    try:
+        import json as _json
+
+        parsed = _json.loads(raw_resp)
+        if isinstance(parsed, Mapping) and parsed.get("query"):
+            raw_query = str(parsed["query"]).strip()
+    except Exception:  # noqa: BLE001
+        pass
     # Eventuelle Markdown-Codefences entfernen
     raw_query = re.sub(r"^```(?:sql|cypher)?\s*", "", raw_query, flags=re.IGNORECASE)
     raw_query = re.sub(r"\s*```$", "", raw_query).strip()
