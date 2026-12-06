@@ -2270,6 +2270,59 @@
     }).catch(function (e) { statusMsg('⚠ ' + e.message); });
   }
 
+  var KI_PRESETS = {
+    custom:     { url: '', models: ['deepseek-chat', 'qwen3.5:4b', 'gpt-5.4-mini'] },
+    ollama:     { url: 'http://127.0.0.1:11434/v1', models: ['qwen3.5:4b', 'gemma4', 'llama3.1', 'mistral', 'deepseek-r1'] },
+    llama:      { url: 'http://127.0.0.1:8080/v1', models: ['qwen3.5:4b', 'gemma4', 'llama3.1'] },
+    openai:     { url: 'https://api.openai.com/v1', models: ['gpt-5.4-mini', 'gpt-5.4', 'gpt-4.1-mini', 'gpt-4o-mini'] },
+    gemini:     { url: 'https://generativelanguage.googleapis.com/v1beta/openai', models: ['gemini-3-flash-preview', 'gemini-3.1-pro-preview', 'gemini-3.1-flash-lite-preview'] },
+    mistral:    { url: 'https://api.mistral.ai/v1', models: ['mistral-small-latest', 'mistral-large-latest', 'codestral-latest'] },
+    openrouter: { url: 'https://openrouter.ai/api/v1', models: ['openai/gpt-5.4-mini', 'google/gemini-3-flash-preview', 'anthropic/claude-sonnet-4', 'mistralai/mistral-large-latest'] },
+    deepseek:   { url: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] }
+  };
+
+  function fillModelDatalist(extra) {
+    var dl = el('ki-model-list');
+    if (!dl) return;
+    var pKey = (el('ki-preset') && el('ki-preset').value) || 'custom';
+    var preset = KI_PRESETS[pKey] || KI_PRESETS.custom;
+    var list = (extra || []).concat(preset.models || []);
+    var seen = {};
+    dl.innerHTML = '';
+    list.forEach(function (m) {
+      if (!m || seen[m]) return;
+      seen[m] = true;
+      var o = document.createElement('option');
+      o.value = m;
+      dl.appendChild(o);
+    });
+  }
+
+  function fetchModels() {
+    var out = el('ki-test-status');
+    var base = (el('ki-base') ? el('ki-base').value : '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+    var key = (el('ki-key') ? el('ki-key').value : '').trim();
+    if (!base) { if (out) { out.className = 'ki-bad'; out.textContent = '❌ Bitte zuerst eine Basis-URL eintragen.'; } return; }
+    if (out) { out.className = 'dim'; out.textContent = '⏳ Lade Modellliste von ' + base + '/models …'; }
+    var headers = {};
+    if (key) headers.Authorization = 'Bearer ' + key;
+    fetch(base + '/models', { headers: headers }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      var list = Array.isArray(data && data.data) ? data.data.map(function (m) { return m && m.id; }).filter(Boolean) : [];
+      if (!list.length) {
+        if (out) { out.className = 'dim'; out.textContent = 'ℹ Endpunkt erreichbar, aber keine Modelle gemeldet.'; }
+        return;
+      }
+      fillModelDatalist(list);
+      if (el('ki-model') && !el('ki-model').value.trim()) { el('ki-model').value = list[0]; saveSettings(); }
+      if (out) { out.className = 'ki-good'; out.textContent = '✅ ' + list.length + ' Modelle in die Vorauswahl übernommen.'; }
+    }).catch(function (e) {
+      if (out) { out.className = 'ki-bad'; out.textContent = '❌ Modellliste nicht abrufbar (' + ((e && e.message) || e) + ').'; }
+    });
+  }
+
   /* ---------- UI-Verdrahtung ---------- */
   function init() {
     var s = loadSettings();
@@ -2278,6 +2331,24 @@
     if (el('ki-vision')) el('ki-vision').value = s.vision;
     if (el('ki-stt')) el('ki-stt').value = s.stt;
     el('ki-key').value = s.key;
+    if (el('ki-preset')) {
+      el('ki-preset').addEventListener('change', function () {
+        var p = KI_PRESETS[el('ki-preset').value];
+        if (!p) return;
+        if (p.url) el('ki-base').value = p.url;
+        if (p.models && p.models.length) el('ki-model').value = p.models[0];
+        fillModelDatalist();
+        saveSettings();
+      });
+    }
+    if (el('ki-model-clear')) {
+      el('ki-model-clear').addEventListener('click', function () {
+        el('ki-model').value = '';
+        el('ki-model').focus();
+        saveSettings();
+      });
+    }
+    fillModelDatalist();
     ['ki-base', 'ki-model', 'ki-vision', 'ki-stt', 'ki-key'].forEach(function (id) {
       var e = el(id);
       if (e) e.addEventListener('change', saveSettings);
@@ -2807,7 +2878,7 @@
     a.click();
   }
 
-  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, testApi: testApi, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); }, extractFileText: extractFileText, populateLeitfadenViews: populateLeitfadenViews, checkViewsLeitfaden: checkViewsLeitfaden, runSql: runSql, runCypher: runCypher, setQueryPreset: setQueryPreset, runQueryUi: runQueryUi, exportQueryCsv: exportQueryCsv,
+  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, testApi: testApi, fetchModels: fetchModels, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); }, extractFileText: extractFileText, populateLeitfadenViews: populateLeitfadenViews, checkViewsLeitfaden: checkViewsLeitfaden, runSql: runSql, runCypher: runCypher, setQueryPreset: setQueryPreset, runQueryUi: runQueryUi, exportQueryCsv: exportQueryCsv,
     /* Nur LESENDER Zugriff auf die bestehende KI-Konfiguration (Felder des KI-Tabs,
        Fallback: zuletzt gespeicherte Einstellungen). Wird vom Rückweg (Teil 7)
        genutzt, damit es KEINE zweite Konfiguration gibt. Kein Schreiben. */

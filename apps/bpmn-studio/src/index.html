@@ -107,11 +107,28 @@
       ohne vollständige Angaben wird nichts gesendet.
     </p>
     <div id="ki-zugang">
+      <label class="feld">Anbieter-Vorauswahl
+        <select id="ki-anbieter">
+          <option value="custom">Eigener Endpunkt</option>
+          <option value="ollama">Ollama (lokal, /v1)</option>
+          <option value="llama">llama-server (lokal, /v1)</option>
+          <option value="openai">OpenAI</option>
+          <option value="gemini">Google Gemini (OpenAI-kompatibel)</option>
+          <option value="mistral">Mistral AI</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </label>
       <label class="feld">Basis-URL (OpenAI-kompatibel)
         <input id="ki-url" type="url" placeholder="https://api.example.invalid/v1" autocomplete="off">
       </label>
-      <label class="feld">Modell
-        <input id="ki-modell" type="text" placeholder="modellname" autocomplete="off">
+      <label class="feld">Modell (Vorauswahl oder eigene ID)
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="ki-modell" type="text" list="ki-modell-liste" placeholder="modellname" autocomplete="off" style="flex:1;">
+          <button type="button" id="ki-modell-leeren" title="Modellfeld leeren, um alle Vorschläge zu sehen">✕</button>
+          <button type="button" id="ki-modelle-laden" title="Verfügbare Modelle vom eingetragenen Endpunkt (/models) abrufen">↻ Modelle</button>
+        </div>
+        <datalist id="ki-modell-liste"></datalist>
       </label>
       <label class="feld">Schlüssel (nur im Speicher)
         <input id="ki-key" type="password" autocomplete="off">

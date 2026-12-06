@@ -797,14 +797,27 @@
           <div class="ki-sect">
             <h3>3 · KI-Anbindung</h3>
             <div class="ki-grid">
+              <label class="ki-field"><span>Anbieter-Vorauswahl</span>
+                <select id="ki-preset">
+                  <option value="custom">Eigener Endpunkt</option>
+                  <option value="ollama">Ollama (lokal, /v1)</option>
+                  <option value="llama">llama-server (lokal, /v1)</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="gemini">Google Gemini (OpenAI-kompatibel)</option>
+                  <option value="mistral">Mistral AI</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="deepseek">DeepSeek</option>
+                </select>
+              </label>
               <label class="ki-field"><span>Basis-URL</span><input type="text" id="ki-base" value="https://api.deepseek.com/v1" spellcheck="false"></label>
-              <label class="ki-field"><span>Modell (Text)</span><input type="text" id="ki-model" value="deepseek-flash" spellcheck="false"></label>
+              <label class="ki-field"><span>Modell (Text – Vorauswahl oder eigene ID)</span><div style="display:flex;gap:4px;"><input type="text" id="ki-model" list="ki-model-list" value="deepseek-flash" spellcheck="false" style="flex:1;min-width:0;"><button type="button" class="btn-sm" id="ki-model-clear" title="Modellfeld leeren für alle Vorschläge" style="padding:2px 6px;">✕</button></div><datalist id="ki-model-list"></datalist></label>
               <label class="ki-field"><span>Vision-Modell (Bilder, optional)</span><input type="text" id="ki-vision" placeholder="z.B. gpt-4o-mini — nur wenn Bilder angehängt werden" spellcheck="false"></label>
               <label class="ki-field"><span>STT-Modell (Audio, optional)</span><input type="text" id="ki-stt" placeholder="z.B. whisper-1 — nur wenn Sprachnotizen angehängt werden" spellcheck="false"></label>
               <label class="ki-field"><span>API-Schlüssel</span><input type="password" id="ki-key" placeholder="sk-…" autocomplete="off"></label>
             </div>
             <div class="ki-row" style="margin-top:8px;gap:8px;align-items:center">
               <button type="button" class="btn-sm" id="ki-test-btn" onclick="KI.testApi()">🔌 API testen</button>
+              <button type="button" class="btn-sm" id="ki-models-btn" onclick="KI.fetchModels()">↻ Modelle abrufen</button>
               <span id="ki-test-status" class="dim"></span>
             </div>
             <div class="ki-note warn">⚠ Der Schlüssel bleibt nur in diesem Browser (localStorage). Ihre Architekturbeschreibung wird an den KI-Anbieter übertragen — <b>keine Verschlusssachen / VS-Inhalte</b> eingeben.</div>

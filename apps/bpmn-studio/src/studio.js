@@ -1644,6 +1644,55 @@
     });
   }
 
+  var KI_ANBIETER_PRESETS = {
+    custom:     { url: '', models: ['qwen3.5:4b', 'gemma4', 'gpt-5.4-mini'] },
+    ollama:     { url: 'http://127.0.0.1:11434/v1', models: ['qwen3.5:4b', 'gemma4', 'llama3.1', 'mistral', 'deepseek-r1'] },
+    llama:      { url: 'http://127.0.0.1:8080/v1', models: ['qwen3.5:4b', 'gemma4', 'llama3.1'] },
+    openai:     { url: 'https://api.openai.com/v1', models: ['gpt-5.4-mini', 'gpt-5.4', 'gpt-4.1-mini', 'gpt-4o-mini'] },
+    gemini:     { url: 'https://generativelanguage.googleapis.com/v1beta/openai', models: ['gemini-3-flash-preview', 'gemini-3.1-pro-preview', 'gemini-3.1-flash-lite-preview'] },
+    mistral:    { url: 'https://api.mistral.ai/v1', models: ['mistral-small-latest', 'mistral-large-latest', 'codestral-latest'] },
+    openrouter: { url: 'https://openrouter.ai/api/v1', models: ['openai/gpt-5.4-mini', 'google/gemini-3-flash-preview', 'anthropic/claude-sonnet-4', 'mistralai/mistral-large-latest'] },
+    deepseek:   { url: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] }
+  };
+
+  function kiModellListeFuellen(extra) {
+    var dl = $('ki-modell-liste');
+    if (!dl) return;
+    var key = ($('ki-anbieter') && $('ki-anbieter').value) || 'custom';
+    var preset = KI_ANBIETER_PRESETS[key] || KI_ANBIETER_PRESETS.custom;
+    var seen = {};
+    var alle = (extra || []).concat(preset.models || []);
+    dl.innerHTML = '';
+    alle.forEach(function (m) {
+      if (!m || seen[m]) return;
+      seen[m] = true;
+      var opt = document.createElement('option');
+      opt.value = m;
+      dl.appendChild(opt);
+    });
+  }
+
+  function kiModelleVomEndpunktLaden() {
+    var basis = ($('ki-url') ? $('ki-url').value : '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+    if (!basis) { kiStatus('Bitte zuerst eine Basis-URL wählen oder eintragen.', true); return; }
+    var key = $('ki-key') ? $('ki-key').value.trim() : '';
+    var headers = {};
+    if (key) headers.Authorization = 'Bearer ' + key;
+    kiStatus('Lade Modellliste von ' + basis + '/models …', false);
+    fetch(basis + '/models', { headers: headers }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      var list = Array.isArray(data && data.data) ? data.data.map(function (m) { return m && m.id; }).filter(Boolean) : [];
+      if (!list.length) { kiStatus('Endpunkt erreichbar, aber keine Modelle gemeldet.', false); return; }
+      kiModellListeFuellen(list);
+      if (!$('ki-modell').value.trim()) $('ki-modell').value = list[0];
+      kiStatus(list.length + ' Modelle vom Endpunkt geladen.', false);
+    }).catch(function (err) {
+      kiStatus('Modellliste konnte nicht geladen werden: ' + (err && err.message ? err.message : err), true);
+    });
+  }
+
   function kiDialogOeffnen() {
     $('ki-status').hidden = true;
     // Im Serverbetrieb liegen Schlüssel und Modell beim Dienst — die Felder
@@ -1658,6 +1707,7 @@
       if (!$('ki-url').value) $('ki-url').value = localStorage.getItem('bpmn-ki-url') || '';
       if (!$('ki-modell').value) $('ki-modell').value = localStorage.getItem('bpmn-ki-modell') || '';
     } catch (e) { /* privater Modus: nichts gemerkt */ }
+    kiModellListeFuellen();
     $('ki-dialog').showModal();
   }
 
@@ -2292,8 +2342,26 @@
     importieren(LEER_XML).catch(function (fehler) {
       ausgabe('Startmodell nicht lesbar: ' + fehler.message);
     });
+    if ($('ki-anbieter')) {
+      $('ki-anbieter').addEventListener('change', function () {
+        var p = KI_ANBIETER_PRESETS[$('ki-anbieter').value];
+        if (!p) return;
+        if (p.url) $('ki-url').value = p.url;
+        if (p.models && p.models.length) $('ki-modell').value = p.models[0];
+        kiModellListeFuellen();
+      });
+    }
+    if ($('ki-modell-leeren')) {
+      $('ki-modell-leeren').addEventListener('click', function () {
+        $('ki-modell').value = '';
+        $('ki-modell').focus();
+      });
+    }
+    if ($('ki-modelle-laden')) {
+      $('ki-modelle-laden').addEventListener('click', kiModelleVomEndpunktLaden);
+    }
     if (window.BPMN_KI_DIENST) {
-      ['ki-url', 'ki-modell', 'ki-key'].forEach(function (id) {
+      ['ki-anbieter', 'ki-url', 'ki-modell', 'ki-key'].forEach(function (id) {
         var feld = $(id);
         if (!feld) return;
         var huelle = feld.closest('.feld');
