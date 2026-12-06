@@ -2594,8 +2594,9 @@
       var o = objs[k];
       if (!o || o.type === 'Package' || !o.name) return;
       total++;
-      if (o.stereo) presentStereos[o.stereo] = true;
-      if (!placedSet[o.id]) unplaced.push({ id: o.id, name: o.name, stereotype: o.stereo || '' });
+      var oSt = o.st || o.stereo || '';
+      if (oSt) presentStereos[oSt] = true;
+      if (!placedSet[o.id]) unplaced.push({ id: o.id, name: o.name, stereotype: oSt });
     });
     var fehlendeVps = [];
     Object.keys(DEFAULT_STEREO_TO_VP).forEach(function (st) {
@@ -2644,20 +2645,33 @@
     return cleaned;
   }
 
+  var _sqlCache = { buf: null, db: null };
   function runSql(sql, limit) {
     var stmt = validateReadOnlySql(sql);
     var maxRows = limit || 500;
-    var rawDb = (typeof DB !== 'undefined' && DB && (DB.raw || DB.db || (typeof DB.exec === 'function' ? DB : null))) || null;
-    if (!rawDb || typeof rawDb.exec !== 'function') {
-      throw new Error('Keine SQLite-Datenbank geladen (bitte .qea laden oder zuerst ein Modell bauen).');
+    var buf = window.__EAM_LAST_QEA_BUF || S.bytes || null;
+    if (!buf) {
+      return Promise.reject(new Error('Keine SQLite-Datenbank geladen (bitte .qea laden oder zuerst ein Modell bauen).'));
     }
-    EAM_SQL_VIEWS.forEach(function (ddl) { try { rawDb.run(ddl); } catch (e) { } });
-    var resArr = rawDb.exec(stmt);
-    if (!resArr || !resArr.length) return { mode: 'sql', query: stmt, columns: [], rows: [], row_count: 0, truncated: false };
-    var first = resArr[0];
-    var truncated = first.values.length > maxRows;
-    var rows = first.values.slice(0, maxRows);
-    return { mode: 'sql', query: stmt, columns: first.columns, rows: rows, row_count: rows.length, truncated: truncated };
+    return ensureSql().then(function (SQL) {
+      var rawDb;
+      if (_sqlCache.buf === buf && _sqlCache.db) {
+        rawDb = _sqlCache.db;
+      } else {
+        if (_sqlCache.db) { try { _sqlCache.db.close(); } catch (e) { } }
+        var u8 = (buf instanceof Uint8Array) ? buf : new Uint8Array(buf);
+        rawDb = new SQL.Database(u8);
+        EAM_SQL_VIEWS.forEach(function (ddl) { try { rawDb.run(ddl); } catch (e) { } });
+        _sqlCache.buf = buf;
+        _sqlCache.db = rawDb;
+      }
+      var resArr = rawDb.exec(stmt);
+      if (!resArr || !resArr.length) return { mode: 'sql', query: stmt, columns: [], rows: [], row_count: 0, truncated: false };
+      var first = resArr[0];
+      var truncated = first.values.length > maxRows;
+      var rows = first.values.slice(0, maxRows);
+      return { mode: 'sql', query: stmt, columns: first.columns, rows: rows, row_count: rows.length, truncated: truncated };
+    });
   }
 
   function runCypher(cypher, limit) {
@@ -2679,11 +2693,14 @@
     Object.keys(objs).forEach(function (k) {
       var o = objs[k];
       if (!o || o.type === 'Package' || !o.name) return;
-      nodes[o.id] = { id: o.id, name: o.name || '', stereotype: o.stereo || '', type: o.type || '', package: o.pkgPath || '', guid: o.guid || '', notes: o.note || '' };
+      nodes[o.id] = { id: o.id, name: o.name || '', stereotype: o.st || o.stereo || '', type: o.type || '', package: o.pkg || o.pkgPath || '', guid: o.guid || '', notes: o.note || '' };
     });
     cons.forEach(function (c) {
-      if (!nodes[c.from] || !nodes[c.to]) return;
-      var e = { id: c.id, source: c.from, target: c.to, type: c.stereo || c.type || '', stereotype: c.stereo || '', connector_type: c.type || '', name: c.name || '' };
+      var srcId = (c.a != null) ? c.a : c.from;
+      var tgtId = (c.b != null) ? c.b : c.to;
+      if (!nodes[srcId] || !nodes[tgtId]) return;
+      var cSt = c.st || c.stereo || '';
+      var e = { id: c.id, source: srcId, target: tgtId, type: cSt || c.type || '', stereotype: cSt, connector_type: c.type || '', name: c.name || '' };
       degree[e.source] = (degree[e.source] || 0) + 1;
       degree[e.target] = (degree[e.target] || 0) + 1;
       (outAdj[e.source] = outAdj[e.source] || []).push(e);
@@ -2835,13 +2852,15 @@
     var st = el('qa-q-status');
     if (!q) { if (st) st.textContent = '⚠ Bitte Abfrage eingeben.'; return; }
     if (mode === 'sql' || mode === 'cypher') {
-      try {
-        var res = mode === 'cypher' ? runCypher(q) : runSql(q);
+      if (st) st.textContent = '⏳ Abfrage läuft …';
+      Promise.resolve().then(function () {
+        return mode === 'cypher' ? runCypher(q) : runSql(q);
+      }).then(function (res) {
         if (st) st.textContent = '✔ ' + res.row_count + ' Zeile(n)' + (res.truncated ? ' (gekürzt)' : '');
         renderQueryResult(res);
-      } catch (e) {
+      }).catch(function (e) {
         if (st) st.textContent = '⚠ ' + e.message;
-      }
+      });
       return;
     }
     var set = readSettings();
@@ -2854,9 +2873,10 @@
       'Cypher-Subset: MATCH (a:Stereotyp)-[r:Typ]->(b:Stereotyp) WHERE ... RETURN a.name, type(r), b.name LIMIT 50.';
     chatComplete(set, [{ role: 'system', content: sys }, { role: 'user', content: q }]).then(function (gen) {
       var clean = String(gen || '').replace(/^```(?:sql|cypher)?\s*/i, '').replace(/\s*```$/, '').trim();
-      var res = target === 'cypher' ? runCypher(clean) : runSql(clean);
-      if (st) st.textContent = '✔ ' + res.row_count + ' Zeile(n) · ' + target.toUpperCase() + ': ' + clean;
-      renderQueryResult(res);
+      return Promise.resolve(target === 'cypher' ? runCypher(clean) : runSql(clean)).then(function (res) {
+        if (st) st.textContent = '✔ ' + res.row_count + ' Zeile(n) · ' + target.toUpperCase() + ': ' + clean;
+        renderQueryResult(res);
+      });
     }).catch(function (e) {
       if (st) st.textContent = '⚠ ' + e.message;
     });

@@ -1137,6 +1137,7 @@ function loadQea(buffer, name, keepView) {
       alert('In der Datei wurde keine QEA-Modellstruktur gefunden (Kern-Tabelle t_object fehlt oder ist leer).');
       return;
     }
+    window.__EAM_LAST_QEA_BUF = buffer;
     if (typeof EDIT !== 'undefined' && EDIT.setSource) { EDIT.setSource(buffer, name, 1); if (EDIT.setSourceCount) EDIT.setSourceCount(1); }
     var nObj = Object.keys(OBJS).length, nDiag = DIAGS.length, nPkg = Object.keys(PKG).length, nCon = CONS.length;
     el('upload').style.display = 'none';
