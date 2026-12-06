@@ -374,9 +374,10 @@
       'REGELN:',
       '1. Namen auf Deutsch (Substantive), Stereotypen exakt wie oben (englisch).',
       '2. Jede Beziehung verbindet genau zwei Elemente, die in "elements" existieren (exakte Namen).',
-      '3. Fähigkeiten mit "Capability", Dienste mit "ServiceSpecification", Systeme/Software mit "System"/"Software",',
-      '   Aktivitäten mit "OperationalActivity", Informationen mit "InformationElement"/"DataElement",',
-      '   Anforderungen mit "FunctionalRequirement"/"NonfunctionalRequirement"/"BWRequirement",',
+      '3. Wichtige Stereotyp-Zuordnungen: Fähigkeiten mit "Capability", Fach-/IT-Dienste (...Service/...dienst) IMMER mit "ServiceSpecification" (nicht ServiceRole/ServiceFunction),',
+      '   technische Systeme/Stationen/Satelliten mit "System", physische Baugruppen/Sensoren/Triebwerke mit "ResourceArtifact", Gesamtsystem mit "CapabilityConfiguration", Software mit "Software",',
+      '   Aktivitäten mit "OperationalActivity", Akteure/Rollen mit "OperationalPerformer", Informationen mit "InformationElement"/"DataElement",',
+      '   Anforderungen mit "FunctionalRequirement"/"NonfunctionalRequirement"/"BWRequirement", technische/betriebliche/strategische Vorgaben mit "ResourceConstraint"/"OperationalConstraint"/"StrategicConstraint",',
       '   Organisationen mit "Organization", Personen mit "Person", Standorte mit "Location" —',
       '   die "Actual..."-Varianten (z. B. ActualOrganization) NUR, wenn die Beschreibung ausdrücklich ein konkretes Individuum benennt.',
       '4. Beziehungen NUR mit MDG-konformen Endpunkten bilden (Quelle → Ziel):',
@@ -841,7 +842,37 @@
       runSpeichern(key, gespeichert);
       var vorhanden = antworten.filter(function (x) { return !!x; });
       if (!vorhanden.length) throw new Error('Kein Abschnitt lieferte ein Ergebnis.');
-      return JSON.stringify(verschmelzeAntworten(vorhanden));
+      var ganz = verschmelzeAntworten(vorhanden);
+      if (teile.length > 1 && (ganz.elements || []).length >= 4) {
+        statusMsg('🔗 Verbinde Elemente über Abschnittsgrenzen hinweg …');
+        var inv = ganz.elements.slice(0, 120).map(function (e) {
+          return '- ' + e.name + ' «' + (e.stereotype || '') + '»';
+        }).join('\n');
+        var synthPrompt = 'Verbinde die bereits extrahierten ADMBw/NAFv4-Elemente über Kapitelgrenzen hinweg.\n' +
+          'Nutze NUR exakte Namen aus der Liste (nichts erfinden) und MDG-konforme Beziehungen (ServiceProvision, Exhibits, ServiceDependency, ServiceGeneralization, CapabilityGeneralization, IsCapableToPerform, Consumes, ActsUpon, Satisfy, RealiseRequirement, ConformsTo, ResourceExchange).\n' +
+          'Antworte NUR mit JSON: {"connectors":[{"from":"...","to":"...","stereotype":"...","name":""}]}\n\nElemente:\n' + inv;
+        return chatComplete(set, [{ role: 'system', content: 'Du bist Enterprise-Architekt (ADMBw/NAFv4) und ergänzt fehlende schichtübergreifende Beziehungen als JSON.' }, { role: 'user', content: synthPrompt }], { maxTokens: 4000 })
+          .then(function (cJson) {
+            try {
+              var parsed = JSON.parse(cJson);
+              var exist = {};
+              (ganz.connectors || []).forEach(function (c) { exist[(c.from + '|' + c.to + '|' + c.stereotype).toLowerCase()] = true; });
+              var names = {};
+              ganz.elements.forEach(function (e) { names[String(e.name).toLowerCase()] = e.name; });
+              (parsed.connectors || []).forEach(function (c) {
+                var f = names[String(c.from || '').toLowerCase()], t = names[String(c.to || '').toLowerCase()];
+                var st = String(c.stereotype || '').trim();
+                if (!f || !t || !st || f === t) return;
+                var k = (f + '|' + t + '|' + st).toLowerCase();
+                if (exist[k]) return;
+                exist[k] = true;
+                ganz.connectors.push({ from: f, to: t, stereotype: st, name: String(c.name || '') });
+              });
+            } catch (e) { }
+            return JSON.stringify(ganz);
+          }).catch(function () { return JSON.stringify(ganz); });
+      }
+      return JSON.stringify(ganz);
     });
   }
 

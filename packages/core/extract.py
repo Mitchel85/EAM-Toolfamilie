@@ -679,7 +679,7 @@ def build_prompt(
             f"Element-Stereotype: {el_csv}\n\n"
             f"Beziehungs-Stereotype: {conn_csv}\n\n"
             "Regeln:\n"
-            "1. Nur gelistete Stereotype nutzen; nichts erfinden; Ueberschriften (#) sind keine Elemente.\n"
+            "1. Nur gelistete Stereotype (Dienste=ServiceSpecification, Systeme=System); nichts erfinden.\n"
             "2. Jedes Element/jede Beziehung braucht source_ref (Absatz-ID wie D1-S1), exakten name, woertliche notes und confidence (0..1).\n"
             "3. Beziehungen nur zwischen extrahierten/bekannten Elementen mit passenden Stereotypen.\n"
             "4. Antworte NUR mit JSON:\n"
@@ -724,6 +724,15 @@ def build_prompt(
         "Regeln:\n"
         "1. Verwende ausschliesslich die gelisteten Stereotype und waehle den\n"
         "   genauesten, der die Sache benennt (spezifisch vor allgemein).\n"
+        "   Wichtige Zuordnungen (ADMBw/NAFv4):\n"
+        "   - Fach-/IT-Dienste (... Service, ... Services, ...dienst) IMMER als\n"
+        "     ServiceSpecification (NICHT ServiceRole oder ServiceFunction, ausser\n"
+        "     es ist ausdruecklich eine Schnittstellenrolle gemeint).\n"
+        "   - Technische Systeme, Stationen, Plattformen, Satelliten als System;\n"
+        "     physische Einzelbaugruppen/Sensoren/Triebwerke/Schleuse als ResourceArtifact;\n"
+        "     Gesamtsystem-Verbuende als CapabilityConfiguration; Software als Software.\n"
+        "   - Technische Vorgaben/Zertifizierungen/Reichweiten als ResourceConstraint,\n"
+        "     betriebliche Vorgaben als OperationalConstraint, strategische als StrategicConstraint.\n"
         "   Sammelbegriffe, die nur eine Gruppe benennen (etwa eine Kapitel- oder\n"
         "   Listenueberschrift im Plural), sind keine Elemente.\n"
         "2. Jedes Element und jede Beziehung braucht \"source_ref\": die Nummer des\n"
@@ -2022,6 +2031,14 @@ def extract_batched(
             f"Chargen: {len(bericht)} Aufrufe, aber kein Element mit Beleg -- "
             "Abbruch statt leerem Erfolg"
         )
+    # Chargenuebergreifender Beziehungs-Pass: verbindet Elemente, die in
+    # getrennten Kapiteln/Chargen extrahiert wurden (nur bei echten LLMs).
+    if (
+        len(batches) > 1
+        and len(merged["elements"]) >= 4
+        and not str(getattr(backend, "name", "")).startswith("datei")
+    ):
+        _synthesize_cross_batch_connectors(merged, segments, rules, backend)
     result = answer_to_ir(
         merged,
         segments,
@@ -2033,6 +2050,133 @@ def extract_batched(
     )
     result.ir["meta"]["extraction"]["chargen"] = bericht
     return result
+
+
+_CORE_CONNECTOR_PRIORITY: tuple[str, ...] = (
+    "CapabilityConfiguration",
+    "System",
+    "ResourceArtifact",
+    "Software",
+    "ServiceSpecification",
+    "Capability",
+    "OperationalPerformer",
+    "OperationalActivity",
+    "InformationElement",
+    "FunctionalRequirement",
+    "NonfunctionalRequirement",
+    "StrategicConstraint",
+    "OperationalConstraint",
+    "ResourceConstraint",
+    "Standard",
+    "Protocol",
+)
+
+
+def _synthesize_cross_batch_connectors(
+    merged: dict[str, Any],
+    segments: Sequence[Segment],
+    rules: Rulebook,
+    backend: Backend,
+    *,
+    max_elements: int = 120,
+) -> int:
+    """Ergaenzt chargenuebergreifende Beziehungen zwischen bereits extrahierten Elementen."""
+    elems = [e for e in merged.get("elements", ()) if isinstance(e, Mapping) and e.get("name")]
+    if len(elems) < 4:
+        return 0
+    prio = {st: i for i, st in enumerate(_CORE_CONNECTOR_PRIORITY)}
+    ordered = sorted(
+        elems,
+        key=lambda e: (prio.get(str(e.get("stereotype") or ""), 99), str(e.get("name") or "").casefold()),
+    )[:max_elements]
+
+    el_by_name = {str(e["name"]).casefold(): e for e in ordered}
+    active_stereos = {str(e.get("stereotype") or "") for e in ordered if e.get("stereotype")}
+    conn_hints: list[str] = []
+    for cname in sorted(rules.connectors):
+        crule = rules.connectors[cname]
+        s_lbl = "/".join(_local_element_name(n) for n in crule.source[:3]) or "*"
+        t_lbl = "/".join(_local_element_name(n) for n in crule.target[:3]) or "*"
+        if cname in (
+            "Exhibits", "CapabilityGeneralization", "ServiceProvision", "ServiceDependency",
+            "ServiceGeneralization", "IsCapableToPerform", "MapsToCapability", "Consumes",
+            "ActsUpon", "OperationalExchange", "ResourceExchange", "ResourceDependency",
+            "Implements", "Satisfy", "RealiseRequirement", "DerivedFrom", "ConformsTo",
+        ):
+            conn_hints.append(f"{cname}({s_lbl}->{t_lbl})")
+
+    inv_lines = [
+        f"- {e['name']} «{e.get('stereotype', '')}» [{e.get('source_ref', segments[0].ref if segments else 'D1-S1')}]"
+        for e in ordered
+    ]
+    prompt = (
+        "Du verbindest bereits extrahierte ADMBw/NAFv4-Architekturelemente ueber Kapitelgrenzen hinweg.\n"
+        "Regeln:\n"
+        "1. Nutze AUSSCHLIESSLICH exakt die unten gelisteten Elementnamen (nichts erfinden).\n"
+        "2. Bilde fachlich eindeutige, MDG-konforme Beziehungen zwischen Schichten "
+        "(System/ResourceArtifact/Software -> ServiceSpecification via ServiceProvision; "
+        "System/ServiceSpecification/CapabilityConfiguration -> Capability via Exhibits; "
+        "ServiceSpecification -> ServiceSpecification via ServiceDependency/ServiceGeneralization; "
+        "Capability -> Capability via CapabilityGeneralization; "
+        "OperationalPerformer -> OperationalActivity via IsCapableToPerform; "
+        "OperationalActivity -> ServiceSpecification via Consumes; "
+        "OperationalActivity -> InformationElement via ActsUpon; "
+        "System/ResourceArtifact/Service -> Constraint via Satisfy; "
+        "System/ResourceArtifact/Service -> Requirement via RealiseRequirement; "
+        "Element -> Standard/Protocol via ConformsTo).\n"
+        "3. Uebernimm fuer source_ref die Absatz-ID eines der beiden beteiligten Elemente.\n"
+        '4. Antworte NUR mit JSON: {"connectors":[{"source":"...","target":"...","stereotype":"...","notes":"...","source_ref":"D1-S1","confidence":0.85}]}\n\n'
+        f"Erlaubte Beziehungen: {'; '.join(conn_hints)}\n\n"
+        "Extrahierte Elemente:\n" + "\n".join(inv_lines) + "\n"
+    )
+    try:
+        raw = backend.complete(prompt)
+        parsed = _parse_json_object(raw)
+    except Exception:  # noqa: BLE001
+        return 0
+    new_conns = parsed.get("connectors")
+    if not isinstance(new_conns, list):
+        return 0
+
+    existing_keys = {
+        (
+            str(c.get("source") or "").casefold(),
+            str(c.get("target") or "").casefold(),
+            str(c.get("stereotype") or "").casefold(),
+        )
+        for c in merged.get("connectors", ())
+        if isinstance(c, Mapping)
+    }
+    added = 0
+    for c in new_conns:
+        if not isinstance(c, Mapping):
+            continue
+        src = str(c.get("source") or "").strip()
+        tgt = str(c.get("target") or "").strip()
+        st = str(c.get("stereotype") or "").strip()
+        if not src or not tgt or not st or src.casefold() == tgt.casefold():
+            continue
+        if src.casefold() not in el_by_name or tgt.casefold() not in el_by_name:
+            continue
+        if st not in rules.connectors:
+            continue
+        key = (src.casefold(), tgt.casefold(), st.casefold())
+        if key in existing_keys:
+            continue
+        existing_keys.add(key)
+        fallback_ref = str(el_by_name[src.casefold()].get("source_ref") or (segments[0].ref if segments else "D1-S1"))
+        merged.setdefault("connectors", []).append(
+            {
+                "source": el_by_name[src.casefold()]["name"],
+                "target": el_by_name[tgt.casefold()]["name"],
+                "stereotype": st,
+                "notes": str(c.get("notes") or f"Querverbindung {src} -> {tgt} ({st})"),
+                "source_ref": str(c.get("source_ref") or fallback_ref),
+                "confidence": float(c.get("confidence") or 0.8),
+            }
+        )
+        added += 1
+    return added
 
 
 # --------------------------------------------------------------------------
