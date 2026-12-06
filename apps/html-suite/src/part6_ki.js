@@ -2216,7 +2216,7 @@
     if (v) statusMsg('⚠ Export trotz ' + v.viol.length + ' MDG-Verstößen (Override aktiv) — wird erzeugt …');
     else statusMsg('⏳ .qea wird erzeugt …');
     S.busy = true;
-    buildQea().then(function (bytes) {
+    buildQea(true).then(function (bytes) {
       S.bytes = bytes;
       S.modelName = (S.model && S.model.name) || 'Modell';
       var fname = safeName(S.modelName) + '_KI_' + new Date().toISOString().replace(/[-:T]/g, '').substring(0, 12) + '.qea';
@@ -2898,10 +2898,15 @@
     if (!set.key) { if (st) st.textContent = '⚠ Für KI-Übersetzung bitte API-Schlüssel im Tab „🤖 KI-Architekt“ eintragen.'; return; }
     var target = mode === 'nl_cypher' ? 'cypher' : 'sql';
     if (st) st.textContent = '⏳ KI erzeugt ' + target.toUpperCase() + ' …';
+    var curElSt = {}, curRelSt = {};
+    if (typeof OBJS !== 'undefined' && OBJS) Object.keys(OBJS).forEach(function (k) { var o = OBJS[k]; if (o && (o.st || o.stereo)) curElSt[o.st || o.stereo] = true; });
+    if (typeof CONS !== 'undefined' && CONS) CONS.forEach(function (c) { var r = c && (c.st || c.stereo || c.type); if (r) curRelSt[r] = true; });
+    var stHint = '\nTatsächlich im Modell vorhandene Element-Stereotypen (EXAKT diese verwenden, z.B. ServiceSpecification statt Service): ' + Object.keys(curElSt).sort().slice(0, 40).join(', ') +
+      '\nTatsächlich vorhandene Beziehungs-Stereotypen: ' + Object.keys(curRelSt).sort().slice(0, 40).join(', ');
     var sys = 'Übersetze die Frage zu einem ADMBw/NAFv4-Architekturmodell in genau EINE lesende ' + target.toUpperCase() +
       '-Abfrage. Antworte AUSSCHLIESSLICH mit gültigem JSON im Format {"query": "<Abfrage>"}.\n' +
       'SQL-Views: v_elements(id,name,stereotype,object_type,package_name,notes), v_connectors(source_name,source_stereotype,stereotype,target_name,target_stereotype), v_packages(id,name,parent_id), v_diagrams(name,object_count,link_count), v_orphans(name,stereotype,package_name), v_unplaced_elements(name,stereotype,package_name), v_tags(object_name,tag,value).\n' +
-      'Cypher-Subset: MATCH (a:Stereotyp)-[r:Typ]->(b:Stereotyp) WHERE ... RETURN a.name, type(r), b.name LIMIT 50.';
+      'Cypher-Subset: MATCH (a:Stereotyp)-[r:Typ]->(b:Stereotyp) WHERE ... RETURN a.name, type(r), b.name LIMIT 50.' + stHint;
     chatComplete(set, [{ role: 'system', content: sys }, { role: 'user', content: q }]).then(function (gen) {
       var clean = String(gen || '').trim();
       try {

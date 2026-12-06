@@ -792,11 +792,29 @@ def nl_to_query(
     if backend is None:
         raise QueryError("Fuer natuerlichsprachliche Abfragen (--nl) wird ein KI-Backend benoetigt.")
     target_mode = "cypher" if str(mode).lower() == "cypher" else "sql"
+    # Vorhandene Stereotypen aus dem Modell lesen, damit die KI exakte Werte nutzt (z.B. ServiceSpecification statt Service)
+    st_hint = ""
+    try:
+        el_st = run_sql(model_path, "SELECT DISTINCT stereotype FROM v_elements WHERE stereotype <> '' ORDER BY stereotype", limit=60)
+        rel_st = run_sql(model_path, "SELECT DISTINCT stereotype FROM v_connectors WHERE stereotype <> '' ORDER BY stereotype", limit=60)
+        el_list = [str(r[0]) for r in el_st.get("rows", ())]
+        rel_list = [str(r[0]) for r in rel_st.get("rows", ())]
+        if el_list or rel_list:
+            st_hint = (
+                "\nTatsaechlich im Modell vorhandene Element-Stereotypen (EXAKT diese verwenden): "
+                + ", ".join(el_list)
+                + "\nVorhandene Beziehungs-Stereotypen: "
+                + ", ".join(rel_list)
+                + "\n"
+            )
+    except Exception:  # noqa: BLE001
+        pass
     system_prompt = (
         "Du uebersetzt Fragen zu einem Enterprise-Architecture-Modell (NAFv4/ADMBw) "
         f"in genau EINE lesende {target_mode.upper()}-Abfrage. "
         'Antworte AUSSCHLIESSLICH mit gueltigem JSON im Format {"query": "<Abfrage>"}.\n\n'
         + _NL_SCHEMA_HINT
+        + st_hint
     )
     raw_resp = backend.complete(system_prompt + "\n\nFrage:\n" + frage).strip()
     raw_query = raw_resp
