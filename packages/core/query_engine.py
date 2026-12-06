@@ -773,9 +773,22 @@ def nl_to_query(
     *,
     mode: str = "sql",
     backend: Any = None,
+    backend_name: str | None = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    timeout: float = 120.0,
     limit: int = MAX_ROWS_DEFAULT,
 ) -> dict[str, Any]:
     """Uebersetzt eine deutsche Frage per KI in SQL oder Cypher und fuehrt sie lokal aus."""
+    if backend is None and backend_name:
+        import extract as _extract_mod
+
+        backend = _extract_mod.make_backend(
+            backend_name,
+            model=model,
+            base_url=base_url,
+            timeout=timeout,
+        )
     if backend is None:
         raise QueryError("Fuer natuerlichsprachliche Abfragen (--nl) wird ein KI-Backend benoetigt.")
     target_mode = "cypher" if str(mode).lower() == "cypher" else "sql"

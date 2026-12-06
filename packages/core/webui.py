@@ -2079,16 +2079,17 @@ class Handler(BaseHTTPRequestHandler):
                 if mode == "cypher":
                     res = query_engine.run_cypher(qea_path, q_text, limit=lim)
                 elif mode in ("nl", "nl_sql", "nl_cypher"):
-                    import extract as extract_mod
-
                     target_mode = "cypher" if mode == "nl_cypher" or str(body.get("nl_mode") or "").lower() == "cypher" else "sql"
-                    backend = extract_mod.make_backend(
-                        str(body.get("backend") or job.backend or "openai"),
+                    res = query_engine.nl_to_query(
+                        qea_path,
+                        q_text,
+                        mode=target_mode,
+                        backend_name=str(body.get("backend") or job.backend or "openai"),
                         model=body.get("model") or job.model,
                         base_url=body.get("base_url") or job.base_url,
                         timeout=float(body.get("timeout") or 120.0),
+                        limit=lim,
                     )
-                    res = query_engine.nl_to_query(qea_path, q_text, mode=target_mode, backend=backend, limit=lim)
                 else:
                     res = query_engine.run_sql(qea_path, q_text, limit=lim)
                 self._send_json(HTTPStatus.OK, {"ok": True, "result": res})
