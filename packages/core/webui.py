@@ -3018,7 +3018,7 @@ $("q-run").addEventListener("click", async () => {
     const out = $("q-out");
     if (!cols.length) { out.textContent = "Keine Ergebnisse."; }
     else {
-      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       let html = "<table style='width:100%;border-collapse:collapse;font-size:12px'><thead><tr>" +
         cols.map((c) => "<th style='text-align:left;padding:4px 6px;border-bottom:1px solid #334155'>" + esc(c) + "</th>").join("") +
         "</tr></thead><tbody>" +
