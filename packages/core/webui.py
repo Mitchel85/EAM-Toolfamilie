@@ -620,7 +620,7 @@ def build_command(prepared: Prepared, job_dir: Path, max_seconds: float) -> list
             raise WebError("Datei-Backend ohne Antwortdatei")
         command += ["--antwort", str(prepared.answer_path)]
     else:
-        command += ["--model", prepared.model]
+        command += ["--model", prepared.model, "--repair", "--parallel", "3", "--checkpoint-dir", str(job_dir / "checkpoints")]
         if prepared.base_url:
             command += ["--base-url", prepared.base_url]
     # Startpaket und Katalog gelten fuer jedes Backend: sie bestimmen, welche
@@ -2414,8 +2414,8 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
           <input type="text" name="base_url" value="https://api.deepseek.com/v1"
                  placeholder="https://api.deepseek.com/v1"></label>
         <label>Modell
-          <input type="text" name="model" value="deepseek-flash"
-                 placeholder="deepseek-flash"></label>
+          <input type="text" name="model" value="deepseek-chat"
+                 placeholder="deepseek-chat"></label>
       </div>
       <div class="two">
         <label>API-Schl&uuml;ssel (nur f&uuml;r diesen Lauf)

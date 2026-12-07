@@ -521,6 +521,8 @@ def build(
     batch_chars: int | None = None,
     batch_threshold: int | None = None,
     context_tokens: int | None = None,
+    checkpoint_dir: str | Path | None = None,
+    parallel: int = 1,
     startpaket: str | Path | None = None,
     katalog: str | Path | None = None,
     modell: str | Path | None = None,
@@ -793,6 +795,17 @@ def build(
             # Bestand zuerst: Vorhandenes vor Standardelementen. Beides zusammen
             # ist der Wiederverwendungs-Block im Prompt.
             bekannte = list(dict.fromkeys(katalog_bekannte + bestand + standard))
+            pf = extract_module.preflight_text(
+                batch_inputs,
+                budget_chars=batch_chars if batch_chars is not None else extract_module.DEFAULT_BATCH_CHARS,
+            )
+            say(
+                f"        Preflight: {pf['chars']} Zeichen, ~{pf['est_tokens']} Tokens, "
+                f"{pf['batches']} Charge(n)"
+                + (f", parallel={parallel}" if parallel > 1 and pf["batches"] > 1 else "")
+            )
+            for pf_warn in pf["warnings"]:
+                say(f"        WARNUNG (Preflight): {pf_warn}")
             try:
                 result = extract_module.extract_batched(
                     batch_inputs,
@@ -802,6 +815,8 @@ def build(
                     known=tuple(bekannte),
                     context_tokens=context_tokens,
                     on_progress=say,
+                    checkpoint_dir=checkpoint_dir,
+                    max_workers=max(1, int(parallel)),
                     **(
                         {"budget_chars": batch_chars}
                         if batch_chars is not None
@@ -1502,6 +1517,18 @@ def build_parser() -> argparse.ArgumentParser:
             "Kontextfenster des Sprachmodells in Tokens (z.B. 8192 oder 4096 fuer kleine lokale LLMs). "
             "Verdichtet das Regelwerk im Prompt, begrenzt max_tokens/num_ctx und verkleinert Chargen automatisch"
         ),
+    )
+    p_build.add_argument(
+        "--checkpoint-dir",
+        type=Path,
+        default=None,
+        help="Verzeichnis fuer Chargen-Checkpoints (setzt nach Abbruch an der naechsten Charge fort)",
+    )
+    p_build.add_argument(
+        "--parallel",
+        type=int,
+        default=1,
+        help="Anzahl paralleler Chargen-Aufrufe fuer LLM-Backends (z.B. 3; Default: 1)",
     )
     p_build.add_argument(
         "--modell",
@@ -2639,6 +2666,8 @@ def cmd_build(args: argparse.Namespace) -> int:
             batch_chars=args.chargen_zeichen,
             batch_threshold=args.chargen_schwelle,
             context_tokens=getattr(args, "kontext_tokens", None),
+            checkpoint_dir=getattr(args, "checkpoint_dir", None),
+            parallel=getattr(args, "parallel", 1),
             skeleton=getattr(args, "geruest", None),
             ziel_format=getattr(args, "ziel_format", "qea"),
             startpaket=args.startpaket,

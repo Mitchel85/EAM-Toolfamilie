@@ -57,6 +57,8 @@ dass beide Endpunkte als Element in derselben Antwort vorkommen.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -1496,6 +1498,13 @@ class OpenAICompatibleBackend:
             "stream": False,
         }
         effective_max = int(self.max_tokens) if self.max_tokens else 0
+        # DeepSeek-Chat akzeptiert maximal 8192 Ausgabetokens (Reasoner hoeher).
+        if (
+            effective_max > 8192
+            and ("deepseek" in self.base_url.lower() or self.model.lower().startswith("deepseek"))
+            and "reasoner" not in self.model.lower()
+        ):
+            effective_max = 8192
         if self.context_tokens is not None and self.context_tokens > 0:
             ctx_cap = max(512, int(self.context_tokens * 0.35))
             effective_max = min(effective_max, ctx_cap) if effective_max else ctx_cap
@@ -1636,7 +1645,7 @@ def make_backend(
             model
             or os.environ.get("EXTRACT_MODEL")
             or os.environ.get("OPENAI_MODEL")
-            or ("deepseek-flash" if deepseek_key else None)
+            or ("deepseek-chat" if deepseek_key else None)
         )
         if not resolved_model:
             raise ExtractionError(
@@ -1836,39 +1845,89 @@ def _bekannte_fuer(
     return tuple(auswahl[:limit])
 
 
+def preflight_text(
+    texts: str | Sequence[str], *, budget_chars: int = DEFAULT_BATCH_CHARS
+) -> dict[str, Any]:
+    """Schnelle Vorpruefung vor dem ersten LLM-Aufruf (0 API-Kosten).
+
+    Erkennt typische PDF-/Encoding-Schaeden (Null-Bytes, zerhackte
+    Einzelbuchstaben) und berechnet Chargen- und Token-Schaetzung.
+    """
+    raw_list = [texts] if isinstance(texts, str) else list(texts)
+    joined = "\n".join(t for t in raw_list if isinstance(t, str))
+    null_bytes = joined.count("\x00")
+    tokens = re.findall(r"\S+", joined)
+    single_letters = sum(1 for tok in tokens if len(tok) == 1 and tok.isalpha())
+    single_ratio = (single_letters / len(tokens)) if tokens else 0.0
+    segments = split_documents(raw_list)
+    batches = plan_batches(segments, budget_chars) if budget_chars > 0 else (tuple(segments),)
+    warnings: list[str] = []
+    if null_bytes > 0:
+        warnings.append(f"{null_bytes} Null-Byte(s) im Quelltext gefunden (Encoding/PDF pruefen)")
+    if len(tokens) >= 40 and single_ratio > 0.35:
+        warnings.append(
+            f"Ungewoehnlich viele Einzelbuchstaben ({round(single_ratio * 100)} %) -- "
+            "moeglicherweise beschaedigter PDF-Textexport"
+        )
+    if len(batches) > 15:
+        warnings.append(
+            f"Grosser Text ({len(batches)} Chargen) -- Laufzeit kann mehrere Minuten betragen"
+        )
+    return {
+        "chars": len(joined),
+        "segments": len(segments),
+        "batches": len(batches),
+        "est_tokens": max(1, len(joined) // 4),
+        "null_bytes": null_bytes,
+        "single_letter_ratio": round(single_ratio, 3),
+        "warnings": warnings,
+    }
+
+
 def merge_answers(answers: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Fuehrt die Antworten mehrerer Chargen zusammen.
 
-    Elemente gelten ueber den Namen als identisch (der erste Beleg gewinnt,
-    weil die Chargen in Textreihenfolge laufen). Beziehungen werden ueber
-    Quelle, Ziel, Stereotyp und Namen entdoppelt. Endpunkte, die in einer
-    frueheren Charge lagen, loest erst ``answer_to_ir`` gegen die Gesamtliste
-    auf -- genau deshalb wird hier auf Rohantwort-Ebene zusammengefuehrt.
+    Elemente gelten ueber den normalisierten Namen (ohne Gross-/Kleinschreibung
+    und Mehrfach-Leerzeichen) als identisch (der erste Beleg gewinnt, weil die
+    Chargen in Textreihenfolge laufen). Konnektor-Endpunkte werden auf die
+    kanonische Schreibweise abgebildet.
     """
+    def _norm(val: str) -> str:
+        return re.sub(r"\s+", " ", val.strip()).casefold()
+
     elements: list[dict[str, Any]] = []
-    seen_elements: set[str] = set()
+    canonical_by_key: dict[str, str] = {}
     for answer in answers:
         for entry in answer.get("elements", ()):
-            name = str(entry.get("name", "")).strip()
-            if not name or name in seen_elements:
+            name = re.sub(r"\s+", " ", str(entry.get("name", "")).strip())
+            if not name:
                 continue
-            seen_elements.add(name)
-            elements.append(dict(entry))
+            key = _norm(name)
+            if key in canonical_by_key:
+                continue
+            canonical_by_key[key] = name
+            item = dict(entry)
+            item["name"] = name
+            elements.append(item)
 
     connectors: list[dict[str, Any]] = []
     seen_connectors: set[tuple[str, str, str, str]] = set()
     for answer in answers:
         for entry in answer.get("connectors", ()):
-            key = (
-                str(entry.get("source", "")).strip(),
-                str(entry.get("target", "")).strip(),
-                str(entry.get("stereotype", "")).strip(),
-                str(entry.get("name", "") or ""),
-            )
-            if not key[0] or not key[1] or key in seen_connectors:
+            raw_src = re.sub(r"\s+", " ", str(entry.get("source", "")).strip())
+            raw_tgt = re.sub(r"\s+", " ", str(entry.get("target", "")).strip())
+            src = canonical_by_key.get(_norm(raw_src), raw_src)
+            tgt = canonical_by_key.get(_norm(raw_tgt), raw_tgt)
+            stereo = str(entry.get("stereotype", "")).strip()
+            cname = str(entry.get("name", "") or "")
+            key = (src.casefold(), tgt.casefold(), stereo.casefold(), cname.casefold())
+            if not src or not tgt or key in seen_connectors:
                 continue
             seen_connectors.add(key)
-            connectors.append(dict(entry))
+            item = dict(entry)
+            item["source"] = src
+            item["target"] = tgt
+            connectors.append(item)
     return {"elements": elements, "connectors": connectors}
 
 
@@ -1914,6 +1973,8 @@ def extract_batched(
     context_tokens: int | None = None,
     compact: bool = False,
     on_progress: Callable[[str], None] | None = None,
+    checkpoint_dir: str | Path | None = None,
+    max_workers: int = 1,
 ) -> ExtractionResult:
     """Prosa -> IR, bei grossen Quellen oder kleinem Kontextfenster kapitelweise.
 
@@ -2020,18 +2081,66 @@ def extract_batched(
     bericht: list[dict[str, Any]] = []
     attempts_total = 0
     total_batches = len(batches)
-    for idx, batch in enumerate(batches, start=1):
+    cp_root = Path(checkpoint_dir) if checkpoint_dir is not None else None
+    if cp_root is not None:
+        cp_root.mkdir(parents=True, exist_ok=True)
+
+    def _cp_path(idx: int, batch: Sequence[Segment]) -> Path | None:
+        if cp_root is None:
+            return None
+        h = hashlib.sha256()
+        h.update(str(getattr(backend, "name", "")).encode("utf-8"))
+        h.update(b"\0")
+        for seg in batch:
+            h.update(seg.ref.encode("utf-8"))
+            h.update(b":")
+            h.update(seg.text.encode("utf-8"))
+            h.update(b"\0")
+        return cp_root / f"batch_{idx:03d}_{h.hexdigest()[:12]}.json"
+
+    def _load_cp(path: Path | None) -> tuple[list[Mapping[str, Any]], int, list[dict[str, Any]]] | None:
+        if path is None or not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, Mapping) and isinstance(data.get("answers"), list):
+                return list(data["answers"]), int(data.get("attempts", 1)), list(data.get("report", ()))
+        except Exception:  # noqa: BLE001
+            return None
+        return None
+
+    def _save_cp(path: Path | None, b_ans: Sequence[Mapping[str, Any]], b_att: int, b_rep: Sequence[Mapping[str, Any]]) -> None:
+        if path is None:
+            return
+        try:
+            payload = json.dumps({"answers": list(b_ans), "attempts": int(b_att), "report": list(b_rep)}, ensure_ascii=False)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(payload, encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError:
+            pass
+
+    def _run_one(idx: int, batch: Sequence[Segment], known_list: list[tuple[str, str]]) -> tuple[list[Mapping[str, Any]], int, list[dict[str, Any]]]:
+        cp = _cp_path(idx, batch)
+        cached = _load_cp(cp)
+        if cached is not None:
+            if on_progress is not None:
+                on_progress(f"        Charge {idx}/{total_batches} ({batch[0].ref}..{batch[-1].ref}) aus Checkpoint geladen")
+            for a in cached[0]:
+                for entry in a.get("elements", ()):
+                    nm = str(entry.get("name", "")).strip()
+                    if nm:
+                        known_list.append((nm, str(entry.get("stereotype", "")).strip()))
+            return cached
         if on_progress is not None:
             on_progress(
                 f"        Charge {idx}/{total_batches} ({batch[0].ref}..{batch[-1].ref}, "
                 f"{len(batch)} Absaetze) ..."
             )
         b_ans, b_att, b_rep = _run_adaptive(
-            batch, cur_known, use_compact=compact_mode, allow_empty=True
+            batch, known_list, use_compact=compact_mode, allow_empty=True
         )
-        attempts_total += b_att
-        answers.extend(b_ans)
-        bericht.extend(b_rep)
+        _save_cp(cp, b_ans, b_att, b_rep)
         if on_progress is not None:
             b_elems = sum(len(a.get("elements", ())) for a in b_ans)
             b_conns = sum(len(a.get("connectors", ())) for a in b_ans)
@@ -2039,6 +2148,38 @@ def extract_batched(
                 f"        Charge {idx}/{total_batches} fertig: "
                 f"{b_elems} Element(e), {b_conns} Beziehung(en)"
             )
+        return b_ans, b_att, b_rep
+
+    use_parallel = (
+        max_workers > 1
+        and total_batches > 1
+        and not str(getattr(backend, "name", "")).startswith("datei")
+    )
+    if use_parallel:
+        results_by_idx: dict[int, tuple[list[Mapping[str, Any]], int, list[dict[str, Any]]]] = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(max_workers, total_batches)) as pool:
+            futs = {
+                pool.submit(_run_one, idx, batch, list(seed)): idx
+                for idx, batch in enumerate(batches, start=1)
+            }
+            for fut in concurrent.futures.as_completed(futs):
+                results_by_idx[futs[fut]] = fut.result()
+        for idx in range(1, total_batches + 1):
+            b_ans, b_att, b_rep = results_by_idx[idx]
+            attempts_total += b_att
+            answers.extend(b_ans)
+            bericht.extend(b_rep)
+            for a in b_ans:
+                for entry in a.get("elements", ()):
+                    nm = str(entry.get("name", "")).strip()
+                    if nm:
+                        cur_known.append((nm, str(entry.get("stereotype", "")).strip()))
+    else:
+        for idx, batch in enumerate(batches, start=1):
+            b_ans, b_att, b_rep = _run_one(idx, batch, cur_known)
+            attempts_total += b_att
+            answers.extend(b_ans)
+            bericht.extend(b_rep)
     for number, item in enumerate(bericht, start=1):
         item["charge"] = number
 

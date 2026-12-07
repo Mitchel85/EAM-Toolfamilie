@@ -367,6 +367,15 @@ def build_architektur(
                 packages.append({"path": vp_path, "notes": vp_name})
                 viewpoint_packages.setdefault(code, vp_path)
 
+    # 2b) Ergaenzende Leitfaden-Pakete aus Abbildung 1 (z.B. Requirements/R8, Requirements/Rr),
+    #     sofern noch nicht ueber die MK-Regeln angelegt.
+    vorhandene_pfade = {p["path"] for p in packages}
+    for rel_pkg in leitfaden.HINWEIS_PACKAGES:
+        full_pkg = f"{arch}/{rel_pkg}"
+        if full_pkg not in vorhandene_pfade:
+            packages.append({"path": full_pkg, "notes": f"Leitfaden Abbildung 1 ({rel_pkg})."})
+            vorhandene_pfade.add(full_pkg)
+
     # 3) Inhalt aus Prosa einsortieren.
     inhalt_elemente, inhalt_kanten = _inhalt_einsortieren(inhalte, arch, paket_stereos=pkg_stereos)
     elements.extend(inhalt_elemente)

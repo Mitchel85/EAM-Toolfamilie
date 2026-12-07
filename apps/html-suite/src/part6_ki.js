@@ -986,11 +986,77 @@
     FunctionalRequirement: ['R7'], NonfunctionalRequirement: ['R7'], BWRequirement: ['R7'],
     Standard: ['A8'], Protocol: ['A8'], DocumentReference: ['A2'], SMEReference: ['A2']
   };
+  var LEITFADEN_STEREO_PERSP = [
+    ['Architectural', 'Architecture Foundation'], ['Classification', 'Architecture Foundation'],
+    ['Standard', 'Architecture Foundation'], ['Protocol', 'Architecture Foundation'],
+    ['View', 'Architecture Foundation'], ['Viewpoint', 'Architecture Foundation'],
+    ['Concern', 'Architecture Foundation'], ['Finding', 'Architecture Foundation'],
+    ['Recommendation', 'Architecture Foundation'], ['DocumentReference', 'Architecture Foundation'],
+    ['SMEReference', 'Architecture Foundation'],
+    ['Capability', 'Concepts'], ['Enterprise', 'Concepts'], ['WholeLife', 'Concepts'],
+    ['ActualEnterprisePhase', 'Concepts'], ['Strategic', 'Concepts'],
+    ['Operational', 'Logical Specifications'], ['Information', 'Logical Specifications'],
+    ['Service', 'Service Specifications'],
+    ['Resource', 'Physical Resource Specifications'], ['System', 'Physical Resource Specifications'],
+    ['Software', 'Physical Resource Specifications'], ['Hardware', 'Physical Resource Specifications'],
+    ['Organization', 'Physical Resource Specifications'], ['Function', 'Physical Resource Specifications'],
+    ['DataElement', 'Physical Resource Specifications'],
+    ['Requirement', 'Requirements'], ['FunctionalRequirement', 'Requirements'],
+    ['NonfunctionalRequirement', 'Requirements'], ['NonFunctionalRequirement', 'Requirements'],
+    ['BWRequirement', 'Requirements']
+  ];
+  var LEITFADEN_VP_PERSP = {
+    A: 'Architecture Foundation', C: 'Concepts', L: 'Logical Specifications',
+    S: 'Service Specifications', P: 'Physical Resource Specifications', R: 'Requirements'
+  };
+  function _leitfadenPerspForStereo(stereo) {
+    var s = String(stereo || '');
+    for (var i = 0; i < LEITFADEN_STEREO_PERSP.length; i++) {
+      if (s.indexOf(LEITFADEN_STEREO_PERSP[i][0]) === 0) return LEITFADEN_STEREO_PERSP[i][1];
+    }
+    return 'Concepts';
+  }
   function populateLeitfadenViews(ir) {
     if (!ir || !(ir.elements || []).length) return;
     var mode = el('ki-sichten') ? el('ki-sichten').value : (S.withViews ? 'leitfaden' : 'ki');
     if (mode === 'aus') { ir.diagrams = []; return; }
     if (mode !== 'leitfaden') return;
+
+    /* 1) Uebergreifende Paketstruktur nach Leitfaden Abbildung 1 anlegen */
+    var proj = String(ir.name || 'Architektur').trim() || 'Architektur';
+    var startPkg = proj + ' - Startseite';
+    var glossarPkg = proj + ' - Glossar';
+    var archPkg = proj + ' - Projektarchitektur';
+    var pbnPkg = proj + ' - PBN-Architektur';
+    var pkgMap = {};
+    var newPkgs = [];
+    function ensurePkg(name, parent, opts) {
+      if (pkgMap[name]) return pkgMap[name];
+      var obj = { name: name, parent: parent || '', keep: !!(opts && opts.keep), stereotype: (opts && opts.stereotype) || '' };
+      pkgMap[name] = obj;
+      newPkgs.push(obj);
+      return obj;
+    }
+    ensurePkg(proj, '', { keep: true });
+    ensurePkg(startPkg, proj, { keep: true });
+    ensurePkg(glossarPkg, proj, { keep: true });
+    ensurePkg('Abkürzungsverzeichnis', glossarPkg, { keep: true });
+    ensurePkg(archPkg, proj, { keep: true, stereotype: 'ArchitecturalDescription' });
+    ['Concepts', 'Requirements', 'Architecture Foundation', 'Logical Specifications', 'Physical Resource Specifications', 'Service Specifications', 'Modellelementekatalog'].forEach(function (persp) {
+      ensurePkg(persp, archPkg, { keep: true, stereotype: persp === 'Modellelementekatalog' ? 'ElementCatalogue' : 'ArchitecturalDescription' });
+    });
+    ['R2', 'R3', 'R7', 'R8', 'Rr'].forEach(function (rc) {
+      ensurePkg(rc, 'Requirements', { keep: true });
+    });
+    ensurePkg(pbnPkg, proj, { keep: true, stereotype: 'ArchitecturalDescription' });
+
+    /* Elemente deterministisch in die passende Leitfaden-Perspektive einsortieren */
+    (ir.elements || []).forEach(function (e) {
+      var persp = _leitfadenPerspForStereo(e.stereotype);
+      e.package = persp;
+    });
+
+    /* 2) Leitfaden-Viewpoint-Sichten in ihren Viewpoint-Paketen aufbauen */
     var stereoToVp = {};
     if (S.mdg && S.mdg.toolbox) {
       for (var k in S.mdg.toolbox) {
@@ -1015,12 +1081,14 @@
     (ir.diagrams || []).forEach(function (d) {
       if (d.code) existingByCode[d.code] = d;
     });
-    var basePkg = (ir.packages && ir.packages[0] && ir.packages[0].name) || 'Modell';
     Object.keys(byVp).sort().forEach(function (code) {
       var els = byVp[code];
       if (!els.length) return;
+      var persp = LEITFADEN_VP_PERSP[String(code).charAt(0).toUpperCase()] || 'Concepts';
+      ensurePkg(code, persp, { keep: true });
       if (existingByCode[code]) {
         var target = existingByCode[code];
+        target.package = code;
         target.elements = target.elements || [];
         els.forEach(function (en) {
           if (target.elements.indexOf(en) < 0 && target.elements.length < 30) target.elements.push(en);
@@ -1028,13 +1096,21 @@
       } else {
         var vpInfo = (window.ADMBW_DATA && ADMBW_DATA.vp && ADMBW_DATA.vp[code]) || null;
         ir.diagrams.push({
-          name: code + ' : ' + (ir.name || 'Architektur') + ' : ' + (vpInfo ? vpInfo.n : code),
-          package: basePkg,
+          name: code + ' : ' + proj + ' : ' + (vpInfo ? vpInfo.n : code),
+          package: code,
           code: code,
           elements: els
         });
       }
     });
+    /* Bestehende KI-Diagramme ohne Code ebenfalls unter Projektarchitektur erhalten */
+    (ir.diagrams || []).forEach(function (d) {
+      if (!d.package || !pkgMap[d.package]) {
+        var p = d.code ? (LEITFADEN_VP_PERSP[String(d.code).charAt(0).toUpperCase()] || archPkg) : archPkg;
+        d.package = p;
+      }
+    });
+    ir.packages = newPkgs;
   }
 
   /* ---------- Datei-Anhänge verarbeiten ---------- */
@@ -1225,6 +1301,76 @@
 
   /* ---------- Text-Extraktion aus Bildern erfolgt durch das Vision-Modell (image_url) ---------- */
 
+  function preflightText(text, grenze) {
+    var s = String(text || '');
+    var nulls = (s.match(/\x00/g) || []).length;
+    var clean = nulls ? s.replace(/\x00/g, '') : s;
+    var toks = clean.match(/\S+/g) || [];
+    var singles = 0;
+    for (var i = 0; i < toks.length; i++) {
+      if (toks[i].length === 1 && /[A-Za-zÄÖÜäöüß]/.test(toks[i])) singles++;
+    }
+    var ratio = toks.length ? singles / toks.length : 0;
+    var batches = Math.max(1, Math.ceil(clean.length / Math.max(600, grenze || 12000)));
+    var warns = [];
+    if (nulls) warns.push(nulls + ' Null-Byte(s) bereinigt');
+    if (toks.length >= 40 && ratio > 0.35) warns.push('Viele Einzelbuchstaben (' + Math.round(ratio * 100) + ' %) — PDF-Export pruefen');
+    return { clean: clean, chars: clean.length, batches: batches, warnings: warns };
+  }
+
+  function synthesizeCrossBatchConnectors(ir, set) {
+    var els = (ir && ir.elements) ? ir.elements : [];
+    if (els.length < 4 || !set || !set.key) return Promise.resolve(0);
+    statusMsg('⏳ Querverbindungen zwischen Abschnitten werden ergänzt …');
+    var ordered = els.slice(0, 120);
+    var byName = {};
+    ordered.forEach(function (e) { if (e && e.name) byName[String(e.name).toLowerCase()] = e; });
+    var inv = ordered.map(function (e) {
+      return '- ' + e.name + ' «' + (e.stereotype || '') + '»' + (e.source_ref ? ' [' + e.source_ref + ']' : '');
+    }).join('\n');
+    var prompt = 'Verbinde diese bereits extrahierten ADMBw/NAFv4-Architekturelemente über Kapitelgrenzen hinweg.\n' +
+      'Regeln:\n1. Nutze AUSSCHLIESSLICH exakt die unten gelisteten Elementnamen (nichts erfinden).\n' +
+      '2. Bilde eindeutige, MDG-konforme Beziehungen (ServiceProvision, Exhibits, ServiceDependency, CapabilityGeneralization, IsCapableToPerform, Consumes, ActsUpon, OperationalExchange, ResourceExchange, Implements, Satisfy, RealiseRequirement, ConformsTo).\n' +
+      '3. Antworte NUR mit JSON: {"connectors":[{"from":"...","to":"...","stereotype":"...","notes":"..."}]}\n\n' +
+      'Elemente:\n' + inv;
+    return chatComplete(set, [{ role: 'user', content: prompt }], { maxTokens: 4096 }).then(function (raw) {
+      var parsed = null;
+      try {
+        var clean = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        parsed = JSON.parse(clean);
+      } catch (e) { return 0; }
+      var list = parsed && Array.isArray(parsed.connectors) ? parsed.connectors : [];
+      var existing = {};
+      (ir.connectors || []).forEach(function (c) {
+        existing[(String(c.from || '') + '|' + String(c.to || '') + '|' + String(c.stereotype || '')).toLowerCase()] = true;
+      });
+      var added = 0;
+      list.forEach(function (c) {
+        if (!c) return;
+        var a = String(c.from || c.source || '').trim();
+        var b = String(c.to || c.target || '').trim();
+        var st = String(c.stereotype || '').trim();
+        if (!a || !b || !st || a.toLowerCase() === b.toLowerCase()) return;
+        var ea = byName[a.toLowerCase()], eb = byName[b.toLowerCase()];
+        if (!ea || !eb) return;
+        if (S.mdg && S.mdg.connectorStereo && !S.mdg.connectorStereo[st]) return;
+        var key = (ea.name + '|' + eb.name + '|' + st).toLowerCase();
+        if (existing[key]) return;
+        existing[key] = true;
+        ir.connectors.push({
+          from: ea.name,
+          to: eb.name,
+          stereotype: st,
+          type: 'Dependency',
+          notes: String(c.notes || ('Querverbindung ' + ea.name + ' -> ' + eb.name)),
+          source_ref: ea.source_ref || eb.source_ref || ''
+        });
+        added++;
+      });
+      return added;
+    }).catch(function () { return 0; });
+  }
+
   /* ---------- KI.generate ---------- */
   function generate() {
     if (S.busy) return;
@@ -1270,8 +1416,13 @@
         }
       }
       return audioChain.then(function () {
-        var gesamt = userParts.filter(function (p) { return p.type === 'text'; }).map(function (p) { return p.text; }).join('\n\n');
+        var gesamtRaw = userParts.filter(function (p) { return p.type === 'text'; }).map(function (p) { return p.text; }).join('\n\n');
         var grenze = teilGrenze();
+        var pf = preflightText(gesamtRaw, grenze);
+        var gesamt = pf.clean;
+        S._lastMultiBatch = pf.batches > 1;
+        statusMsg('⏳ Preflight: ' + pf.chars + ' Zeichen, ~' + pf.batches + ' Abschnitt(e)' +
+          (pf.warnings.length ? ' · ⚠ ' + pf.warnings.join('; ') : '') + ' …');
         if (images.length) {
           if (!set.vision) { statusMsg('⚠ Bilder angehängt — bitte Vision-Modell konfigurieren (Abschnitt 2).'); throw new Error('vision-needed'); }
           userParts.push({ type: 'text', text: 'Zusätzlich sind Bilder beigefügt (Whiteboard/Diagramm). Binde deren Inhalte in das Modell ein.' });
@@ -1320,20 +1471,25 @@
         ir = zusammen.ir;
         bericht = zusammen.bericht;
       }
-      populateLeitfadenViews(ir);
-      ir.validation = validateModel(ir);
-      ir.mdgCoverage = mdgCoverage(ir);
-      S.model = ir;
-      S.bytes = null;
-      startChat(ir, voc);
-      renderResult(ir, voc);
-      syncToApp(true);
-      var vn = (ir.validation && ir.validation.viol) ? ir.validation.viol.length : 0;
-      statusMsg('✔ Modell: ' + ir.elements.length + ' Elemente, ' + ir.connectors.length + ' Beziehungen' +
-        (katalogBericht.katalog ? ' — ' + katalogBericht.katalog + ' aus dem Katalog übernommen' : '') +
-        (bericht ? ' — ' + bericht.neu + ' neu, ' + bericht.zusammengefuehrt + ' zusammengeführt, ' +
-          bericht.kanten_neu + ' neue Kanten' + (bericht.kanten_doppelt ? ', ' + bericht.kanten_doppelt + ' doppelte verworfen' : '') : '') + '.' +
-        (vn ? ' ⛔ ' + vn + ' MDG-Verstoß/Verstöße — Export gesperrt (korrigieren oder „Trotzdem exportieren“).' : ' ✅ Alle Beziehungen MDG-konform — Export frei.'));
+      var crossPass = (S._lastMultiBatch && (ir.elements || []).length >= 4)
+        ? synthesizeCrossBatchConnectors(ir, set)
+        : Promise.resolve(0);
+      return crossPass.then(function () {
+        populateLeitfadenViews(ir);
+        ir.validation = validateModel(ir);
+        ir.mdgCoverage = mdgCoverage(ir);
+        S.model = ir;
+        S.bytes = null;
+        startChat(ir, voc);
+        renderResult(ir, voc);
+        syncToApp(true);
+        var vn = (ir.validation && ir.validation.viol) ? ir.validation.viol.length : 0;
+        statusMsg('✔ Modell: ' + ir.elements.length + ' Elemente, ' + ir.connectors.length + ' Beziehungen' +
+          (katalogBericht.katalog ? ' — ' + katalogBericht.katalog + ' aus dem Katalog übernommen' : '') +
+          (bericht ? ' — ' + bericht.neu + ' neu, ' + bericht.zusammengefuehrt + ' zusammengeführt, ' +
+            bericht.kanten_neu + ' neue Kanten' + (bericht.kanten_doppelt ? ', ' + bericht.kanten_doppelt + ' doppelte verworfen' : '') : '') + '.' +
+          (vn ? ' ⛔ ' + vn + ' MDG-Verstoß/Verstöße — Export gesperrt (korrigieren oder „Trotzdem exportieren“).' : ' ✅ Alle Beziehungen MDG-konform — Export frei.'));
+      });
     }).catch(function (e) {
       if (e.message !== 'vision-needed') statusMsg('⚠ ' + e.message);
     }).then(function () {
@@ -2016,10 +2172,12 @@
         var schutz = 0;
         while (name && !noetig[name] && schutz++ < 100) { noetig[name] = true; name = elternVon[name]; }
       }
+      ir.packages.forEach(function (p) { if (p && p.keep) markiere(p.name); });
       ir.elements.forEach(function (e) {
         if (!bestand[String(elementGuid(ir, e)).toUpperCase()]) markiere(e.package);
       });
       (ir.diagrams || []).forEach(function (d) { markiere(d.package); });
+      var pkgXrefQueue = [];
       ir.packages.forEach(function (p) {
         if (p.name === ir.packages[0].name) return;
         if (!noetig[p.name]) return;
@@ -2033,8 +2191,9 @@
            Paket-ID, dieselbe Kennung wie die Paketzeile -- nicht gewuerfelt,
            sonst sieht der Versionsabgleich bei jedem Export ein neues Paket). */
         var o = ++oid;
-        ins('t_object', ['Object_ID', 'Object_Type', 'Name', 'Package_ID', 'PDATA1', 'NType', 'ea_guid', 'Author', 'Version', 'CreatedDate', 'ModifiedDate'],
-          [o, 'Package', p.name, parent, String(id), 0, pg, 'EAM AI Suite KI', '1.0', ts, ts]);
+        ins('t_object', ['Object_ID', 'Object_Type', 'Name', 'Stereotype', 'Package_ID', 'PDATA1', 'NType', 'ea_guid', 'Author', 'Version', 'CreatedDate', 'ModifiedDate'],
+          [o, 'Package', p.name, p.stereotype || null, parent, String(id), 0, pg, 'EAM AI Suite KI', '1.0', ts, ts]);
+        if (p.stereotype) pkgXrefQueue.push({ guid: pg, stereo: p.stereotype });
       });
 
       /* Hilfen fuer EA-Stereotyp-Bindung (t_xref / FQName) und Konnektortypen */
@@ -2073,6 +2232,7 @@
             [stableGuid('xref|stereo|' + type + '|' + guid + '|' + stereo), 'Stereotypes', type, 'Public', desc, guid]);
         } catch (errX) { }
       }
+      pkgXrefQueue.forEach(function (px) { ensureStereoXref(px.guid, 'element property', px.stereo); });
 
       /* 2) Elemente */
       var objId = {}, guidOf = {};
