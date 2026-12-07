@@ -658,7 +658,7 @@
   /* Ein Handbuch sprengt jedes Antwortlimit. Statt die Eingabe zu kuerzen
      (dann fehlt der halbe Bestand) wird sie an Kapitelgrenzen geteilt; die
      Teilmodelle werden ueber Name + Stereotyp zusammengefuehrt. */
-  var TEIL_GRENZE = 6000;
+  var TEIL_GRENZE = 12000;
   var KI_PAUSE_DEFAULT = 120;
 
   function schlafe(ms) {
@@ -1452,7 +1452,8 @@
     if (expWarn) {
       if (violN) {
         expWarn.style.display = 'block';
-        expWarn.innerHTML = '<b>⛔ ' + violN + ' MDG-Verstoß/Verstöße — der .qea-Export ist gesperrt</b>, bis das Modell korrigiert ist (Dialog „Verfeinern“) oder „Trotzdem exportieren“ aktiviert wird.';
+        expWarn.innerHTML = '<b>⛔ ' + violN + ' MDG-Verstoß/Verstöße — der .qea-Export ist gesperrt</b>, bis das Modell korrigiert ist (Dialog „Verfeinern“) oder „Trotzdem exportieren“ aktiviert wird. ' +
+          '<button type="button" class="btn-sm amber" style="margin-left:8px" onclick="if(typeof openRepairPreviewModal===\'function\'){openRepairPreviewModal();}else{openQsModal();}">🔧 Regelbasierte Auto-Reparatur</button>';
       } else {
         expWarn.style.display = 'none';
         expWarn.innerHTML = '';

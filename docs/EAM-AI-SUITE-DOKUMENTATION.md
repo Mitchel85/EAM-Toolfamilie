@@ -32,11 +32,13 @@ flowchart LR
 | **Installation** | **Keine** — herunterladen, öffnen, läuft im Browser | Python 3.10+ (nur Standardbibliothek) oder Docker |
 | **Typischer Einsatz** | Einzelplatz, Workshop, schnelle Prototypen, SharePoint/IIS, lokale Arbeit ohne Admin-Rechte | Große Handbücher/Pflichtenhefte, Team-Server, CI/CD, Automatisierung, MCP-Anbindung, Open WebUI |
 | **Eingaben** | Text, Markdown, `.docx`, `.pdf`, Bilder, `.csv`/`.tsv`, bestehende `.qea`/`.xmi`/`.json`/ArchiMate `.xml` | Identisch, zusätzlich Batch-/Stufenlauf (`stufe1`–`stufe4`) mit Pause/Resume und Mehrfachdateien |
-| **Kontextlimit-Schutz** | Kontextprofil (`Standard`, `16k`, `8k`, `4k`), automatisches Chunking, rekursive Halbierung, `localStorage`-Checkpoint | `--kontext-tokens`, dynamische Regelwerk-Kompression (~80 % weniger Tokens), rekursive Halbierung, Stufenlauf |
+| **Kontextlimit-Schutz** | Kontextprofil (`Standard` = 12.000 Zeichen/Abschnitt, `16k`, `8k`, `4k`), automatisches Chunking, Cross-Chunk-Kanten-Pass, rekursive Halbierung, `localStorage`-Checkpoint | `--kontext-tokens`, Standard `12.000` Zeichen/Charge, dynamische Regelwerk-Kompression (~80 % weniger Tokens), Cross-Batch-Kanten-Pass + regelbasiertes `relation_fill.py`, fortsetzbarer 2-Pass-Stufenlauf (`stufe1`–`stufe4`) |
+| **Reparatur & Sichten** | 1-Klick-Auto-Repair-Vorschau ohne KI direkt am KI-Ergebnis & im QS-Modal; Sichten-Modi `aus`, `Nur KI-Sichten`, `leitfaden` | Vollautomatisches `--repair` (bis 6 Runden); Sichten-Modi `aus`, `mdg`, `leitfaden`, `wizard` (`--wizard-dir`) |
+| **ArchiMate 3.2** | Native 61×61-Matrix-QS im Browser (`validateArchimate`); vereinfachte Export-Projektion | Native 61×61-Matrix-QS (`archimate-check`) + volle Export-Projektion inkl. Näherungsreport (`--strict`) |
 | **Nachbearbeitung** | Explorer, Graph, QS (inkl. Sichten-/Leitfaden-QS), Diff & Undo, Auto-Repair-Vorschau, Chat with Data, **SQL/Cypher/KI-Abfragekonsole**, Weiterbau per Sprache | Identisch in WebUI (`eam-ai serve` inkl. `/open` & `/query`), CLI (`eam-ai query`), Open WebUI (Tool & Pipe) sowie Stdlib-MCP (`eam-ai mcp`) |
 | **Datenschutz** | 100 % lokal im Browser; Netz nur zur selbst gewählten KI-API (oder lokal z. B. Ollama) | 100 % on-prem / air-gapped möglich; keine externen `pip`-Abhängigkeiten |
 
-Die **HTML-Variante** deckt den sofort startbaren Einzelplatz ohne Installation ab. Die **Python-Variante** bietet denselben Workflow für große Quellen, Teams, Automatisierung, Docker und Open WebUI.
+**Wann welche Variante?** Für **kleine bis mittlere Quellen, Workshops, Einzelplatz und Demos ohne Installation** ist die **HTML-Variante** sofort startbar und gleichwertig. Für **große Handbücher (> 50.000 Zeichen), 2-Pass-Stufenläufe, vollautomatisches `--repair`, `relation_fill.py`, Model-Wizard-Vorlagen, Docker und CI/CD** ist die **Python-Variante** überlegen.
 
 ---
 
