@@ -66,7 +66,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Protocol, Sequence
+from typing import Any, Callable, Mapping, Protocol, Sequence
 
 import rules_schema
 
@@ -1913,6 +1913,7 @@ def extract_batched(
     known: Sequence[tuple[str, str]] = (),
     context_tokens: int | None = None,
     compact: bool = False,
+    on_progress: Callable[[str], None] | None = None,
 ) -> ExtractionResult:
     """Prosa -> IR, bei grossen Quellen oder kleinem Kontextfenster kapitelweise.
 
@@ -2018,13 +2019,26 @@ def extract_batched(
     cur_known = list(seed)
     bericht: list[dict[str, Any]] = []
     attempts_total = 0
-    for batch in batches:
+    total_batches = len(batches)
+    for idx, batch in enumerate(batches, start=1):
+        if on_progress is not None:
+            on_progress(
+                f"        Charge {idx}/{total_batches} ({batch[0].ref}..{batch[-1].ref}, "
+                f"{len(batch)} Absaetze) ..."
+            )
         b_ans, b_att, b_rep = _run_adaptive(
             batch, cur_known, use_compact=compact_mode, allow_empty=True
         )
         attempts_total += b_att
         answers.extend(b_ans)
         bericht.extend(b_rep)
+        if on_progress is not None:
+            b_elems = sum(len(a.get("elements", ())) for a in b_ans)
+            b_conns = sum(len(a.get("connectors", ())) for a in b_ans)
+            on_progress(
+                f"        Charge {idx}/{total_batches} fertig: "
+                f"{b_elems} Element(e), {b_conns} Beziehung(en)"
+            )
     for number, item in enumerate(bericht, start=1):
         item["charge"] = number
 
@@ -2041,6 +2055,8 @@ def extract_batched(
         and len(merged["elements"]) >= 4
         and not str(getattr(backend, "name", "")).startswith("datei")
     ):
+        if on_progress is not None:
+            on_progress("        Querverbindungen zwischen Chargen ...")
         _synthesize_cross_batch_connectors(merged, segments, rules, backend)
     result = answer_to_ir(
         merged,

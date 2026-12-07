@@ -801,6 +801,7 @@ def build(
                     package=package,
                     known=tuple(bekannte),
                     context_tokens=context_tokens,
+                    on_progress=say,
                     **(
                         {"budget_chars": batch_chars}
                         if batch_chars is not None

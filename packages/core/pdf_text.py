@@ -143,14 +143,31 @@ def _utf16be(code: bytes) -> str:
         return ""
 
 
+class _CMap(dict[int, str]):
+    """Code->Zeichen-Tabelle mit der tatsaechlichen Bytebreite der Quellcodes."""
+
+    def __init__(self, width: int = 1) -> None:
+        super().__init__()
+        self.width = width
+
+
+_CODESPACE_RE = re.compile(rb"begincodespacerange(.*?)endcodespacerange", re.S)
+
+
 def _parse_cmap(payload: bytes) -> dict[int, str]:
     """``beginbfchar``/``beginbfrange`` in eine Code->Zeichen-Tabelle uebersetzen."""
-    table: dict[int, str] = {}
+    width = 1
+    for block in _CODESPACE_RE.findall(payload):
+        for low_hex, _high_hex in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", block):
+            width = max(width, max(1, len(low_hex) // 2))
+
+    table = _CMap(width=width)
 
     for block in _BFCHAR_RE.findall(payload):
         pairs = re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", block)
         for source, target in pairs:
             try:
+                table.width = max(table.width, max(1, len(source) // 2))
                 table[int(source, 16)] = _utf16be(bytes.fromhex(target.decode()))
             except ValueError:
                 continue
@@ -166,6 +183,7 @@ def _parse_cmap(payload: bytes) -> dict[int, str]:
                 continue
             if high < low or high - low > 65535:
                 continue
+            table.width = max(table.width, max(1, len(source_low) // 2))
             if rest.startswith(b"["):
                 targets = _HEX_PAIR_RE.findall(rest)
                 for offset, target in enumerate(targets[: high - low + 1]):
@@ -175,9 +193,9 @@ def _parse_cmap(payload: bytes) -> dict[int, str]:
                 if not base:
                     continue
                 start = int.from_bytes(base, "big")
-                width = len(base)
+                bwidth = len(base)
                 for offset in range(high - low + 1):
-                    value = (start + offset).to_bytes(width, "big")
+                    value = (start + offset).to_bytes(bwidth, "big")
                     table[low + offset] = _utf16be(value)
     return table
 
@@ -280,16 +298,15 @@ def _unescape(payload: bytes) -> bytes:
 
 def _decode_with(table: dict[int, str] | None, payload: bytes) -> str:
     if not table:
-        return payload.decode("latin-1", errors="replace")
-    if max(table) > 0xFF:
-        width = 2
-    else:
-        width = 1
+        return payload.decode("latin-1", errors="replace").replace("\x00", "")
+    width = getattr(table, "width", 2 if max(table) > 0xFF else 1)
     chars: list[str] = []
     for offset in range(0, len(payload) - width + 1, width):
         code = int.from_bytes(payload[offset : offset + width], "big")
         if code in table:
-            chars.append(table[code])
+            ch = table[code]
+            if ch and ch != "\x00":
+                chars.append(ch)
         elif width == 1 and 0x20 <= code < 0x7F:
             # Teilmenge der Tabelle: ASCII-Zeichen unveraendert durchreichen,
             # sonst gingen Ziffern und Satzzeichen in Mischschnitten verloren.
@@ -320,13 +337,19 @@ def _extract_from_stream(
     """Text aus einem Inhaltsstrom lesen. Gibt Prosa mit Zeilenumbruechen zurueck."""
     current: dict[int, str] | None = None
     pending_name: str | None = None
+    font_size: float = 0.0
     pieces: list[str] = []
     array_buffer: list[str] | None = None
     operands: list[str] = []
+    numbers: list[float] = []
 
     def newline() -> None:
         if pieces and pieces[-1] != "\n":
             pieces.append("\n")
+
+    def space() -> None:
+        if pieces and not pieces[-1].endswith((" ", "\t", "\n")):
+            pieces.append(" ")
 
     def paragraph_break() -> None:
         while pieces and pieces[-1] in ("\n", "\n\n"):
@@ -337,6 +360,13 @@ def _extract_from_stream(
     for match in _TOKEN_RE.finditer(payload):
         kind = match.lastgroup
         token = match.group()
+
+        if kind == "number":
+            try:
+                numbers.append(float(token))
+            except ValueError:
+                pass
+            continue
 
         if kind == "name":
             name = token[1:].decode("latin-1", "ignore")
@@ -383,18 +413,34 @@ def _extract_from_stream(
             # mitten in der Prosa.
             if token == b"Tf" and pending_name is not None:
                 current = cmaps_by_name.get(pending_name, current)
+                if numbers:
+                    font_size = abs(numbers[-1])
             elif token == b"BT":
                 newline()
             elif token == b"ET":
                 paragraph_break()
-            elif token in (b"Td", b"TD", b"T*"):
+            elif token == b"T*":
                 newline()
+            elif token in (b"Td", b"TD"):
+                # Horizontales Kerning/Positionieren auf derselben Zeile (ty == 0)
+                # darf keinen Zeilenumbruch ausloesen, sonst zerfaellt jedes Wort
+                # bei glyphenweise gesetzten PDFs (z.B. wkhtmltopdf/Qt/Chrome)
+                # in Einzelbuchstaben.
+                if len(numbers) >= 2:
+                    tx, ty = numbers[-2], numbers[-1]
+                    if abs(ty) > 0.5:
+                        newline()
+                    elif font_size > 0 and tx > font_size * 1.4:
+                        space()
+                else:
+                    newline()
             elif token in (b"Tj", b"TJ", b"'", b'"'):
                 if operands:
                     if token in (b"'", b'"'):
                         newline()
                     pieces.append("".join(operands))
             operands.clear()
+            numbers.clear()
             pending_name = None
     return "".join(pieces)
 
@@ -460,7 +506,7 @@ class PdfText:
 
 
 def _normalise(text: str) -> str:
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.split("\n")]
     paragraphs: list[str] = []
     buffer: list[str] = []
