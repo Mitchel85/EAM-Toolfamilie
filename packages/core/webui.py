@@ -2504,6 +2504,7 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
         <textarea id="nl-inst" rows="3" placeholder="z.B. Lege Element &quot;Wetterdienst&quot; als ServiceSpecification an und verbinde &quot;Faehigkeit B&quot; mit &quot;Wetterdienst&quot; ueber Exhibits."></textarea>
         <div class="sub-actions">
           <button type="button" id="nl-propose">Vorschau pr&uuml;fen</button>
+          <button type="button" id="nl-connect-orphans" title="Schl&auml;gt MDG-konforme Beziehungen f&uuml;r isolierte Elemente (Waisen) vor &mdash; erst Vorschau, dann anwenden." onclick="var el=document.getElementById('nl-inst');if(el){el.value='Verbinde alle bisher unverbundenen Elemente (Waisen) ueber MDG-konforme Beziehungen mit passenden bestehenden Systemen, Faehigkeiten, Diensten oder Aktivitaeten (keine neuen Elemente erfinden).';}var b=document.getElementById('nl-propose');if(b){b.click();}">Waisen per KI vernetzen</button>
           <label class="row" style="margin:0;font-size:0.86rem;color:var(--muted)"><input type="checkbox" id="nl-no-ki"> ohne KI</label>
           <span id="nl-status" class="limits"></span>
         </div>
@@ -2535,8 +2536,8 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
           <option value="nl_cypher">KI &rarr; Cypher</option>
         </select>
         <button type="button" class="q-preset" data-mode="sql" data-q="SELECT stereotype, COUNT(*) AS anzahl FROM v_elements GROUP BY stereotype ORDER BY anzahl DESC">Elemente/Stereotyp</button>
-        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_orphans ORDER BY stereotype, name">Waisen</button>
-        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_unplaced_elements ORDER BY stereotype, name">Sicht-Waisen</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_orphans ORDER BY stereotype, name" title="Isolierte Elemente ohne Beziehung (kein Export-Blocker)">Waisen</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_unplaced_elements ORDER BY stereotype, name" title="Elemente, die noch in keinem Diagramm platziert sind">Sicht-Waisen</button>
         <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, object_count, link_count FROM v_diagrams WHERE object_count = 0 OR object_count > 30 ORDER BY object_count DESC">Sichten-Leitfaden (&gt;30 / leer)</button>
         <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (a)-[r:Exhibits]->(c:Capability) RETURN a.name, a.stereotype, c.name ORDER BY c.name">Cypher: Exhibits</button>
         <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (n) WHERE NOT (n)-[]-() RETURN n.name, n.stereotype, n.package">Cypher: Waisen</button>

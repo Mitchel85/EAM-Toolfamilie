@@ -1417,10 +1417,20 @@
       '<br><span class="dim">' + covLabel + ': ' + codes.length + ' Viewpoints angesprochen (' + (codes.length ? codes.join(', ') : 'keine') + ')</span>';
     if (ir.validation && !ir.validation.noMdg) {
       var v = ir.validation;
-      statHtml += '<br><span class="' + (v.viol.length ? 'ki-bad' : 'ki-good') + '">🔍 MDG-Validierung: ' + v.ok + '/' + v.total + ' Beziehungen konform' +
+      statHtml += '<br><span class="' + (v.viol.length ? 'ki-bad' : 'ki-good') + '" title="Prüft alle Beziehungen gegen die erlaubten Quellen/Ziele der geladenen MDG.">🔍 MDG-Validierung: ' + v.ok + '/' + v.total + ' Beziehungen konform' +
         (v.free ? ' · ' + v.free + ' ohne Regel' : '') +
         (v.unknown ? ' · ' + v.unknown + ' unbekannt' : '') +
         (v.viol.length ? ' · 🚫 ' + v.viol.length + ' VERSTOSS' : ' · ✅ alle geprüften Beziehungen regelkonform') + '</span>';
+    }
+    var connectedSet = {};
+    (ir.connectors || []).forEach(function (c) {
+      if (c && c.from) connectedSet[c.from] = true;
+      if (c && c.to) connectedSet[c.to] = true;
+    });
+    var orphanEls = (ir.elements || []).filter(function (e) { return e && e.name && !connectedSet[e.name]; });
+    if (orphanEls.length) {
+      statHtml += '<br><span style="color:#b45309;cursor:help" title="Waisen sind Elemente ohne Beziehung zu anderen Elementen. Kein Export-Blocker — sie können per KI nachvernetzt oder bewusst stehen gelassen werden.">⚠ ' + orphanEls.length + ' verwaiste Element(e) (Waisen, ohne Beziehung)</span> ' +
+        '<button type="button" class="btn-sm" style="margin-left:6px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:600" title="Startet einen gezielten KI-Lauf, um diese isolierten Elemente MDG-konform mit bestehenden Elementen zu verbinden." onclick="KI.connectOrphans()">🔗 Waisen per KI vernetzen</button>';
     }
     if (ir.beschreibung) statHtml += '<br><span class="dim">' + esc(ir.beschreibung) + '</span>';
     el('ki-stats').innerHTML = statHtml;
@@ -2940,7 +2950,42 @@
     a.click();
   }
 
-  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, testApi: testApi, fetchModels: fetchModels, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); }, extractFileText: extractFileText, populateLeitfadenViews: populateLeitfadenViews, checkViewsLeitfaden: checkViewsLeitfaden, runSql: runSql, runCypher: runCypher, setQueryPreset: setQueryPreset, runQueryUi: runQueryUi, exportQueryCsv: exportQueryCsv,
+  function connectOrphans() {
+    if (S.busy) return;
+    if (!S.model || !S.model.elements || !S.model.elements.length) {
+      if (typeof alert === 'function') {
+        alert('Für die KI-Vernetzung muss das Modell im Tab „🤖 KI-Architekt“ geladen oder gebaut sein.');
+      }
+      return;
+    }
+    var connected = {};
+    (S.model.connectors || []).forEach(function (c) {
+      if (c && c.from) connected[c.from] = true;
+      if (c && c.to) connected[c.to] = true;
+    });
+    var orphans = S.model.elements.filter(function (e) { return e && e.name && !connected[e.name]; });
+    if (!orphans.length) {
+      statusMsg('✔ Keine verwaisten Elemente vorhanden — alle Elemente sind bereits verbunden.');
+      return;
+    }
+    var qsModal = el('qs-modal');
+    if (qsModal) qsModal.style.display = 'none';
+    if (typeof showTab === 'function') {
+      try { showTab('ki'); } catch (e) { }
+    }
+    var list = orphans.slice(0, 40).map(function (e) {
+      return e.name + (e.stereotype ? ' «' + e.stereotype + '»' : '');
+    }).join(', ');
+    var extra = orphans.length > 40 ? ' (erste 40 von ' + orphans.length + ')' : '';
+    var prompt = 'Verbinde diese bisher unverbundenen Elemente (Waisen' + extra + ') über MDG-konforme Beziehungen mit den passenden bestehenden Elementen im Modell (keine neuen Elemente erfinden, nur sinnvolle fachliche Verbindungen ergänzen): ' + list;
+    var inp = el('ki-chat-input');
+    if (!inp) return;
+    inp.value = prompt;
+    try { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { }
+    chatSend();
+  }
+
+  window.KI = { init: init, pickTemplate: pickTemplate, setTemplate: setTemplate, pickMdg: pickMdg, setMdgFromBytes: setMdgFromBytes, loadMdg: loadMdg, validateModel: validateModel, getModel: function () { return S.model; }, newArchitecture: newArchitecture, requireMdg: requireMdg, fillExample: fillExample, generate: generate, testApi: testApi, fetchModels: fetchModels, exportQea: exportQea, analyzeInApp: analyzeInApp, syncToApp: syncToApp, openInTab: openInTab, applyCtxProfile: applyCtxProfile, ctxProfile: ctxProfile, report: report, chatSend: chatSend, chatAdd: chatAdd, connectOrphans: connectOrphans, modelToText: modelToText, modelInventory: modelInventory, mergeModels: mergeModels, resetRun: resetRun, stableGuid: stableGuid, elementGuid: elementGuid, loadCatalogBytes: loadCatalogBytes, pickCatalog: pickCatalog, applyCatalog: applyCatalog, getCatalog: function () { return S.katalog || []; }, runOps: runOps, Op: Op, buildBytes: function () { return buildQea(true); }, extractFileText: extractFileText, populateLeitfadenViews: populateLeitfadenViews, checkViewsLeitfaden: checkViewsLeitfaden, runSql: runSql, runCypher: runCypher, setQueryPreset: setQueryPreset, runQueryUi: runQueryUi, exportQueryCsv: exportQueryCsv,
     /* Nur LESENDER Zugriff auf die bestehende KI-Konfiguration (Felder des KI-Tabs,
        Fallback: zuletzt gespeicherte Einstellungen). Wird vom Rückweg (Teil 7)
        genutzt, damit es KEINE zweite Konfiguration gibt. Kein Schreiben. */

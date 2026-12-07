@@ -848,8 +848,8 @@
               </label>
               <label class="ki-field"><span>Pause zwischen Abschnitten (Sekunden)</span><input type="number" id="ki-pause" value="120" min="0" step="10" title="Wartezeit zwischen zwei KI-Aufrufen; verhindert das Zugriffslimit"></label>
               <label class="ki-field"><span>Zeichen je Abschnitt</span><input type="number" id="ki-charge" value="12000" min="600" step="200" title="Kleinere Abschnitte = kleinere Antworten = weniger Limit-Risiko"></label>
-              <label class="ki-field"><span>Sichten-Erstellung</span>
-                <select id="ki-sichten" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
+              <label class="ki-field" title="Leitfaden (Standard): sortiert Elemente regelbasiert in ADMBw/NAFv4-Sichten ein. Nur KI-Sichten: nur freie Diagrammvorschläge der KI. Aus: nur Elemente &amp; Beziehungen ohne Diagramme."><span>Sichten-Erstellung ⓘ</span>
+                <select id="ki-sichten" title="Leitfaden = feste ADMBw/NAFv4-Sichten (empfohlen) · Nur KI-Sichten = freie Diagramme vom LLM · Aus = 0 Diagramme" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
                   <option value="leitfaden" selected>Leitfaden (ADMBw-Sichten auto-befüllen)</option>
                   <option value="ki">Nur KI-Sichten</option>
                   <option value="aus">Aus (keine Sichten)</option>

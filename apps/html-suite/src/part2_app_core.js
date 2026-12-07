@@ -1425,11 +1425,14 @@ function openQsModal() {
   var h = ['<div class="qs-dialog-body" style="max-height:62vh;overflow-y:auto">'];
   h.push('<div class="qs-summary" style="margin-bottom:12px;padding:8px 12px;background:#f3f4f6;border-radius:6px;font-size:13px">');
   h.push('<b>Ergebnis der Qualitätssicherung:</b> ');
-  h.push('<span style="color:#dc2626;font-weight:bold">' + fehler.length + ' Fehler</span> · ');
-  h.push('<span style="color:#d97706;font-weight:bold">' + warnungen.length + ' Warnungen</span> (davon ' + waisenCount + ' Waisen) · ');
-  h.push('<span style="color:#2563eb;font-weight:bold">' + hinweise.length + ' Hinweise</span> (' + missingSourceCount + ' ohne Quellbeleg)');
+  h.push('<span style="color:#dc2626;font-weight:bold;cursor:help" title="MDG-Regelverstöße (z. B. ungültiger Stereotyp oder unerlaubte Beziehung) — vor EA-Export korrigieren.">' + fehler.length + ' Fehler</span> · ');
+  h.push('<span style="color:#d97706;font-weight:bold;cursor:help" title="Inhaltliche Hinweise (z. B. Waisen = Elemente ohne Beziehung). Kein Export-Blocker — bei Bedarf per KI nachvernetzen oder bewusst stehen lassen.">' + warnungen.length + ' Warnungen</span> (davon ' + waisenCount + ' Waisen) · ');
+  h.push('<span style="color:#2563eb;font-weight:bold;cursor:help" title="Reine Transparenz-Hinweise (z. B. fehlender Quellbeleg), kein Handlungszwang.">' + hinweise.length + ' Hinweise</span> (' + missingSourceCount + ' ohne Quellbeleg)');
   if (cov) {
     h.push(' · <span style="color:#0f766e;font-weight:bold">Textabdeckung: ' + cov.coverage_pct + '%</span> (' + cov.covered_segments + '/' + cov.content_segments + ' Absätze)');
+  }
+  if (waisenCount > 0 && window.KI && typeof KI.connectOrphans === 'function') {
+    h.push(' <button type="button" class="btn-sm" style="margin-left:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:600" title="Startet einen gezielten KI-Nachbesserungslauf, um isolierte Elemente MDG-konform zu verbinden." onclick="KI.connectOrphans()">🔗 Waisen per KI vernetzen</button>');
   }
   h.push('</div>');
 
