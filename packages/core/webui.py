@@ -2768,8 +2768,8 @@ function done(state, keepScroll) {
         if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
         if (!d.changes_count) { out.className = "out-box ok"; out.textContent = "Keine deterministisch reparierbaren MDG-Verstoesse gefunden."; return; }
         out.className = "out-box ok";
-        out.textContent = "Vorschau (" + d.changes_count + " Aenderung(en), Fehler " + d.errors_before + " -> " + d.errors_after + "):\n" +
-          (d.changes || []).map((c) => "- [" + c.kind + "] " + c.target + ": " + c.before + " -> " + c.after).join("\n");
+        out.textContent = "Vorschau (" + d.changes_count + " Aenderung(en), Fehler " + d.errors_before + " -> " + d.errors_after + "):\\n" +
+          (d.changes || []).map((c) => "- [" + c.kind + "] " + c.target + ": " + c.before + " -> " + c.after).join("\\n");
         const applyBtn = btn("Reparatur jetzt anwenden", async () => {
           const r2 = await fetch(state.links.repair, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "apply" }) });
           const d2 = await r2.json();
