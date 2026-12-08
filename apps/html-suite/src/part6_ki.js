@@ -1042,8 +1042,9 @@
     ensurePkg(glossarPkg, proj, { keep: true });
     ensurePkg('Abkürzungsverzeichnis', glossarPkg, { keep: true });
     ensurePkg(archPkg, proj, { keep: true, stereotype: 'ArchitecturalDescription' });
+    var hasElCat = !!(S.mdg && S.mdg.elementStereo && S.mdg.elementStereo.ElementCatalogue);
     ['Concepts', 'Requirements', 'Architecture Foundation', 'Logical Specifications', 'Physical Resource Specifications', 'Service Specifications', 'Modellelementekatalog'].forEach(function (persp) {
-      ensurePkg(persp, archPkg, { keep: true, stereotype: persp === 'Modellelementekatalog' ? 'ElementCatalogue' : 'ArchitecturalDescription' });
+      ensurePkg(persp, archPkg, { keep: true, stereotype: persp === 'Modellelementekatalog' ? (hasElCat ? 'ElementCatalogue' : '') : 'ArchitecturalDescription' });
     });
     ['R2', 'R3', 'R7', 'R8', 'Rr'].forEach(function (rc) {
       ensurePkg(rc, 'Requirements', { keep: true });
