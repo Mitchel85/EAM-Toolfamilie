@@ -63,6 +63,9 @@ STEREO_PRAEFIX: tuple[tuple[str, str], ...] = (
     ("Architectural", "Architecture Foundation"),
     ("Classification", "Architecture Foundation"),
     ("Standard", "Architecture Foundation"),
+    ("Protocol", "Architecture Foundation"),
+    ("DocumentReference", "Architecture Foundation"),
+    ("SMEReference", "Architecture Foundation"),
     ("View", "Architecture Foundation"),
     ("Viewpoint", "Architecture Foundation"),
     ("Concern", "Architecture Foundation"),
@@ -84,9 +87,14 @@ STEREO_PRAEFIX: tuple[tuple[str, str], ...] = (
     ("System", "Physical Resource Specifications"),
     ("Software", "Physical Resource Specifications"),
     ("Hardware", "Physical Resource Specifications"),
+    ("Organization", "Physical Resource Specifications"),
+    ("Function", "Physical Resource Specifications"),
+    ("DataElement", "Physical Resource Specifications"),
     ("Requirement", "Requirements"),
     ("FunctionalRequirement", "Requirements"),
+    ("NonfunctionalRequirement", "Requirements"),
     ("NonFunctionalRequirement", "Requirements"),
+    ("BWRequirement", "Requirements"),
 )
 
 MODEL_CATALOG = "Modellelementekatalog"
