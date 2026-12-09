@@ -1,5 +1,10 @@
 # EAM Tool-Familie
 
+> **Privates Projekt von Michael Estel.** Kein offizielles Angebot des Planungsamts der
+> Bundeswehr und auch sonst keiner Dienststelle — weder herausgegeben noch geprüft oder
+> freigegeben. Die Referenz auf ADMBw/NAFv4 bezeichnet das *Format*, an dem sich die
+> Werkzeuge orientieren, keine dienstliche Zuordnung.
+
 Werkzeuge für Architekturmodelle nach **NAF 4 / UAF** (Referenz-MDG: ADMBw, offen für eigene MDG-XMLs) — Architektur **erstellen**, **validieren** und **QS-fähig analysieren** in den nativen Formaten `.qea`, `.xmi` und `.json` sowie mit **ArchiMate 3.2 Exchange `.xml`** als Brücken- und Prüf-Format: niederschwellig, ohne Installation und auf Wunsch KI-gestützt. Jede Anwendung ist eine eigenständige Datei, die im Browser läuft oder sich als Paket für Kommandozeile, WebUI und MCP-Server einsetzen lässt.
 
 ## Einstieg

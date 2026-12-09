@@ -484,6 +484,8 @@ code{font-family:var(--font-mono);font-size:.86em;background:var(--surface-subtl
 .eyebrow{display:inline-block;font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--brand);margin-bottom:12px}
 .hero h1{margin:0 0 14px;font-size:clamp(1.95rem,4vw,2.75rem);line-height:1.14;letter-spacing:-.03em;font-weight:800;color:var(--ink)}
 .hero-lead{margin:0 0 26px;font-size:1.08rem;line-height:1.62;color:var(--ink-secondary);max-width:66ch}
+.project-note{margin:0 0 20px;padding:11px 14px;border-left:3px solid #b45309;border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:#fffbeb;color:#78350f;font-size:.86rem;line-height:1.5;max-width:66ch}
+.project-note strong{color:#7c2d12}
 .btn-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 16px;border-radius:var(--radius-sm);font-weight:650;font-size:.9rem;line-height:1.2;border:1px solid transparent;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease;text-decoration:none}
 .btn:hover{text-decoration:none}
@@ -565,6 +567,10 @@ code{font-family:var(--font-mono);font-size:.86em;background:var(--surface-subtl
     <div class="hero-inner">
       <span class="eyebrow">EAM Toolfamilie &middot; Release ${version}</span>
       <h1>Werkzeuge für Architekturmodelle.</h1>
+      <p class="project-note">
+        Privates Projekt von Michael Estel. <strong>Kein offizielles Angebot</strong> des Planungsamts der Bundeswehr
+        und auch sonst keiner Dienststelle — weder herausgegeben noch geprüft oder freigegeben.
+      </p>
       <p class="hero-lead">
         Erstellen, prüfen, vergleichen und analysieren von Modellen nach <strong>NAF 4 / UAF</strong> (ADMBw &amp; eigene MDG-XMLs),
         <strong>ArchiMate 3.2</strong> und <strong>BPMN 2.0</strong> — lokal im Browser, als Python-CLI/WebUI oder Container.
