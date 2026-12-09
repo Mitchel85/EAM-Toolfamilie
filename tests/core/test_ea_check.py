@@ -80,15 +80,15 @@ def test_pruefer_erkennt_fehlende_ea_tabellen(tmp_path: Path) -> None:
     ziel = qea_writer.write_qea(_ir_mit_sicht(), tmp_path / "roh.qea")
     con = sqlite3.connect(ziel)
     try:
-        for name in ("t_document", "t_genopt", "t_rules", "t_datatypes", "t_maintypes"):
+        for name in ("t_document", "t_genopt", "t_rules", "t_datatypes", "t_mainttypes", "t_lists", "t_propertytypes", "t_glossary"):
             con.execute(f'DROP TABLE IF EXISTS "{name}"')
         con.commit()
     finally:
         con.close()
     befunde = ea_check.pruefe_datei(ziel)
     fehlend = {b.objekt for b in befunde if b.bereich == "tabelle"}
-    # Die Tabellen aus den echten EA-Meldungen müssen erkannt werden.
-    for name in ("t_document", "t_genopt", "t_rules", "t_datatypes", "t_maintypes"):
+    # Die Tabellen aus den echten EA-17-Meldungen müssen erkannt werden.
+    for name in ("t_document", "t_genopt", "t_rules", "t_datatypes", "t_mainttypes", "t_lists", "t_propertytypes", "t_glossary"):
         assert name in fehlend, f"{name} nicht als fehlend erkannt"
     assert not ea_check.ist_ea_oeffnungsfaehig(ziel)
 

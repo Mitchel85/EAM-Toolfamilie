@@ -33,7 +33,7 @@ EA_REQUIRED_TABLES: tuple[str, ...] = (
     "t_genopt",
     "t_datatypes",
     "t_rules",
-    "t_maintypes",
+    "t_mainttypes",
     "t_objecttypes",
     "t_diagramtypes",
     "t_connectortypes",
@@ -53,11 +53,18 @@ EA_REQUIRED_TABLES: tuple[str, ...] = (
     "t_risktypes",
     "t_scenariotypes",
     "t_testtypes",
+    "t_lists",
+    "t_propertytypes",
+    "t_glossary",
+    "t_stereotypes",
+    "t_taggedvalue",
+    "t_xrefsystem",
+    "usysTables",
 )
 
 #: Die Abfragen, die Enterprise Architect beim Öffnen nachweislich absetzt.
 #: Quelle: Fehlermeldungen „SQL API Open FAILED with error: no such table: …“
-#: (EA Build 1716, 64 Bit). Reihenfolge = Reihenfolge des Auftretens.
+#: (EA Build 1716 & 1721, 64 Bit). Reihenfolge = Reihenfolge des Auftretens.
 EA_QUERIES: tuple[tuple[str, str], ...] = (
     ("t_document (TECHNOLOGY)",
      "SELECT * FROM t_document WHERE DocType='TECHNOLOGY'"),
@@ -71,7 +78,7 @@ EA_QUERIES: tuple[tuple[str, str], ...] = (
      "SELECT StrContent FROM t_document WHERE DocType = 'GroupRibbonSets'"),
     ("t_genopt (VCConfigs)",
      "SELECT [Option] FROM t_genopt WHERE AppliesTo='VCConfigs'"),
-    # Sammelabfrage für alle Nachschlagelisten; scheitert an jeder fehlenden Tabelle.
+    # Sammelabfrage für alle Nachschlagelisten (EA Build 1721); scheitert an jeder fehlenden Tabelle.
     ("Nachschlagelisten (UNION)", """
         SELECT t_constrainttypes.[Constraint] AS Data, 't_constrainttypes' AS TableName FROM t_constrainttypes
         UNION ALL SELECT t_authors.AuthorName, 't_authors' FROM t_authors
@@ -79,7 +86,7 @@ EA_QUERIES: tuple[tuple[str, str], ...] = (
         UNION ALL SELECT t_clients.Name, 't_clients' FROM t_clients
         UNION ALL SELECT t_complexitytypes.Complexity, 't_complexitytypes' FROM t_complexitytypes
         UNION ALL SELECT t_efforttypes.EffortType, 't_efforttypes' FROM t_efforttypes
-        UNION ALL SELECT t_maintypes.MainType, 't_maintypes' FROM t_maintypes
+        UNION ALL SELECT t_mainttypes.MaintType, 't_mainttypes' FROM t_mainttypes
         UNION ALL SELECT t_metrictypes.Metric, 't_metrictypes' FROM t_metrictypes
         UNION ALL SELECT t_objecttypes.Object_Type, 't_objecttypes' FROM t_objecttypes
         UNION ALL SELECT t_phase.PhaseName, 't_phase' FROM t_phase
@@ -92,19 +99,25 @@ EA_QUERIES: tuple[tuple[str, str], ...] = (
         UNION ALL SELECT t_statustypes.Status, 't_statustypes' FROM t_statustypes
         UNION ALL SELECT t_connectortypes.Connector_Type, 't_connectortypes' FROM t_connectortypes
         UNION ALL SELECT t_testtypes.TestType, 't_testtypes' FROM t_testtypes
-        UNION ALL SELECT t_document.DocName, 't_document' FROM t_document WHERE DocType='SSDOCSTYLE'
+        UNION ALL SELECT t_document.DocName, 't_document' FROM t_document WHERE DocType='SSDOCSTYLE' AND (IsActive=1 OR IsActive IS NULL)
     """),
+    ("t_lists (Defaults)",
+     "SELECT Notes FROM t_lists WHERE Category='Defaults'"),
+    ("t_propertytypes",
+     "SELECT * FROM t_propertytypes"),
+    ("t_glossary",
+     "SELECT * FROM t_glossary"),
 )
 
 #: Tabellen, ohne die EA das Projekt gar nicht öffnet (Abbruch beim Start).
-#: ``t_maintypes`` gehört nicht dazu: fehlt auch in echten EA-Dateien.
 EA_BLOCKING_TABLES: tuple[str, ...] = (
-    "t_document", "t_genopt", "t_datatypes", "t_rules",
-    "t_objecttypes", "t_diagramtypes", "t_connectortypes",
+    "usys_system", "t_document", "t_genopt", "t_datatypes", "t_rules",
+    "t_mainttypes", "t_objecttypes", "t_diagramtypes", "t_connectortypes",
+    "t_lists", "t_propertytypes", "t_glossary",
 )
 
-#: Tabellen, die beim ersten Speichern entstehen (EA legt sie selbst an).
-EA_LAZY_TABLES: tuple[str, ...] = ("t_maintypes",)
+#: Tabellen, die beim ersten Speichern entstehen (derzeit leer: EA 17 verlangt alle obigen sofort).
+EA_LAZY_TABLES: tuple[str, ...] = ()
 
 #: Sichten, die bei EA zur Anzeige kommen, müssen diese Spalten tragen.
 DIAGRAM_COLUMNS: tuple[str, ...] = (
