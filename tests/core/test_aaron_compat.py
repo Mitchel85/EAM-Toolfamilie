@@ -393,7 +393,20 @@ def test_mini_converter_liest_die_echten_zeilen(tmp_path: Path) -> None:
     assert counts["t_objectproperties"] == 6
     assert counts["t_connectortag"] == 1
     assert counts["t_xref"] == 10
-    assert counts["usys_system"] == 2
+    # usys_system traegt seit dem EA-17-Fix (Commit 3047b68) den vollstaendigen
+    # Satz an EA-Basis-Einstellungen. Statt eine Zahl festzuschreiben -- die bei
+    # jeder Erweiterung des Seeds bricht -- wird gegen die geschriebene Datei
+    # geprueft: der Konverter muss genau so viele Zeilen sehen wie der Writer.
+    con = sqlite3.connect(path)
+    try:
+        geschrieben = con.execute("SELECT COUNT(*) FROM usys_system").fetchone()[0]
+        eigenschaften = {
+            name for (name,) in con.execute("SELECT Property FROM usys_system")
+        }
+    finally:
+        con.close()
+    assert counts["usys_system"] == geschrieben
+    assert {"ProjectGUID", "Version"} <= eigenschaften
     # t_attributeconstraints und t_operation werden zweimal gelesen (0 Zeilen).
     assert counts["t_attributeconstraints"] == 0
     assert counts["t_operation"] == 0
