@@ -92,8 +92,387 @@ function renderOverview() {
   ov.style.display = 'block';
 }
 
+/* ---------- Virtuelle ADMBw-Sichten on-demand (rein lesend aus OBJS/CONS) ---------- */
+var VV_PERSP_COLORS = {
+  'Concepts': ['#FEF3C7', '#D97706', '#92400E'],
+  'Logical Specifications': ['#E0F2FE', '#0284C7', '#075985'],
+  'Service Specifications': ['#EDE9FE', '#7C3AED', '#5B21B6'],
+  'Physical Resource Specifications': ['#D1FAE5', '#059669', '#065F46'],
+  'Requirements': ['#FFE4E6', '#E11D48', '#9F1239'],
+  'Architecture Foundation': ['#F1F5F9', '#475569', '#1E293B']
+};
+
+function vvPerspectiveFor(st) {
+  var s = String(st || '');
+  if (/^(Capability|Enterprise|WholeLife|ActualEnterprise|Strategic|EnduringTask)/.test(s)) return 'Concepts';
+  if (/^(Operational|Information|Logical|Node)/.test(s)) return 'Logical Specifications';
+  if (/^Service/.test(s)) return 'Service Specifications';
+  if (/^(System|Resource|Software|Hardware|Organization|Post|Role|Function|DataElement|Physical|CapabilityConfiguration)/.test(s)) return 'Physical Resource Specifications';
+  if (/Requirement/.test(s)) return 'Requirements';
+  return 'Architecture Foundation';
+}
+
+function vvLayoutFor(vp) {
+  if (/^(C1|L1|P1|S1)$/.test(vp)) return 'tree';
+  if (/^(C2|L7|P7|A2|A8|R2)$/.test(vp)) return 'columns';
+  return 'flow';
+}
+
+function parseVirtualViewRequest(text) {
+  var raw = String(text || '').trim();
+  var lower = raw.toLowerCase();
+  var includeOrphans = !/\bohne\s+waisen\b|\bverbunden\b|\bconnected\b/.test(lower);
+  var vp = '';
+  var m = raw.match(/\b([CLPSRA][1-8r]|Cr|Lr|Pr|Sr|Rr|Ar)\b/i);
+  if (m) {
+    vp = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+    if (/^[CLPSRA]\d$/.test(m[1].toUpperCase())) vp = m[1].toUpperCase();
+  }
+  if (!vp) {
+    var kw = [
+      ['C3', /fähigkeitsabhäng|faehigkeitsabhaeng|abhängigkeit|abhaengigkeit/],
+      ['C1', /fähigkeit|faehigkeit|taxonomie/],
+      ['L2', /logisch|operativ|informationsfluss|szenario/],
+      ['L4', /aktivität|aktivitaet|prozess/],
+      ['P2', /systemstruktur|schnittstelle|ressource|physisch|system/],
+      ['S1', /dienst|service/],
+      ['R7', /anforderung|requirement|trace/],
+      ['A8', /standard|protokoll|norm/]
+    ];
+    for (var i = 0; i < kw.length; i++) {
+      if (kw[i][1].test(lower)) { vp = kw[i][0]; break; }
+    }
+  }
+  if (!vp) vp = 'C3';
+  var focus = '';
+  var fm = raw.match(/(?:rund\s+um|fuer|für|fokus|focus|um|zu)\s+["„']?([A-Za-z0-9ÄÖÜäöüß_\-. ]{2,48})["“']?/i);
+  if (fm) {
+    focus = fm[1].replace(/\b(?:ohne\s+waisen|mit\s+waisen|anzeigen|zeigen|darstellen|bitte)\b/gi, '').replace(/[.,;:!? ]+$/, '').trim();
+  }
+  return { vp: vp, focus: focus, includeOrphans: includeOrphans };
+}
+
+function openVirtualViewFromInput(inputId) {
+  var inp = el(inputId);
+  var req = parseVirtualViewRequest(inp ? inp.value : '');
+  openVP(req.vp, { focus: req.focus, includeOrphans: req.includeOrphans });
+}
+
+function vvSourceRef(oid) {
+  var t = (typeof TAGS !== 'undefined' && TAGS[oid]) ? TAGS[oid] : [];
+  for (var i = 0; i < t.length; i++) {
+    if (String(t[i].p || '').toLowerCase() === 'source_ref' && t[i].v) return String(t[i].v);
+  }
+  return '';
+}
+
+function projectVirtualViewJS(vpCode, opts) {
+  var o = opts || {};
+  var vp = ADMBW_DATA.vp[vpCode] || { n: vpCode, els: [] };
+  var want = {};
+  var i, k;
+  for (i = 0; i < (vp.els || []).length; i++) want[vp.els[i]] = 1;
+  var rules = (ADMBW_DATA.topo && ADMBW_DATA.topo[vpCode]) || [];
+  var wantRel = {};
+  for (i = 0; i < rules.length; i++) wantRel[rules[i].rel] = 1;
+
+  var globalConn = {};
+  for (i = 0; i < CONS.length; i++) {
+    globalConn[String(CONS[i].a)] = 1;
+    globalConn[String(CONS[i].b)] = 1;
+  }
+
+  var selected = {}, allById = {};
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    var ob = OBJS[k];
+    if (!ob || !ob.name) continue;
+    if (ob.type === 'Package' || ob.type === 'Note' || ob.type === 'Boundary' || ob.type === 'Text') continue;
+    if (/modellelementekatalog/i.test(String(ob.pkg || ''))) continue;
+    allById[String(k)] = ob;
+    if (want[ob.st]) selected[String(k)] = 1;
+  }
+
+  // Zugehoerige Nachbarn ueber erlaubte Viewpoint-Kanten mit aufnehmen
+  var extra = {};
+  for (i = 0; i < CONS.length; i++) {
+    var c = CONS[i], ca = String(c.a), cb = String(c.b);
+    if (!allById[ca] || !allById[cb]) continue;
+    if (wantRel[c.st] && (selected[ca] || selected[cb])) {
+      extra[ca] = 1;
+      extra[cb] = 1;
+    }
+  }
+  for (k in extra) if (extra.hasOwnProperty(k)) selected[k] = 1;
+
+  // Fokus-Filter (1-Hop Nachbarschaft)
+  var focus = String(o.focus || '').trim();
+  if (focus) {
+    var fl = focus.toLowerCase(), seeds = {}, hasSeed = false;
+    for (k in allById) {
+      if (!allById.hasOwnProperty(k)) continue;
+      if ((allById[k].name + ' ' + (allById[k].st || '') + ' ' + (allById[k].pkg || '')).toLowerCase().indexOf(fl) >= 0) {
+        seeds[k] = 1; hasSeed = true;
+      }
+    }
+    if (hasSeed) {
+      var neigh = {};
+      for (k in seeds) if (seeds.hasOwnProperty(k)) neigh[k] = 1;
+      for (i = 0; i < CONS.length; i++) {
+        var sa = String(CONS[i].a), sb = String(CONS[i].b);
+        if (seeds[sa] && allById[sb]) neigh[sb] = 1;
+        if (seeds[sb] && allById[sa]) neigh[sa] = 1;
+      }
+      var filt = {}, filtCount = 0;
+      for (k in selected) if (selected.hasOwnProperty(k) && neigh[k]) { filt[k] = 1; filtCount++; }
+      selected = filtCount ? filt : neigh;
+    }
+  }
+
+  var includeOrphans = (o.includeOrphans !== false);
+  if (!includeOrphans) {
+    for (k in selected) if (selected.hasOwnProperty(k) && !globalConn[k]) delete selected[k];
+  }
+
+  var deg = {};
+  for (i = 0; i < CONS.length; i++) {
+    var ea = String(CONS[i].a), eb = String(CONS[i].b);
+    if (selected[ea] && selected[eb]) {
+      deg[ea] = (deg[ea] || 0) + 1;
+      deg[eb] = (deg[eb] || 0) + 1;
+    }
+  }
+
+  var list = [];
+  for (k in selected) if (selected.hasOwnProperty(k) && allById[k]) list.push(allById[k]);
+  list.sort(function (a, b) {
+    var ca = want[a.st] ? 0 : 1, cb = want[b.st] ? 0 : 1;
+    if (ca !== cb) return ca - cb;
+    var da = deg[String(a.id)] || 0, db = deg[String(b.id)] || 0;
+    if (da !== db) return db - da;
+    return String(a.name).localeCompare(String(b.name), 'de');
+  });
+
+  var maxNodes = o.maxNodes || 48;
+  var truncated = Math.max(0, list.length - maxNodes);
+  var kept = list.slice(0, maxNodes);
+  var keptMap = {};
+  for (i = 0; i < kept.length; i++) keptMap[String(kept[i].id)] = 1;
+
+  var edges = [], inViewConn = {};
+  for (i = 0; i < CONS.length; i++) {
+    var ce = CONS[i], cea = String(ce.a), ceb = String(ce.b);
+    if (keptMap[cea] && keptMap[ceb]) {
+      edges.push({ source: cea, target: ceb, st: ce.st || '' });
+      inViewConn[cea] = 1;
+      inViewConn[ceb] = 1;
+    }
+  }
+
+  var nodes = [];
+  for (i = 0; i < kept.length; i++) {
+    var elObj = kept[i], sid = String(elObj.id);
+    var sref = vvSourceRef(sid);
+    nodes.push({
+      id: sid,
+      name: elObj.name,
+      st: elObj.st || elObj.type || '',
+      pkg: elObj.pkg || '',
+      persp: vvPerspectiveFor(elObj.st),
+      isOrphan: !globalConn[sid],
+      viewOrphan: !inViewConn[sid],
+      sourceRef: sref,
+      hasRef: !!sref,
+      x: 0, y: 0, w: 224, h: 74
+    });
+  }
+
+  // Layout (verbundene Ketten oben/links, isolierte Elemente kompakt im 4-Spalten-Raster darunter)
+  var NW = 224, NH = 74, GX = 60, GY = 34, MX = 28, TOP = 68;
+  var layout = vvLayoutFor(vpCode);
+  var width = 980, height = 360;
+  var maxX = 960, maxY = 260;
+
+  if (layout === 'columns') {
+    var groups = {}, gKeys = [];
+    for (i = 0; i < nodes.length; i++) {
+      var gk = nodes[i].st || 'Element';
+      if (!groups[gk]) { groups[gk] = []; gKeys.push(gk); }
+      groups[gk].push(nodes[i]);
+    }
+    gKeys.sort();
+    for (var ci = 0; ci < gKeys.length; ci++) {
+      var col = groups[gKeys[ci]];
+      for (var ri = 0; ri < col.length; ri++) {
+        col[ri].x = MX + ci * (NW + GX);
+        col[ri].y = TOP + ri * (NH + GY);
+        if (col[ri].x + NW > maxX) maxX = col[ri].x + NW;
+        if (col[ri].y + NH > maxY) maxY = col[ri].y + NH;
+      }
+    }
+  } else {
+    var connNodes = [], isoNodes = [];
+    for (i = 0; i < nodes.length; i++) {
+      if (inViewConn[nodes[i].id]) connNodes.push(nodes[i]);
+      else isoNodes.push(nodes[i]);
+    }
+    var outAdj = {}, inDeg = {};
+    for (i = 0; i < connNodes.length; i++) { outAdj[connNodes[i].id] = []; inDeg[connNodes[i].id] = 0; }
+    for (i = 0; i < edges.length; i++) {
+      if (outAdj[edges[i].source] && inDeg.hasOwnProperty(edges[i].target)) {
+        outAdj[edges[i].source].push(edges[i].target);
+        inDeg[edges[i].target]++;
+      }
+    }
+    var layer = {}, q = [];
+    for (i = 0; i < connNodes.length; i++) {
+      if (inDeg[connNodes[i].id] === 0) { layer[connNodes[i].id] = 0; q.push(connNodes[i].id); }
+    }
+    var head = 0;
+    while (head < q.length) {
+      var u = q[head++], nxt = outAdj[u] || [];
+      for (i = 0; i < nxt.length; i++) {
+        var v = nxt[i];
+        var cand = (layer[u] || 0) + 1;
+        if (layer[v] == null || cand > layer[v]) {
+          layer[v] = Math.min(cand, 6);
+          q.push(v);
+        }
+      }
+    }
+    var cols = {};
+    for (i = 0; i < connNodes.length; i++) {
+      var ly = layer[connNodes[i].id] || 0;
+      if (!cols[ly]) cols[ly] = [];
+      cols[ly].push(connNodes[i]);
+    }
+    var cIdx = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; });
+    for (var lx = 0; lx < cIdx.length; lx++) {
+      var cList = cols[cIdx[lx]];
+      for (var lyi = 0; lyi < cList.length; lyi++) {
+        cList[lyi].x = MX + lx * (NW + GX);
+        cList[lyi].y = TOP + lyi * (NH + GY);
+        if (cList[lyi].x + NW > maxX) maxX = cList[lyi].x + NW;
+        if (cList[lyi].y + NH > maxY) maxY = cList[lyi].y + NH;
+      }
+    }
+    var startY = connNodes.length ? (maxY + 46) : TOP;
+    var isoCols = 4;
+    for (i = 0; i < isoNodes.length; i++) {
+      var colI = i % isoCols, rowI = Math.floor(i / isoCols);
+      isoNodes[i].x = MX + colI * (NW + 26);
+      isoNodes[i].y = startY + rowI * (NH + 22);
+      if (isoNodes[i].x + NW > maxX) maxX = isoNodes[i].x + NW;
+      if (isoNodes[i].y + NH > maxY) maxY = isoNodes[i].y + NH;
+    }
+  }
+  width = Math.max(980, maxX + 40);
+  height = Math.max(300, maxY + 44);
+
+  var orphanCnt = 0, noRefCnt = 0;
+  for (i = 0; i < nodes.length; i++) {
+    if (nodes[i].isOrphan) orphanCnt++;
+    if (!nodes[i].hasRef) noRefCnt++;
+  }
+  return {
+    vp: vpCode, title: vp.n || vpCode, layout: layout, focus: focus,
+    includeOrphans: includeOrphans, width: width, height: height,
+    nodes: nodes, edges: edges,
+    stats: { nodes: nodes.length, edges: edges.length, orphans: orphanCnt, noRef: noRefCnt, truncated: truncated }
+  };
+}
+
+function renderVirtualViewSVG(view) {
+  var w = view.width, h = view.height, nodes = view.nodes, edges = view.edges;
+  var nm = {}, i;
+  for (i = 0; i < nodes.length; i++) nm[nodes[i].id] = nodes[i];
+  var s = [];
+  s.push('<svg xmlns="http://www.w3.org/2000/svg" id="vv-svg-el" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" style="font-family:Segoe UI,system-ui,sans-serif;background:#F8FAFC;max-width:100%;height:auto;border:1px solid #CBD5E1;border-radius:8px">');
+  s.push('<defs><marker id="vv-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker></defs>');
+  s.push('<rect x="0" y="0" width="' + w + '" height="50" fill="#0F172A"/>');
+  s.push('<rect x="14" y="10" width="52" height="30" rx="6" fill="#0F766E"/>');
+  s.push('<text x="40" y="30" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">' + esc(view.vp) + '</text>');
+  s.push('<text x="80" y="26" fill="#F8FAFC" font-size="14.5" font-weight="700">' + esc(view.title) + (view.focus ? ' · Fokus: ' + esc(view.focus) : '') + '</text>');
+  s.push('<text x="80" y="42" fill="#94A3B8" font-size="11">Virtuelle On-Demand-Sicht (nur Ansicht, Modell unverändert) · ' + view.stats.nodes + ' Elemente · ' + view.stats.edges + ' Beziehungen · ' + view.stats.orphans + ' Waisen</text>');
+
+  for (i = 0; i < edges.length; i++) {
+    var e = edges[i], src = nm[e.source], tgt = nm[e.target];
+    if (!src || !tgt) continue;
+    var sx = src.x + src.w, sy = src.y + src.h / 2, tx = tgt.x, ty = tgt.y + tgt.h / 2;
+    var cx1, cy1, cx2, cy2, dx;
+    if (Math.abs(src.x - tgt.x) < 20) {
+      sx = src.x + src.w / 2; sy = src.y + src.h;
+      tx = tgt.x + tgt.w / 2; ty = tgt.y;
+      cx1 = sx; cy1 = (sy + ty) / 2; cx2 = tx; cy2 = (sy + ty) / 2;
+    } else if (src.x > tgt.x) {
+      sx = src.x; tx = tgt.x + tgt.w; dx = Math.max(40, Math.abs(sx - tx) * 0.4);
+      cx1 = sx - dx; cy1 = sy - 24; cx2 = tx + dx; cy2 = ty - 24;
+    } else {
+      dx = Math.max(40, Math.abs(tx - sx) * 0.42);
+      cx1 = sx + dx; cy1 = sy; cx2 = tx - dx; cy2 = ty;
+    }
+    var mx = (sx + tx) / 2, my = (sy + ty) / 2 - 5;
+    s.push('<path d="M ' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ' C ' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ', ' + cx2.toFixed(1) + ' ' + cy2.toFixed(1) + ', ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + '" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#vv-arr)"/>');
+    s.push('<text x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="middle" fill="#334155" font-size="10" paint-order="stroke" stroke="#F8FAFC" stroke-width="3">«' + esc(e.st) + '»</text>');
+  }
+
+  for (i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    var col = VV_PERSP_COLORS[n.persp] || VV_PERSP_COLORS['Architecture Foundation'];
+    var dash = n.isOrphan ? ' stroke-dasharray="6,3"' : '';
+    var strokeCol = n.isOrphan ? '#D97706' : col[1];
+    var shortName = n.name.length > 29 ? (n.name.slice(0, 28) + '…') : n.name;
+    var refTxt = n.sourceRef || 'ohne Beleg';
+    var refCol = n.hasRef ? '#0F766E' : '#94A3B8';
+    var orphTag = n.isOrphan ? ' · WAISE' : '';
+    s.push('<g style="cursor:pointer" onclick="openElement(\'' + esc(n.id) + '\')">' +
+      '<title>' + esc(n.name + ' («' + n.st + '»)\nPaket: ' + n.pkg + '\nBeleg: ' + refTxt) + '</title>' +
+      '<rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="8" fill="' + col[0] + '" stroke="' + strokeCol + '" stroke-width="2"' + dash + '/>' +
+      '<text x="' + (n.x + 10) + '" y="' + (n.y + 18) + '" fill="' + col[2] + '" font-size="10.5" font-weight="600">«' + esc(n.st) + '»' + orphTag + '</text>' +
+      '<text x="' + (n.x + 10) + '" y="' + (n.y + 41) + '" fill="#0F172A" font-size="13" font-weight="700">' + esc(shortName) + '</text>' +
+      '<text x="' + (n.x + 10) + '" y="' + (n.y + 62) + '" fill="' + refCol + '" font-size="10">Beleg: ' + esc(refTxt.slice(0, 32)) + '</text>' +
+      '</g>');
+  }
+  if (!nodes.length) {
+    s.push('<text x="' + Math.round(w / 2) + '" y="' + Math.round(h / 2) + '" text-anchor="middle" fill="#64748B" font-size="14">Keine passenden Elemente für Sicht ' + esc(view.vp) + ' in der Datenbasis.</text>');
+  }
+  s.push('</svg>');
+  return s.join('');
+}
+
+function downloadVirtualViewSVG(vpCode) {
+  var svgEl = el('vv-svg-el');
+  if (!svgEl) return;
+  var blob = new Blob([svgEl.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Virtuelle_Sicht_' + (vpCode || 'ADMBw') + '.svg';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+}
+
+function refreshVirtualViewInVP(vpCode) {
+  var focusInp = el('vp-vv-focus');
+  var orphChk = el('vp-vv-orphans');
+  var host = el('vp-vv-canvas');
+  var info = el('vp-vv-info');
+  if (!host) return;
+  var view = projectVirtualViewJS(vpCode, {
+    focus: focusInp ? focusInp.value : '',
+    includeOrphans: orphChk ? orphChk.checked : true
+  });
+  host.innerHTML = renderVirtualViewSVG(view);
+  if (info) {
+    info.innerHTML = '<b>' + view.stats.nodes + '</b> Elemente · <b>' + view.stats.edges + '</b> Beziehungen · ' +
+      '<span style="color:#B45309"><b>' + view.stats.orphans + '</b> Waisen (gestrichelt)</span> · ' +
+      '<span><b>' + view.stats.noRef + '</b> ohne Beleg</span>' +
+      (view.stats.truncated ? ' · <i>+' + view.stats.truncated + ' weitere über Fokus filterbar</i>' : '') +
+      ' — <i>Klick auf ein Element öffnet den Steckbrief</i>';
+  }
+}
+
 /* ---------- ADMBw-Viewpoint öffnen ---------- */
-function openVP(id) {
+function openVP(id, vvOpts) {
   CURVP = id;
   var vp = ADMBW_DATA.vp[id];
   if (!vp) return;
@@ -109,7 +488,7 @@ function openVP(id) {
   if (vp.desc) h.push('<div class="purpose"><b>Zweck (ADMBw-Dokumentation):</b> ' + esc(vp.desc) + '</div>');
 
   h.push('<div class="vp-actions">');
-  h.push('<span class="vswitch">Ansicht: <button id="btn-mode-list" class="on" onclick="setVPMode(\'list\')">☰ Diagramme &amp; Tabellen</button><button id="btn-mode-graph" onclick="setVPMode(\'graph\')">◉ Zusammenhänge (Graph)</button></span>');
+  h.push('<span class="vswitch">Ansicht: <button id="btn-mode-list" class="on" onclick="setVPMode(\'list\')">☰ Virtuelle Sicht &amp; Details</button><button id="btn-mode-graph" onclick="setVPMode(\'graph\')">◉ Zusammenhänge (Graph)</button></span>');
   h.push('<span class="vexport">' +
     '<button class="exp-png" onclick="exportCurrentPNG()" title="Schaubild oder Graph dieser Sicht als PNG exportieren">📸 Als PNG exportieren</button>' +
     '<button class="exp-xls" onclick="exportCurrentXLSX()" title="Elemente &amp; Beziehungen dieser Sicht als Excel (.xlsx) exportieren">📊 Als Excel (.xlsx) exportieren</button>' +
@@ -119,6 +498,22 @@ function openVP(id) {
   h.push('</div>');
 
   h.push('<div class="vp-list" id="vp-list">');
+
+  // Virtuelle On-Demand-Sicht direkt aus der Datenbasis (rein lesend)
+  var vInitFocus = (vvOpts && vvOpts.focus) ? String(vvOpts.focus) : '';
+  var vInitOrph = (vvOpts && vvOpts.includeOrphans === false) ? '' : ' checked';
+  h.push('<div class="diagbox" style="border-left:4px solid #0F766E;margin-bottom:14px">' +
+    '<div class="diagbox-hdr">' +
+      '<div><span class="diagtitle">✨ Virtuelle Sicht ' + esc(id) + ' on-demand</span> <span class="diagsub">(aus Datenbasis generiert · ändert das Modell nicht)</span></div>' +
+      '<div class="diagtools" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+        '<input type="text" id="vp-vv-focus" class="eh-q" style="width:180px;padding:4px 7px;font-size:12px" placeholder="Fokus-Filter (z. B. MASC)" value="' + esc(vInitFocus) + '" oninput="refreshVirtualViewInVP(\'' + esc(id) + '\')">' +
+        '<label style="font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="vp-vv-orphans"' + vInitOrph + ' onchange="refreshVirtualViewInVP(\'' + esc(id) + '\')"> Waisen zeigen</label>' +
+        '<button type="button" class="btn-sm pri" onclick="downloadVirtualViewSVG(\'' + esc(id) + '\')">⤓ SVG laden</button>' +
+      '</div>' +
+    '</div>' +
+    '<div id="vp-vv-info" class="dim" style="font-size:12px;padding:6px 12px 4px"></div>' +
+    '<div id="vp-vv-canvas" style="padding:8px 12px 12px;overflow:auto"></div>' +
+    '</div>');
 
   var diags = [], i;
   for (i = 0; i < DIAGS.length; i++) if (DIAGS[i].prefix === id) diags.push(DIAGS[i]);
@@ -205,6 +600,7 @@ function openVP(id) {
   el('vpbox').innerHTML = h.join('');
   showView('vp');
 
+  refreshVirtualViewInVP(id);
   for (i = 0; i < diags.length; i++) renderDiagram(diags[i], el('diag-' + diags[i].id));
 }
 

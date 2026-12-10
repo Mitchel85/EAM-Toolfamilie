@@ -753,6 +753,27 @@
           <input type="checkbox" id="gridonlyfilled" onchange="renderGrid()"> Nur befüllte Sichten aktiv hervorheben
         </label>
       </div>
+      <div class="qa-card" style="margin:10px 0 12px;border-left:4px solid var(--bw-blue)">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+          <div>
+            <b>✨ Virtuelle ADMBw-Sicht on-demand</b>
+            <span class="dim" style="font-size:12px"> — rendert jede Sicht direkt aus der Datenbasis (rein lesend, ohne das Modell zu ändern)</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            <button type="button" class="btn-sm" onclick="openVP('C1')">C1</button>
+            <button type="button" class="btn-sm pri" onclick="openVP('C3')">C3</button>
+            <button type="button" class="btn-sm" onclick="openVP('L2')">L2</button>
+            <button type="button" class="btn-sm" onclick="openVP('P2')">P2</button>
+            <button type="button" class="btn-sm" onclick="openVP('S1')">S1</button>
+            <button type="button" class="btn-sm" onclick="openVP('R7')">R7</button>
+            <button type="button" class="btn-sm" onclick="openVP('A8')">A8</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
+          <input type="text" id="grid-vv-input" class="eh-q" style="flex:1;min-width:240px" placeholder="Sprachwunsch, z. B. „Zeig mir C3 rund um MASC ohne Waisen“ oder „Systemstruktur P2“ …" onkeydown="if(event.key==='Enter'){event.preventDefault();openVirtualViewFromInput('grid-vv-input');}">
+          <button type="button" class="btn-sm pri" onclick="openVirtualViewFromInput('grid-vv-input')">✨ Virtuelle Sicht anzeigen</button>
+        </div>
+      </div>
       <div id="overview" style="display:none"></div>
       <div id="legend"></div>
       <div id="gridbox"></div>

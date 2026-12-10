@@ -23,10 +23,10 @@ APPS = {
         "product": "EAM AI Suite",
         "version": "v9.1",
         "title": "EAM AI Suite — QEA-Architekturen analysieren, erkunden, bearbeiten &amp; exportieren",
-        "bytes": 3_895_000,
+        "bytes": 3_914_462,
         "min_size": 3_000_000,
-        "max_size": 4_000_000,
-        "markers": ("window.KI", "var EDIT =", "var MERGE", "var STDIMPORT =", "function openAny(", "function exportXmi(", "syncToApp", "applyLive", "testApi"),
+        "max_size": 4_200_000,
+        "markers": ("window.KI", "var EDIT =", "var MERGE", "var STDIMPORT =", "function openAny(", "function exportXmi(", "syncToApp", "applyLive", "testApi", "projectVirtualViewJS"),
         "forbidden": (),
     },
     "html-editor": {

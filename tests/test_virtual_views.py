@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+import threading
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "packages" / "core"
+if str(CORE) not in sys.path:
+    sys.path.insert(0, str(CORE))
+
+import virtual_views  # noqa: E402
+import webui  # noqa: E402
+
+
+def _sample_ir() -> dict:
+    return {
+        "elements": [
+            {"id": "e1", "name": "Lagefuehrung", "stereotype": "Capability", "package": "Concepts/C1", "tags": {"source_ref": "Abschnitt 1.1"}},
+            {"id": "e2", "name": "Aufklaerung", "stereotype": "Capability", "package": "Concepts/C1", "tags": {"source_ref": "Abschnitt 1.2"}},
+            {"id": "e3", "name": "MASC Kern", "stereotype": "System", "package": "Physical Resource Specifications/P2", "tags": {"source_ref": "Abschnitt 2.1"}},
+            {"id": "e4", "name": "Lagedienst", "stereotype": "ServiceSpecification", "package": "Service Specifications/S1", "tags": {}},
+            {"id": "e5", "name": "Verwaiste Faehigkeit", "stereotype": "Capability", "package": "Concepts/C1", "tags": {}},
+            {"id": "e6", "name": "Katalog-Dummy", "stereotype": "Capability", "package": "Modellelementekatalog/C1", "tags": {}},
+        ],
+        "connectors": [
+            {"source": "e3", "target": "e1", "stereotype": "Exhibits"},
+            {"source": "e1", "target": "e2", "stereotype": "CapabilityDependency"},
+            {"source": "e3", "target": "e4", "stereotype": "ServiceProvision"},
+        ],
+    }
+
+
+def test_list_viewpoints_and_nl_parser() -> None:
+    vps = {v["code"] for v in virtual_views.list_viewpoints()}
+    assert {"C1", "C3", "L2", "P2", "S1", "R7", "A8"}.issubset(vps)
+
+    p1 = virtual_views.parse_view_request("Zeig mir C3 rund um MASC ohne Waisen")
+    assert p1["vp"] == "C3"
+    assert p1["focus"].lower() == "masc"
+    assert p1["include_orphans"] is False
+
+    p2 = virtual_views.parse_view_request("Systemstruktur fuer Radardienst")
+    assert p2["vp"] == "P2"
+    assert "radardienst" in p2["focus"].lower()
+    assert p2["include_orphans"] is True
+
+
+def test_project_and_render_virtual_view_from_ir() -> None:
+    ir = _sample_ir()
+    view = virtual_views.project_virtual_view(ir, "C3", include_orphans=True)
+    names = {n["name"] for n in view["nodes"]}
+    assert "Lagefuehrung" in names
+    assert "MASC Kern" in names
+    assert "Verwaiste Faehigkeit" in names
+    # Modellelementekatalog wird nicht als Produktivknoten gerendert
+    assert "Katalog-Dummy" not in names
+    assert view["stats"]["orphans"] == 1
+    assert view["stats"]["edges"] >= 2
+
+    # Waisen ausblenden
+    view_no_orph = virtual_views.project_virtual_view(ir, "C3", include_orphans=False)
+    assert "Verwaiste Faehigkeit" not in {n["name"] for n in view_no_orph["nodes"]}
+    assert view_no_orph["stats"]["orphans"] == 0
+
+    # Fokus-Filter
+    view_focus = virtual_views.project_virtual_view(ir, "C3", focus="Lagedienst")
+    focus_names = {n["name"] for n in view_focus["nodes"]}
+    assert "MASC Kern" in focus_names
+
+    svg = virtual_views.render_virtual_view_svg(view)
+    assert svg.startswith("<svg ")
+    assert "stroke-dasharray=" in svg
+    assert "Abschnitt 1.1" in svg
+
+    html_doc = virtual_views.render_virtual_view_html(view)
+    assert "<!doctype html>" in html_doc.lower()
+    assert "vv-node" in html_doc
+
+
+def test_virtual_view_readonly_on_real_qea(tmp_path: Path) -> None:
+    qea = CORE / "fixtures" / "Musterarchitektur_MASC.qea"
+    if not qea.is_file():
+        return
+    before_hash = hashlib.sha256(qea.read_bytes()).hexdigest()
+    view = virtual_views.project_virtual_view(qea, "P2")
+    after_hash = hashlib.sha256(qea.read_bytes()).hexdigest()
+    assert before_hash == after_hash
+    assert view["viewpoint"] == "P2"
+    assert view["stats"]["nodes"] > 0
+
+    # CLI eam-ai view pruefen
+    out_svg = tmp_path / "p2.svg"
+    proc = subprocess.run(
+        [sys.executable, str(CORE / "eam_ai.py"), "view", "--in", str(qea), "--vp", "P2", "--format", "svg", "--out", str(out_svg)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert out_svg.is_file()
+    assert "<svg " in out_svg.read_text(encoding="utf-8")
+
+
+def test_webui_open_and_virtual_view_endpoint(tmp_path: Path) -> None:
+    ir_path = tmp_path / "demo.json"
+    ir_path.write_text(json.dumps(_sample_ir(), ensure_ascii=False), encoding="utf-8")
+
+    server = webui.make_server(host="127.0.0.1", port=0, workdir=tmp_path / "work")
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    try:
+        boundary = "----TestBoundaryVV123"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="model"; filename="demo.json"\r\n'
+            "Content-Type: application/json\r\n\r\n"
+        ).encode("utf-8") + ir_path.read_bytes() + f"\r\n--{boundary}--\r\n".encode("utf-8")
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/open",
+            data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Content-Length": str(len(body))},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            assert resp.status == 200
+            opened = json.loads(resp.read().decode("utf-8"))
+        assert opened["ok"] is True
+        view_url = opened["job"]["links"]["view"]
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{view_url}?vp=C3&format=json", timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        assert data["ok"] is True
+        assert data["view"]["viewpoint"] == "C3"
+        assert data["view"]["stats"]["nodes"] >= 3
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{view_url}?vp=C3&format=svg", timeout=10) as resp:
+            svg_txt = resp.read().decode("utf-8")
+        assert "<svg " in svg_txt
+
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}{view_url}?q=Zeig+mir+C3+ohne+Waisen&format=json", timeout=10
+        ) as resp:
+            nl_data = json.loads(resp.read().decode("utf-8"))
+        assert nl_data["view"]["stats"]["orphans"] == 0
+    finally:
+        server.shutdown()
+        server.stop()

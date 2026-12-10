@@ -2045,6 +2045,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_viewer.add_argument("--max-nodes", type=int, default=None, help="Maximale Knotenanzahl im Graph")
     p_viewer.set_defaults(func=cmd_viewer)
 
+    p_view = sub.add_parser(
+        "view",
+        help="Virtuelle ADMBw-Sicht on-demand (C1, C3, L2, P2, S1, R7, ...) rein lesend erzeugen",
+    )
+    p_view.add_argument("--in", "-i", dest="modell", type=Path, default=None, help="Modell-Datei (.qea, .xmi, .xml, .json)")
+    p_view.add_argument("--vp", default="", help="ADMBw-Viewpoint-Code, z.B. C1, C3, L2, P2, S1, R7, A8")
+    p_view.add_argument("--frage", "-q", default="", help="Natuerlichsprachliche Sichten-Anfrage, z.B. 'Zeig mir C3 rund um MASC ohne Waisen'")
+    p_view.add_argument("--focus", default="", help="Optionaler Fokus-Filter (Elementname oder Stichwort)")
+    p_view.add_argument("--ohne-waisen", action="store_true", help="Isolierte Elemente (Waisen) ausblenden")
+    p_view.add_argument("--max-nodes", type=int, default=60, help="Maximale Knotenanzahl in der Sicht (Default: 60)")
+    p_view.add_argument("--format", "-f", dest="ausgabe_format", choices=("html", "svg", "json"), default="html", help="Ausgabeformat (html, svg, json)")
+    p_view.add_argument("--out", "-o", dest="ausgabe", type=Path, default=None, help="Zieldatei (sonst Ausgabe auf stdout)")
+    p_view.add_argument("--list", dest="list_vps", action="store_true", help="Unterstuetzte ADMBw-Viewpoints auflisten")
+    p_view.set_defaults(func=cmd_view)
+
     p_query = sub.add_parser(
         "query",
         help="Read-Only SQL-, Cypher-Subset- oder KI-Abfrage (NL->SQL/Cypher) auf einem Modell ausfuehren",
@@ -2240,6 +2255,67 @@ def cmd_viewer(args: argparse.Namespace) -> int:
         return int(viewer_html.main(argv))
     except Exception as exc:  # noqa: BLE001
         print(f"FEHLER Viewer: {exc}", file=sys.stderr)
+        return 1
+
+
+def cmd_view(args: argparse.Namespace) -> int:
+    import virtual_views
+
+    if getattr(args, "list_vps", False):
+        vps = virtual_views.list_viewpoints()
+        if args.ausgabe_format == "json":
+            print(json.dumps(vps, ensure_ascii=False, indent=2))
+        else:
+            for item in vps:
+                print(f"{item['code']:<4} | {item['perspective']:<32} | {item['title']}")
+        return 0
+
+    if not args.modell:
+        print("FEHLER: Eingabemodell fehlt (--in <datei> oder --list)", file=sys.stderr)
+        return 2
+
+    vp = str(args.vp or "").strip().upper()
+    focus = str(args.focus or "").strip()
+    include_orphans = not bool(args.ohne_waisen)
+    if args.frage:
+        parsed = virtual_views.parse_view_request(args.frage)
+        if not vp:
+            vp = parsed["vp"]
+        if not focus and parsed.get("focus"):
+            focus = str(parsed["focus"])
+        if parsed.get("include_orphans") is False:
+            include_orphans = False
+    if not vp:
+        vp = "C3"
+
+    try:
+        view = virtual_views.project_virtual_view(
+            args.modell,
+            vp,
+            focus=focus,
+            include_orphans=include_orphans,
+            max_nodes=int(args.max_nodes or 60),
+        )
+        fmt = str(args.ausgabe_format or "html").lower()
+        if fmt == "json":
+            out_text = json.dumps(view, ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "svg":
+            out_text = virtual_views.render_virtual_view_svg(view) + "\n"
+        else:
+            out_text = virtual_views.render_virtual_view_html(view)
+        if args.ausgabe:
+            args.ausgabe.parent.mkdir(parents=True, exist_ok=True)
+            args.ausgabe.write_text(out_text, encoding="utf-8")
+            st = view["stats"]
+            print(
+                f"Virtuelle Sicht {view['viewpoint']} ({view['title']}) geschrieben: {args.ausgabe} "
+                f"({st['nodes']} Elemente, {st['edges']} Beziehungen, {st['orphans']} Waisen)"
+            )
+        else:
+            sys.stdout.write(out_text)
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        print(f"FEHLER Virtuelle Sicht: {exc}", file=sys.stderr)
         return 1
 
 

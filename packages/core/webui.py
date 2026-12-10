@@ -65,9 +65,10 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import viewer_html
+import virtual_views
 
 __all__ = [
     "Config",
@@ -822,6 +823,7 @@ class Job:
             links["zip"] = f"/api/jobs/{self.token}/{quote(self.zip_name)}"
         if self.state == "done" and self.model_name():
             links["viewer"] = f"/api/jobs/{self.token}/viewer"
+            links["view"] = f"/api/jobs/{self.token}/view"
             links["validate"] = f"/api/jobs/{self.token}/validate"
             links["qs"] = f"/api/jobs/{self.token}/qs"
             links["handbuch"] = f"/api/jobs/{self.token}/handbuch"
@@ -1460,7 +1462,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- GET ---------------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802 - Vorgabe von http.server
-        path = urlsplit(self.path).path
+        parsed_url = urlsplit(self.path)
+        path = parsed_url.path
+        query_params = parse_qs(parsed_url.query, keep_blank_values=False)
         if path in ("/", "/index.html"):
             page = PAGE.replace("{{VERSION}}", html.escape(self.server.config.version))
             self._send_bytes(
@@ -1495,6 +1499,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(rest) == 2 and rest[1] == "viewer":
                 self._job_viewer(unquote(rest[0]))
                 return
+            if len(rest) == 2 and rest[1] == "view":
+                self._job_virtual_view(unquote(rest[0]), query_params)
+                return
         if path.startswith("/api/jobs/"):
             rest = [segment for segment in path[len("/api/jobs/") :].split("/") if segment]
             if len(rest) == 1:
@@ -1503,6 +1510,8 @@ class Handler(BaseHTTPRequestHandler):
             if len(rest) == 2:
                 if rest[1] == "viewer":
                     self._job_viewer(unquote(rest[0]))
+                elif rest[1] == "view":
+                    self._job_virtual_view(unquote(rest[0]), query_params)
                 elif rest[1] == "validate":
                     self._job_validate(unquote(rest[0]))
                 elif rest[1] == "handbuch":
@@ -1554,6 +1563,72 @@ class Handler(BaseHTTPRequestHandler):
             "text/html; charset=utf-8",
             extra={"Content-Security-Policy": VIEWER_CSP},
         )
+
+    def _job_virtual_view(self, token: str, params: Mapping[str, list[str]]) -> None:
+        """Virtuelle ADMBw-Sicht on-demand (rein lesend, ohne das Modell zu veraendern)."""
+        job = self._require_done_job(token)
+        if job is None:
+            return
+        name = job.model_name()
+        if not name:
+            self._error(HTTPStatus.NOT_FOUND, "Zu diesem Auftrag gibt es kein Modell.")
+            return
+        fmt = (params.get("format", ["html"])[0] or "html").strip().lower()
+        if fmt not in ("html", "svg", "json", "list"):
+            self._error(HTTPStatus.BAD_REQUEST, f"Unbekanntes Format {fmt!r} (erlaubt: html, svg, json, list).")
+            return
+        if fmt == "list":
+            self._send_json(HTTPStatus.OK, {"ok": True, "viewpoints": virtual_views.list_viewpoints()})
+            return
+
+        raw_vp = (params.get("vp", [""])[0] or "").strip().upper()
+        raw_q = (params.get("q", [""])[0] or "").strip()
+        focus = (params.get("focus", [""])[0] or "").strip()
+        orph_param = (params.get("orphans", ["1"])[0] or "1").strip().lower()
+        include_orphans = orph_param not in ("0", "false", "nein", "no", "off")
+        try:
+            max_nodes = max(5, min(200, int((params.get("max_nodes", ["60"])[0] or "60").strip())))
+        except ValueError:
+            max_nodes = 60
+
+        if raw_q:
+            parsed = virtual_views.parse_view_request(raw_q)
+            if not raw_vp:
+                raw_vp = str(parsed.get("vp") or "C3")
+            if not focus and parsed.get("focus"):
+                focus = str(parsed["focus"])
+            if parsed.get("include_orphans") is False:
+                include_orphans = False
+        vp = raw_vp or "C3"
+        download = (params.get("download", ["0"])[0] or "0").strip().lower() in ("1", "true", "yes")
+
+        try:
+            with job._op_lock:
+                view = virtual_views.project_virtual_view(
+                    job.directory / name,
+                    vp,
+                    focus=focus,
+                    include_orphans=include_orphans,
+                    max_nodes=max_nodes,
+                )
+            if fmt == "json":
+                self._send_json(HTTPStatus.OK, {"ok": True, "view": view})
+                return
+            fname = sanitize_filename(f"Sicht_{view['viewpoint']}.{fmt}", default=f"Sicht.{fmt}")
+            if fmt == "svg":
+                svg = virtual_views.render_virtual_view_svg(view)
+                extra: dict[str, str] = {"Content-Security-Policy": VIEWER_CSP}
+                if download:
+                    extra["Content-Disposition"] = f'attachment; filename="{fname}"'
+                self._send_bytes(HTTPStatus.OK, svg.encode("utf-8"), "image/svg+xml; charset=utf-8", extra=extra)
+                return
+            html_page = virtual_views.render_virtual_view_html(view)
+            extra = {"Content-Security-Policy": VIEWER_CSP}
+            if download:
+                extra["Content-Disposition"] = f'attachment; filename="{fname}"'
+            self._send_bytes(HTTPStatus.OK, html_page.encode("utf-8"), "text/html; charset=utf-8", extra=extra)
+        except Exception as exc:  # noqa: BLE001
+            self._error(HTTPStatus.BAD_REQUEST, f"Virtuelle Sicht fehlgeschlagen: {exc}")
 
     def _job_validate(self, token: str) -> None:
         """Validiert das erzeugte Modell des Auftrags gegen die MDG-Technologie."""
@@ -2156,9 +2231,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._error(HTTPStatus.BAD_REQUEST, "Modell-Datei ('model' oder 'file') fehlt.")
                     return
                 raw_name = sanitize_filename(model_part[0].filename, default="modell.qea")
-                token = secrets.token_hex(12)
-                job_dir = self.server.config.work_dir / token
-                job_dir.mkdir(parents=True, exist_ok=True)
+                token = secrets.token_urlsafe(12)
+                job_dir = Path(tempfile.mkdtemp(prefix=f"open-{token[:6]}-", dir=str(self.server.workdir)))
                 target_file = job_dir / raw_name
                 target_file.write_bytes(model_part[0].data)
                 mdg_part = parts.get("mdg")
@@ -2166,25 +2240,30 @@ class Handler(BaseHTTPRequestHandler):
                 if mdg_part and mdg_part[0].data:
                     mdg_file = job_dir / sanitize_filename(mdg_part[0].filename, default="mdg.xml")
                     mdg_file.write_bytes(mdg_part[0].data)
+                else:
+                    bundled_mdg = self.server.config.assets / "mdg_admbw_auszug.xml"
+                    if bundled_mdg.is_file():
+                        mdg_file = bundled_mdg
+                ext_to_fmt = {".qea": "qea", ".xmi": "xmi", ".xml": "archimate", ".json": "json"}
                 job = Job(
                     token=token,
                     directory=job_dir,
+                    backend="datei",
+                    state="done",
+                    mdg_path=mdg_file,
+                    format=ext_to_fmt.get(Path(raw_name).suffix.lower(), "qea"),
                     project=Path(raw_name).stem,
-                    out_name=raw_name,
-                    mdg_path=mdg_file or self.server.config.default_mdg,
+                    finished=time.time(),
                 )
-                job.state = "done"
-                job.files = [{"name": raw_name, "size": target_file.stat().st_size}]
+                job.files = _manifest([target_file])
                 job.refresh_model_info()
-                job.add_log(f"Modell geladen: {raw_name} ({target_file.stat().st_size} Bytes)")
+                job.add_log(f"Bestehendes Modell geladen: {raw_name} ({target_file.stat().st_size} Bytes)")
                 with self.server._lock:
-                    self.server._jobs[token] = job
+                    self.server.jobs[token] = job
                 self._send_json(HTTPStatus.OK, {"ok": True, "job": job.as_json(), "status": f"/api/jobs/{token}"})
                 return
 
             if path == "/validate":
-                import tempfile
-
                 model_part = parts.get("model") or parts.get("file")
                 if not model_part or not model_part[0].data:
                     self._error(HTTPStatus.BAD_REQUEST, "Modell-Datei ('model' oder 'file') fehlt.")
@@ -2438,6 +2517,8 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
 
   <div class="actions">
     <button id="go" type="submit">Bauen</button>
+    <button id="open-model-btn" type="button" style="background:#0d1629;border:1px solid var(--line);color:var(--text)">Bestehendes Modell &ouml;ffnen (.qea/.xmi/.json)</button>
+    <input type="file" id="open-model-file" accept=".qea,.xmi,.xml,.json" hidden>
     <span class="limits" id="limits">Grenzen werden geladen &hellip;</span>
   </div>
 </form>
@@ -2454,6 +2535,57 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
   <p id="result-line" class="mono"></p>
   <div id="downloads" class="downloads"></div>
   <div id="inspect-out" class="out-box" hidden></div>
+
+  <div id="vv-wrap" class="viewer-wrap" hidden>
+    <div class="viewer-bar">
+      <div>
+        <strong>Virtuelle ADMBw-Sichten on-demand</strong>
+        <span class="badge">rein lesend &middot; &auml;ndert das Modell nicht</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <a id="vv-dl-svg" href="#" style="color:#93c5fd;font-size:0.84rem;text-decoration:none;border:1px solid var(--line);padding:4px 9px;border-radius:6px">SVG laden</a>
+        <a id="vv-dl-html" href="#" style="color:#93c5fd;font-size:0.84rem;text-decoration:none;border:1px solid var(--line);padding:4px 9px;border-radius:6px">HTML laden</a>
+        <a id="vv-newtab" href="#" target="_blank" rel="noopener" style="color:#93c5fd;font-size:0.84rem;text-decoration:none;border:1px solid var(--line);padding:4px 9px;border-radius:6px">Neuer Tab</a>
+        <button type="button" id="vv-toggle">Einklappen</button>
+      </div>
+    </div>
+    <div style="padding:10px 12px;background:#0d1629;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <div style="display:flex;gap:4px;flex-wrap:wrap" id="vv-quick">
+        <button type="button" class="vv-btn" data-vp="C1" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">C1</button>
+        <button type="button" class="vv-btn" data-vp="C3" style="padding:5px 10px;font-size:0.82rem">C3</button>
+        <button type="button" class="vv-btn" data-vp="L2" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">L2</button>
+        <button type="button" class="vv-btn" data-vp="P2" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">P2</button>
+        <button type="button" class="vv-btn" data-vp="S1" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">S1</button>
+        <button type="button" class="vv-btn" data-vp="R7" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">R7</button>
+        <button type="button" class="vv-btn" data-vp="A8" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">A8</button>
+      </div>
+      <select id="vv-select" style="width:auto;margin:0;padding:5px 8px;font-size:0.84rem">
+        <option value="C1">C1 &ndash; Capability Taxonomy</option>
+        <option value="C2">C2 &ndash; Enterprise Vision</option>
+        <option value="C3" selected>C3 &ndash; Capability Dependencies</option>
+        <option value="C8">C8 &ndash; Capability Effects</option>
+        <option value="L1">L1 &ndash; Node Types</option>
+        <option value="L2">L2 &ndash; Logical Scenario</option>
+        <option value="L4">L4 &ndash; Logical Activities</option>
+        <option value="L7">L7 &ndash; Logical Data Model</option>
+        <option value="P1">P1 &ndash; Resource Types</option>
+        <option value="P2">P2 &ndash; Resource Structure</option>
+        <option value="P4">P4 &ndash; Resource Functions</option>
+        <option value="P7">P7 &ndash; Physical Data Model</option>
+        <option value="P8">P8 &ndash; Resource Constraints</option>
+        <option value="S1">S1 &ndash; Service Taxonomy</option>
+        <option value="S2">S2 &ndash; Service Structure</option>
+        <option value="R2">R2 &ndash; Requirements Overview</option>
+        <option value="R7">R7 &ndash; Requirements Traceability</option>
+        <option value="A2">A2 &ndash; Architecture Metadata</option>
+        <option value="A8">A8 &ndash; Standards / Protocols</option>
+      </select>
+      <input type="text" id="vv-query" placeholder="Sprachwunsch oder Fokus, z.B. 'Zeig mir C3 rund um MASC ohne Waisen'" style="flex:1;min-width:220px;margin:0;padding:5px 10px;font-size:0.84rem">
+      <label class="row" style="margin:0;font-size:0.82rem;color:var(--muted)"><input type="checkbox" id="vv-orphans" checked> Waisen zeigen</label>
+      <button type="button" id="vv-go" style="padding:5px 12px;font-size:0.84rem">Anzeigen</button>
+    </div>
+    <iframe id="vv-frame" class="viewer-frame" style="height:520px" title="Virtuelle ADMBw-Sicht"></iframe>
+  </div>
 
   <div id="viewer-wrap" class="viewer-wrap" hidden>
     <div class="viewer-bar">
@@ -2701,6 +2833,39 @@ function refreshScopeOptions(info) {
   });
 }
 
+function loadVirtualView(state, opts) {
+  if (!(state && state.links && state.links.view)) {
+    $("vv-wrap").hidden = true;
+    return;
+  }
+  $("vv-wrap").hidden = false;
+  const o = opts || {};
+  const qText = (o.q !== undefined ? o.q : $("vv-query").value).trim();
+  const vp = (o.vp !== undefined ? o.vp : $("vv-select").value) || "C3";
+  const showOrph = $("vv-orphans").checked ? "1" : "0";
+  const params = new URLSearchParams();
+  if (qText) {
+    params.set("q", qText);
+  } else {
+    params.set("vp", vp);
+  }
+  params.set("orphans", showOrph);
+  params.set("rev", String(state.revision || 1));
+  const base = state.links.view;
+  const htmlUrl = base + "?" + params.toString() + "&format=html";
+  const svgDl = base + "?" + params.toString() + "&format=svg&download=1";
+  const htmlDl = base + "?" + params.toString() + "&format=html&download=1";
+  $("vv-frame").hidden = false;
+  $("vv-toggle").textContent = "Einklappen";
+  $("vv-frame").src = htmlUrl;
+  $("vv-dl-svg").href = svgDl;
+  $("vv-dl-html").href = htmlDl;
+  $("vv-newtab").href = htmlUrl;
+  document.querySelectorAll(".vv-btn").forEach((b) => {
+    b.style.background = (!qText && b.dataset.vp === vp) ? "var(--accent)" : "#1e293b";
+  });
+}
+
 function loadViewerFrame(state) {
   if (!(state && state.links && state.links.viewer)) {
     $("viewer-wrap").hidden = true;
@@ -2802,6 +2967,7 @@ function done(state, keepScroll) {
     box.appendChild(link(file.href, file.name + " (" + size(file.size) + ")"));
   });
 
+  loadVirtualView(state);
   loadViewerFrame(state);
   $("post-tools").hidden = !(state.links && state.links.chat);
   refreshScopeOptions(state.model_info || {});
@@ -2820,6 +2986,53 @@ function done(state, keepScroll) {
 }
 
 $("viewer-reload").addEventListener("click", () => { if (currentJob) loadViewerFrame(currentJob); });
+$("vv-toggle").addEventListener("click", () => {
+  const frame = $("vv-frame");
+  frame.hidden = !frame.hidden;
+  $("vv-toggle").textContent = frame.hidden ? "Einblenden" : "Einklappen";
+});
+document.querySelectorAll(".vv-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    $("vv-select").value = b.dataset.vp;
+    $("vv-query").value = "";
+    if (currentJob) loadVirtualView(currentJob, { vp: b.dataset.vp, q: "" });
+  });
+});
+$("vv-select").addEventListener("change", () => {
+  $("vv-query").value = "";
+  if (currentJob) loadVirtualView(currentJob, { vp: $("vv-select").value, q: "" });
+});
+$("vv-go").addEventListener("click", () => {
+  if (currentJob) loadVirtualView(currentJob);
+});
+$("vv-orphans").addEventListener("change", () => {
+  if (currentJob) loadVirtualView(currentJob);
+});
+$("vv-query").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); if (currentJob) loadVirtualView(currentJob); }
+});
+$("open-model-btn").addEventListener("click", () => $("open-model-file").click());
+$("open-model-file").addEventListener("change", async () => {
+  const file = $("open-model-file").files && $("open-model-file").files[0];
+  if (!file) return;
+  hide("error");
+  show("progress");
+  $("bar").style.width = "40%";
+  $("log").innerHTML = "";
+  addLog($("log"), "Bestehendes Modell wird geladen: " + file.name + " ...");
+  try {
+    const fd = new FormData();
+    fd.append("model", file);
+    const r = await fetch("/open", { method: "POST", body: fd });
+    const d = await r.json();
+    if (!r.ok || !d.job) throw new Error(d.error || ("HTTP " + r.status));
+    done(d.job);
+  } catch (err) {
+    fail("Modell konnte nicht geoeffnet werden: " + err.message);
+  } finally {
+    $("open-model-file").value = "";
+  }
+});
 $("viewer-toggle").addEventListener("click", () => {
   const frame = $("viewer-frame");
   frame.hidden = !frame.hidden;
