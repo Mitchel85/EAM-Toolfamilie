@@ -20,10 +20,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 APPS = {
     "html-suite": {
-        "product": "EAM AI Suite",
+        "product": "KI-Modellierung & Analyse-Unterstützung",
         "version": "v9.1",
-        "title": "EAM AI Suite — QEA-Architekturen analysieren, erkunden, bearbeiten &amp; exportieren",
-        "bytes": 3_929_577,
+        "title": "KI-Modellierung &amp; Analyse-Unterstützung (NAFv4 / ADMBw)",
+        "bytes": 3_928_164,
         "min_size": 3_000_000,
         "max_size": 4_200_000,
         "markers": ("window.KI", "var EDIT =", "var MERGE", "var STDIMPORT =", "function openAny(", "function exportXmi(", "syncToApp", "applyLive", "testApi", "projectVirtualViewJS", "runJsImpactAnalysis"),

@@ -147,7 +147,7 @@ def test_seite_und_healthz(server: webui.WebServer) -> None:
     status, body, headers = get(base_url(server) + "/")
     assert status == 200
     page = body.decode("utf-8")
-    assert "EAM AI Suite Python" in page
+    assert "KI-Modellierung" in page
     assert "Bauen" in page
     assert headers["Content-Type"].startswith("text/html")
     assert "script-src 'unsafe-inline'" in headers["Content-Security-Policy"]

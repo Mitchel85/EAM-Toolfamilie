@@ -1,11 +1,11 @@
-# EAM Tool-Familie
+# KI-Modellierung & Analyse-Unterstützung (NAFv4 / ADMBw) — EAM Tool-Familie
 
 > **Privates Projekt von Michael Estel.** Kein offizielles Angebot des Planungsamts der
 > Bundeswehr und auch sonst keiner Dienststelle — weder herausgegeben noch geprüft oder
 > freigegeben. Die Referenz auf ADMBw/NAFv4 bezeichnet das *Format*, an dem sich die
 > Werkzeuge orientieren, keine dienstliche Zuordnung.
 
-Werkzeuge für Architekturmodelle nach **NAF 4 / UAF** (Referenz-MDG: ADMBw, offen für eigene MDG-XMLs) — Architektur **erstellen**, **validieren** und **QS-fähig analysieren** in den nativen Formaten `.qea`, `.xmi` und `.json` sowie mit **ArchiMate 3.2 Exchange `.xml`** als Brücken- und Prüf-Format: niederschwellig, ohne Installation und auf Wunsch KI-gestützt. Jede Anwendung ist eine eigenständige Datei, die im Browser läuft oder sich als Paket für Kommandozeile, WebUI und MCP-Server einsetzen lässt.
+Werkzeuge zur **KI-gestützten Modellierung und nachvollziehbaren Architektur-Analyse** nach **NAF 4 / UAF** (Referenz-MDG: ADMBw, offen für eigene MDG-XMLs) — bewusst keine generische EAM-Plattform, sondern schlanke, niederschwellige Werkzeuge für **virtuelle ADMBw-Sichten on-demand**, **modellübergreifende Abhängigkeits-Beweisketten**, **MDG-QS** und **KI-unterstützten Modellbau** in `.qea`, `.xmi`, `.json` sowie ArchiMate 3.2 Exchange `.xml`. Jede Anwendung läuft lokal im Browser oder als abhängigkeitsfreies Python-Paket (`eam-ai` CLI, WebUI & MCP).
 
 ## Einstieg
 
@@ -32,7 +32,7 @@ Modelle zusammenfinden.
 | **3 · Prosa rein (multimodal)** | Text, Markdown, Word (`.docx` inkl. Tabellen & Bildern), PDF, Bilder (`.png`/`.jpg`) oder CSV/TSV-Tabellen — **iterativ/batchweise ohne Kontextlimit** | **EAM AI Suite** (HTML & Python) · **BPMN Studio** |
 | **4 · Architektur bauen** | Native Ausgabe in `.qea`, `.xmi` (UML 2.x/1.3) und `.json`; zusätzlich Projektion nach ArchiMate 3.2 Exchange `.xml` | **EAM AI Suite** · **EAM Suite** · `eam-ai build`/`convert`/`archimate` |
 | **5 · MDG-Validierung & Auto-Repair** | Dynamische Konformitätsprüfung gegen die geladene MDG-XML (Endpunkte, Metaklassen, abstrakte Stereotypen, Tags, GUIDs), regelbasierte **Reparatur-Vorschau ohne KI** (`repair`) sowie **ArchiMate-3.2-Matrixprüfung** in Python & Browser | **EAM AI Suite** · **EAM Suite** · `eam-ai validate`/`repair`/`archimate-check` · **EAM Analyzer** · **BPMN Studio** |
-| **6 · QS, Diff, Abfragen & Herkunft** | Nachbarschaft, Pfadsuche, Impact-Analyse, Waisen, **Sichten- & Leitfaden-QS**, **Read-Only SQL, Cypher-Subset & KI-Abfragen**, **Vorher-Nachher-Modell-Diff & Undo**, klickbarer Quellabsatz-Sprung (`source_ref`) & Pflichtenheft-Textabdeckung (`qs --text`) | **EAM AI Suite** (`⚡ QS-Prüfung`, `🔀 Diff`, `🔎 SQL/Cypher`) · **EAM Suite** (`⚡ Auto-QS`, `🔀 Diff`) · `eam-ai qs`/`query`/`diff`/`viewer`/`graph`/`handbuch`/`ea-check`/`mcp` · **EAM Analyzer** |
+| **6 · Virtuelle Sichten, Abhängigkeiten & QS** | **Virtuelle ADMBw-Sichten on-demand** (C1, C3, L2, P2, S1, R7 … per Knopfdruck oder Sprache rein lesend aus der Datenbasis, ohne das Modell zu ändern), **Multi-Architektur-Abhängigkeitsanalyse mit Beweisketten** (`EXACT_GUID` / `STEKA_STANDARD` / `NAME_STEREO` + optionale KI-Einordnung), Waisen-/Sichten-QS, Read-Only SQL & Cypher, Modell-Diff & Undo, Quellbeleg (`source_ref`) & Textabdeckung | **KI-Modellierung & Analyse-Unterstützung** (HTML `✨ Virtuelle Sichten`, `🎯 Abhängigkeiten`, `⚡ QS-Prüfung`) · `eam-ai view`/`impact`/`qs`/`query`/`diff`/`viewer`/`mcp` · **EAM Suite** · **EAM Analyzer** |
 | **7 · Sparx-EA-Sichten & Archiv** | Wahlweise Sichten gemäß MDG, Leitfaden oder Model Wizard (`--sichten`, `--wizard-dir`, Button `🖼️ Architektur mit Sichten bauen`) + SHA-256-Sichten-Archiv | **EAM AI Suite** · `eam-ai` · **Sichten-Archiv** · **BPMN Studio** |
 
 ### Metamodelle & Formate: NAF 4 / UAF vs. ArchiMate 3.2

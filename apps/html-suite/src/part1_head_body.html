@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EAM AI Suite — QEA-Architekturen analysieren, erkunden, bearbeiten &amp; exportieren</title>
+<title>KI-Modellierung &amp; Analyse-Unterstützung (NAFv4 / ADMBw)</title>
 <style>
   :root {
     --bw-blue:#004471; --bw-dark:#0A2E4D; --bw-mid:#5A7184; --bw-light:#C6D6DE;
@@ -586,6 +586,11 @@
   }
   .theme-btn:hover { background:rgba(255,255,255,.26); }
   .theme-btn:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  .mb-more { position:relative; display:inline-block; }
+  .mb-more summary { list-style:none; cursor:pointer; }
+  .mb-more summary::-webkit-details-marker { display:none; }
+  .mb-more-menu { position:absolute; right:0; top:110%; z-index:40; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:6px; box-shadow:0 8px 24px rgba(0,0,0,.15); display:flex; flex-direction:column; gap:5px; min-width:170px; }
+  .mb-more-menu button { text-align:left; width:100%; }
   :root[data-theme="dark"] { --bw-blue:#5AA7DE; --bw-dark:#0A1E33; --bw-mid:#8CA3B5; --bw-light:#2E485E; --amber:#E8A23D; --amber-bg:#3B2F1B; --green:#57C2A2; --green-bg:#14332B; --ink:#DCE4EC; --bg:#0D1622; --card:#16222F; --border:#33465A; }
     .drop, .upbtn.one, .semwrap, .semwrap-details, .helpbox, #modellbar, .btn-sm, .gs-btn, .mtab, .exp-tree-panel, .exp-main, .dcard, .diagbox, .dchip, td.cell, table.data, .rulecol, .vp-actions button, .gpanel, .gbtns button, .gpanel button, .emodal, .modalbox, .qa-card, .eh-card, .qa-answer, .qa-hinweis { background:var(--card); color:var(--ink); }
     .mmode { background:var(--card); color:var(--bw-mid); }
@@ -599,8 +604,8 @@
 <header>
   <div class="hdr-inner">
     <div>
-      <h1>🤝 EAM AI Suite <span class="badge-v">v9.1 · KI-Edition · ADMBw-Architekt</span></h1>
-      <p>QEA-Architekturen verstehen <b>und bearbeiten</b> — und jetzt auch <b>per KI erstellen</b>: Architekturbeschreibung (Text, Word/PDF, Bilder, Sprachnotiz) rein, ADMBw-konformes Modell raus — als .qea-Datei oder direkt zur Analyse. Pakete &amp; Sichten erkunden, im Graphen analysieren, Verbindungen nachweisen, Elemente/Pakete/Sichten/Beziehungen ändern und als neue .qea speichern — 100&nbsp;% lokal im Browser.</p>
+      <h1>🧭 KI-Modellierung &amp; Analyse-Unterstützung <span class="badge-v">v9.1 · NAFv4 / ADMBw</span></h1>
+      <p>Bestehende Architekturen (<code>.qea</code>, <code>.xmi</code>, <code>.json</code>) sofort mit <b>virtuellen ADMBw-Sichten</b> &amp; <b>Abhängigkeits-Beweisketten</b> prüfen — oder neue Modelle aus Text/PDF KI-gestützt erstellen. 100&nbsp;% lokal im Browser.</p>
     </div>
   
     
@@ -611,20 +616,17 @@
   <div id="printmeta"></div>
   <div id="upload">
     <div class="drop" id="dropzone">
-      <div class="big">📂 Architekturdatei(en) hier ablegen oder klicken</div>
+      <div class="big">📂 Architektur öffnen oder neu per KI modellieren</div>
       <div class="small">
-        <b>Der Analyse-Werkzeugkasten für Architekturen:</b> Pakete &amp; Sichten erkunden, Gesamtzusammenhang im Graph analysieren, Verbindungen zweier Elemente nachweisen — <b>ohne KI, ohne Installation, ohne Namenskonventionen</b>.<br>
-        Mit Sofort-Suche und <b>1-Klick-Export jeder Sicht als PNG oder Excel (.xlsx)</b>.<br>
-        <span style="color:#004471;font-weight:600">Datenschutz: 100 % Offline-Verarbeitung im Browser — keine Daten verlassen Ihren Rechner.</span><br>
-        <span style="font-size:12px;opacity:.85">Metamodell: NAF 4 / UAF (MDG) nativ in .qea, .xmi &amp; .json · ArchiMate 3.2 (.xml) als Export-Projektion &amp; Ansicht ohne MDG-Fehlalarme (kein nativer ArchiMate-KI-Bau; volle Matrix-QS via <code>eam-ai archimate-check</code>).</span>
+        <b>100 % lokal im Browser:</b> Virtuelle ADMBw-Sichten on-demand (ohne das Modell zu ändern), nachvollziehbare Abhängigkeitsketten über 1..N Architekturen, QS-Prüfung und KI-Modellierungsunterstützung.<br>
+        <span style="font-size:12px;opacity:.85">Formate: NAFv4 / ADMBw (<code>.qea</code>, <code>.xmi</code>, <code>.json</code>) · ArchiMate 3.2 (<code>.xml</code>, volle Matrix-QS via <code>eam-ai archimate-check</code>).</span>
       </div>
       <div class="up-actions">
-        <button type="button" class="upbtn one" onclick="pickFiles(false)">📄 Eine Architektur laden</button>
-        <button type="button" class="upbtn many" onclick="pickFiles(true)">🗂️ Mehrere Architekturen verschmelzen</button>
-        <button type="button" class="upbtn new" onclick="newArchitecture()">🆕 Architektur neu bauen</button>
-        <button type="button" class="upbtn new" onclick="newArchitecture(true)">🖼️ Architektur mit Sichten bauen</button>
+        <button type="button" class="upbtn one" onclick="pickFiles(false)">📄 Architektur analysieren</button>
+        <button type="button" class="upbtn many" onclick="pickFiles(true)">🗂️ Mehrere Architekturen koppeln</button>
+        <button type="button" class="upbtn new" onclick="newArchitecture()">🤖 Neu per KI modellieren</button>
       </div>
-      <div class="up-newhint" id="upnewhint" style="display:none">➡️ <b>Neu bauen:</b> Öffnet den Tab <b>„🤖 KI-Architekt"</b> mit leerem Modell — beschreibe deine Architektur (oder lade dort eine MDG/Regeldatei für Konformität).</div>
+      <div class="up-newhint" id="upnewhint" style="display:none">➡️ <b>Neu modellieren:</b> Öffnet den Tab <b>„🤖 KI-Modellierung“</b> — Text/PDF einfügen und ein regelkonformes Modell erzeugen.</div>
 
       <details class="semwrap-details">
         <summary>⚙️ Erweitert: Kriterien für die Zusammenführung</summary>
@@ -656,15 +658,20 @@
       <div class="mb-top">
         <div class="mb-model">Modell: <b id="modellname">—</b> &nbsp;·&nbsp; <span id="stats"></span></div>
         <div class="mb-actions">
-          <label class="mmode" id="multilabel" onclick="toggleMultiMode(!MULTI_MODE)" title="Mehrere Architekturdateien gleichzeitig laden und zu einer Landkarte verschmelzen"><input type="checkbox" id="multichk" onchange="toggleMultiMode(this.checked)"> Mehrfach-Modus</label>
-          <button class="btn-sm" onclick="el('file').click()" title="QEA-/EAPX-Datei(en) öffnen">📂 Datei laden</button>
-          <button class="btn-sm" onclick="exportXmi()" title="Geladenes Modell als XMI 2.1 exportieren (UML + EA-Erweiterungen)">⤓ XMI</button>
-          <button class="btn-sm" onclick="exportJson()" title="Geladenes Modell als JSON-Batch exportieren (Knoten/Kanten)">⤓ JSON</button>
-          <button class="btn-sm" onclick="exportArchimate()" title="Geladenes Modell als ArchiMate 3.2 Exchange XML exportieren (NAFv4/UAF-Projektion gemäß NAFv4.1-ArchiMate-Guide; volle Matrixprüfung via eam-ai archimate)">⤓ ArchiMate</button>
+          <label class="mmode" id="multilabel" onclick="toggleMultiMode(!MULTI_MODE)" title="Mehrere Architekturdateien gleichzeitig laden und zu einer Landkarte koppeln"><input type="checkbox" id="multichk" onchange="toggleMultiMode(this.checked)"> Mehrfach-Modus</label>
+          <button class="btn-sm" onclick="el('file').click()" title="Architekturdatei(en) öffnen">📂 Öffnen</button>
           <button class="btn-sm" onclick="openQsModal()" title="Qualitätssicherung: MDG-Konformität, ArchiMate-3.2-Matrix, Textabdeckung, Auto-Reparatur, Waisenelemente &amp; Quellbelege">⚡ QS-Prüfung</button>
-          <button class="btn-sm" onclick="openDiffModal()" title="Architektur-Diff: Vorher/Nachher oder Vergleich gegen eine zweite Modelldatei (.qea/.xmi/.xml/.json)">🔀 Modell-Diff</button>
           <button class="btn-sm" id="undobtn" style="display:none" onclick="EDIT.undoLive()" title="Letzte Direktänderung oder KI-Erweiterung rückgängig machen">↩️ Undo</button>
           <button class="btn-sm amber" id="editbtn" onclick="EDIT.openPanel()" title="Änderungen vormerken &amp; als neue QEA-Datei speichern">✏️ Bearbeiten <span id="editcnt">0</span></button>
+          <details class="mb-more">
+            <summary class="btn-sm">⤓ Export &amp; Diff ▾</summary>
+            <div class="mb-more-menu">
+              <button class="btn-sm" onclick="openDiffModal();this.closest('details').open=false" title="Architektur-Diff: Vorher/Nachher oder Vergleich gegen eine zweite Modelldatei">🔀 Modell-Diff</button>
+              <button class="btn-sm" onclick="exportXmi();this.closest('details').open=false" title="Geladenes Modell als XMI 2.1 exportieren">⤓ XMI 2.1</button>
+              <button class="btn-sm" onclick="exportJson();this.closest('details').open=false" title="Geladenes Modell als JSON-Batch exportieren">⤓ JSON</button>
+              <button class="btn-sm" onclick="exportArchimate();this.closest('details').open=false" title="Geladenes Modell als ArchiMate 3.2 Exchange XML exportieren">⤓ ArchiMate 3.2</button>
+            </div>
+          </details>
           <input type="file" id="diff-file-in" accept=".qea,.qeax,.eapx,.sqlite,.xmi,.xml,.archimate,.json" style="display:none" onchange="onDiffFileChosen(this)">
           <input type="file" id="cov-file-in" accept=".txt,.md,.docx,.pdf,.csv,.tsv" style="display:none" onchange="onCoverageFileChosen(this)">
         </div>
@@ -696,13 +703,13 @@
     <!-- Haupt-Navigationsreiter -->
     <div class="main-tabs" id="maintabs">
       <button class="mtab on" id="tab-explorer" onclick="showView('explorer')">🧭 Erkunden <span class="cnt" id="cnt-pkg">0</span></button>
-      <button class="mtab" id="tab-diags" onclick="showView('diags')">🖼️ Sichten <span class="cnt" id="cnt-diag">0</span></button>
+      <button class="mtab" id="tab-grid" onclick="showView('grid')">✨ Virtuelle Sichten <span class="cnt" id="cnt-grid">52</span></button>
+      <button class="mtab" id="tab-path" onclick="showView('path')">🎯 Abhängigkeiten <span class="cnt" id="cnt-path">0</span></button>
       <button class="mtab" id="tab-graphhub" onclick="openGlobalGraph()">🕸️ Graph</button>
-      <button class="mtab" id="tab-path" onclick="showView('path')">🔗 Verbindungen <span class="cnt" id="cnt-path">0</span></button>
-      <button class="mtab" id="tab-grid" onclick="showView('grid')">📐 Referenz-Grid <span class="cnt" id="cnt-grid">52</span></button>
+      <button class="mtab" id="tab-diags" onclick="showView('diags')">🖼️ Modell-Sichten <span class="cnt" id="cnt-diag">0</span></button>
+      <button class="mtab" id="tab-qa" onclick="showView('qa')">💬 Fragen</button>
       <button class="mtab" id="tab-edit" onclick="showView('edit')">✏️ Bearbeiten</button>
-      <button class="mtab" id="tab-ki" onclick="showView('ki')">🤖 KI-Architekt</button>
-      <button class="mtab" id="tab-qa" onclick="showView('qa')">💬 Rückweg — Frage an das Modell</button>
+      <button class="mtab" id="tab-ki" onclick="showView('ki')">🤖 KI-Modellierung</button>
     </div>
 
     <details class="helpbox">
@@ -780,43 +787,29 @@
       <div class="footnote">Hinweis: Das ADMBw-Referenz-Grid ordnet Elemente nach NAFv4/ADMBw-Stereotypen zu. Frei benannte Diagramme und projektspezifische Ordnerstrukturen finden Sie vollständig unter <b>„🧭 Erkunden“</b> sowie <b>„🖼️ Sichten“</b>.</div>
     </div>
 
-    <!-- ANSICHT 4: KI-ARCHITEKT -->
+    <!-- ANSICHT 4: KI-MODELLIERUNG -->
     <div id="view-ki" style="display:none">
       <div class="ki-wrap">
         <div class="card">
-          <h2>🤖 KI-Architekt <span class="dim" style="font-weight:400;font-size:12px">— Prosa rein, .qea raus</span></h2>
-          <p class="ki-intro">Beschreiben Sie Ihre Architektur in eigenen Worten. Die KI extrahiert <b>Elemente, Beziehungen, Pakete und Sichten</b> und erzeugt daraus eine vollständige <b>.qea-Datei</b> — die Sie direkt hier in der App analysieren oder in Enterprise Architect öffnen können.</p>
+          <h2>🤖 KI-Modellierung <span class="dim" style="font-weight:400;font-size:12px">— Text/PDF rein, ADMBw-konformes Modell (.qea) raus</span></h2>
+          <p class="ki-intro">Beschreiben Sie Ihre Architektur in eigenen Worten oder hängen Sie ein Dokument an. Die KI extrahiert <b>Elemente, Beziehungen und Pakete</b> gemäß ADMBw-Regelwerk — das Ergebnis lässt sich sofort über virtuelle Sichten und QS prüfen.</p>
 
           <div class="ki-sect">
-            <h3>1 · Grundgerüst (EABase)</h3>
-            <div class="ki-row">
-              <button class="btn-sm" id="ki-template-btn" onclick="KI.pickTemplate()">📂 EABase.qea wählen</button>
-              <span id="ki-template-info" class="dim">noch keine Datei gewählt</span>
+            <h3>1 · Architektur beschreiben</h3>
+            <textarea id="ki-prompt" rows="7" placeholder="Beispiel: Wir entwickeln das Portal „Bürgerauskunft“ (BA). Die Organisation Stabsstelle Steuerung ist verantwortlich für den Dienst Auskunftsdienst. Die Fähigkeit Titelanzeige ist eine Unterfähigkeit der Fähigkeit Auskunftsbereitstellung. …"></textarea>
+            <div class="ki-row" style="margin-top:8px;gap:8px">
+              <button class="btn-pri" id="ki-gen-btn" onclick="KI.generate()">🤖 Modell generieren</button>
+              <button class="btn-sm" id="ki-example-btn" onclick="KI.fillExample()">Beispiel einfügen</button>
+              <label class="btn-sm" style="cursor:pointer">📎 Dokument / Bild / Audio anhängen
+                <input type="file" id="ki-files" multiple accept=".txt,.md,.docx,.pdf,.csv,.tsv,.png,.jpg,.jpeg,.webp,.gif,.m4a,.mp3,.wav" style="display:none">
+              </label>
+              <span id="ki-files-info" class="dim"></span>
+              <span id="ki-status" class="dim"></span>
             </div>
-            <div class="ki-row" style="margin-top:6px">
-              <label class="critbox" title="Alle Modelldaten im Grundgerüst löschen, Referenztabellen bleiben erhalten"><input type="checkbox" id="ki-clearmodel" checked> Modelltabelle leeren (empfohlen)</label>
-              <label class="critbox" title="Neue Elemente mit dem geladenen Modell zusammenlegen statt es zu ersetzen: gleicher Name und gleicher Stereotyp bleiben eine Zeile"><input type="checkbox" id="ki-continue" checked> An vorhandenes Modell anknüpfen</label>
-              <button type="button" class="btn" id="ki-katalog-btn" onclick="KI.pickCatalog()" title="Modellelementekatalog als .qea laden: genannte Standardelemente übernehmen ihre Kennung und ihr Paket">⬆ Katalog laden</button>
-              <span id="ki-katalog-info" class="hint">kein Katalog</span>
-              <input type="file" id="ki-katalog-file" accept=".qea" style="display:none">
-            </div>
-            <div class="ki-note">Woher? In Enterprise Architect: <code>Datei → Neues Projekt</code> → „EABase“ erzeugen und speichern. Dieses leere Grundgerüst dient als Bauplan — die Originaldatei wird nie überschrieben.</div>
           </div>
 
           <div class="ki-sect">
-            <h3>2 · Regeln (MDG) — <span class="dim" style="font-weight:400">Pflicht für ADMBw-Konformität</span></h3>
-            <div class="ki-row">
-              <button class="btn-sm" id="ki-mdg-btn" onclick="KI.pickMdg()">📥 MDG-Datei laden (.xml/.mdgts)</button>
-              <span id="ki-mdg-info" class="dim">Standard: eingebaute ADMBw-Referenz</span>
-            </div>
-            <div class="ki-row" style="margin-top:6px">
-              <label class="critbox"><input type="checkbox" id="ki-mdg-enforce" checked> MDG-Konformität <b>erzwingen</b> (Bauen ohne geladene MDG sperren)</label>
-            </div>
-            <div class="ki-note">Lädt die aktuelle <b>Model Driven Generation</b>-Datei (BMVg „Methode Architektur", z.B. <code>NAFv4-ADMBw-MDG-*.xml</code>). Die Stereotypen, Metatypen und Verbindungsregeln daraus steuern die Modellgenerierung — so bleibt die App mit der offiziellen, aktuellen Regelbasis synchron. Mit aktivierter Sperre ist das Bauen <b>nur mit</b> geladener MDG möglich.</div>
-          </div>
-
-          <div class="ki-sect">
-            <h3>3 · KI-Anbindung</h3>
+            <h3>2 · KI-Anbindung</h3>
             <div class="ki-grid">
               <label class="ki-field"><span>Anbieter-Vorauswahl</span>
                 <select id="ki-preset">
@@ -831,9 +824,7 @@
                 </select>
               </label>
               <label class="ki-field"><span>Basis-URL</span><input type="text" id="ki-base" value="https://api.deepseek.com/v1" spellcheck="false"></label>
-              <label class="ki-field"><span>Modell (Text – Vorauswahl oder eigene ID)</span><div style="display:flex;gap:4px;"><input type="text" id="ki-model" list="ki-model-list" value="deepseek-flash" spellcheck="false" style="flex:1;min-width:0;"><button type="button" class="btn-sm" id="ki-model-clear" title="Modellfeld leeren für alle Vorschläge" style="padding:2px 6px;">✕</button></div><datalist id="ki-model-list"></datalist></label>
-              <label class="ki-field"><span>Vision-Modell (Bilder, optional)</span><input type="text" id="ki-vision" placeholder="z.B. gpt-4o-mini — nur wenn Bilder angehängt werden" spellcheck="false"></label>
-              <label class="ki-field"><span>STT-Modell (Audio, optional)</span><input type="text" id="ki-stt" placeholder="z.B. whisper-1 — nur wenn Sprachnotizen angehängt werden" spellcheck="false"></label>
+              <label class="ki-field"><span>Modell</span><div style="display:flex;gap:4px;"><input type="text" id="ki-model" list="ki-model-list" value="deepseek-flash" spellcheck="false" style="flex:1;min-width:0;"><button type="button" class="btn-sm" id="ki-model-clear" title="Modellfeld leeren für alle Vorschläge" style="padding:2px 6px;">✕</button></div><datalist id="ki-model-list"></datalist></label>
               <label class="ki-field"><span>API-Schlüssel</span><input type="password" id="ki-key" placeholder="sk-…" autocomplete="off"></label>
             </div>
             <div class="ki-row" style="margin-top:8px;gap:8px;align-items:center">
@@ -841,46 +832,58 @@
               <button type="button" class="btn-sm" id="ki-models-btn" onclick="KI.fetchModels()">↻ Modelle abrufen</button>
               <span id="ki-test-status" class="dim"></span>
             </div>
-            <div class="ki-note warn">⚠ Der Schlüssel bleibt nur in diesem Browser (localStorage). Ihre Architekturbeschreibung wird an den KI-Anbieter übertragen — <b>keine Verschlusssachen / VS-Inhalte</b> eingeben.</div>
+            <div class="ki-note warn">⚠ Schlüssel bleibt nur lokal im Browser (localStorage). Bitte <b>keine Verschlusssachen / VS-Inhalte</b> an externe KI-Anbieter senden.</div>
           </div>
 
-          <div class="ki-sect">
-            <h3>4 · Architektur beschreiben</h3>
-            <textarea id="ki-prompt" rows="8" placeholder="Beispiel: Wir entwickeln das Portal „Bürgerauskunft“ (BA). Die Organisation Stabsstelle Steuerung ist verantwortlich für den Dienst Auskunftsdienst. Die Fähigkeit Titelanzeige ist eine Unterfähigkeit der Fähigkeit Auskunftsbereitstellung. Das System Auskunfts-Server erfüllt die Vorgabe Erreichbarkeit gewährleisten. …"></textarea>
-            <div class="ki-row" style="margin-top:8px;gap:8px">
-              <button class="btn-pri" id="ki-gen-btn" onclick="KI.generate()">🤖 Architektur generieren</button>
-              <button class="btn-sm" id="ki-example-btn" onclick="KI.fillExample()">Beispiel einfügen</button>
-              <span id="ki-status" class="dim"></span>
+          <details class="ki-sect" id="ki-advanced-details">
+            <summary style="cursor:pointer;font-weight:700;color:var(--bw-blue);font-size:13px">⚙️ Erweiterte Bau-Optionen (MDG-Regeln, EABase/Katalog, Chargen &amp; Sichten-Modus)</summary>
+            <div style="margin-top:10px;display:flex;flex-direction:column;gap:12px">
+              <div>
+                <h3 style="margin:0 0 6px">Regeln (MDG)</h3>
+                <div class="ki-row">
+                  <button class="btn-sm" id="ki-mdg-btn" onclick="KI.pickMdg()">📥 MDG-Datei laden (.xml/.mdgts)</button>
+                  <span id="ki-mdg-info" class="dim">Standard: eingebaute ADMBw-Referenz</span>
+                  <label class="critbox"><input type="checkbox" id="ki-mdg-enforce" checked> MDG-Konformität erzwingen</label>
+                </div>
+              </div>
+              <div>
+                <h3 style="margin:0 0 6px">Grundgerüst (EABase) &amp; Katalog (StEKa)</h3>
+                <div class="ki-row">
+                  <button class="btn-sm" id="ki-template-btn" onclick="KI.pickTemplate()">📂 EABase.qea wählen</button>
+                  <span id="ki-template-info" class="dim">Standard: eingebautes Sparx-EA-17-Schema</span>
+                  <button type="button" class="btn" id="ki-katalog-btn" onclick="KI.pickCatalog()" title="Modellelementekatalog als .qea laden: genannte Standardelemente übernehmen ihre Kennung und ihr Paket">⬆ Katalog laden</button>
+                  <span id="ki-katalog-info" class="hint">kein Katalog</span>
+                  <input type="file" id="ki-katalog-file" accept=".qea" style="display:none">
+                </div>
+                <div class="ki-row" style="margin-top:6px">
+                  <label class="critbox" title="Alle Modelldaten im Grundgerüst löschen, Referenztabellen bleiben erhalten"><input type="checkbox" id="ki-clearmodel" checked> Modelltabelle leeren (empfohlen)</label>
+                  <label class="critbox" title="Neue Elemente mit dem geladenen Modell zusammenlegen statt es zu ersetzen"><input type="checkbox" id="ki-continue" checked> An vorhandenes Modell anknüpfen</label>
+                </div>
+              </div>
+              <div class="ki-grid">
+                <label class="ki-field"><span>Vision-Modell (Bilder, optional)</span><input type="text" id="ki-vision" placeholder="z.B. gpt-4o-mini" spellcheck="false"></label>
+                <label class="ki-field"><span>STT-Modell (Audio, optional)</span><input type="text" id="ki-stt" placeholder="z.B. whisper-1" spellcheck="false"></label>
+                <label class="ki-field"><span>Kontextprofil (LLM-Fenster)</span>
+                  <select id="ki-ctx" onchange="KI.applyCtxProfile()" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
+                    <option value="">Standard (groß, 64k+)</option>
+                    <option value="16384">Mittel (16k Tokens)</option>
+                    <option value="8192">Klein (8k — lokales LLM)</option>
+                    <option value="4096">Sehr klein (4k Tokens)</option>
+                  </select>
+                </label>
+                <label class="ki-field"><span>Pause zwischen Abschnitten (Sek.)</span><input type="number" id="ki-pause" value="120" min="0" step="10"></label>
+                <label class="ki-field"><span>Zeichen je Abschnitt</span><input type="number" id="ki-charge" value="12000" min="600" step="200"></label>
+                <label class="ki-field" title="Leitfaden (Standard): feste ADMBw/NAFv4-Sichten. Nur KI-Sichten: freie Diagrammvorschläge. Aus: nur Datenbasis ohne Diagramme (Sichten on-demand virtuell erzeugen)."><span>Sichten-Erstellung ⓘ</span>
+                  <select id="ki-sichten" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
+                    <option value="leitfaden" selected>Leitfaden (ADMBw-Sichten auto-befüllen)</option>
+                    <option value="ki">Nur KI-Sichten</option>
+                    <option value="aus">Aus (reine Datenbasis — Sichten virtuell)</option>
+                  </select>
+                </label>
+                <label class="ki-field"><span>Laufstand</span><button type="button" class="btn-sm" id="ki-reset-run" onclick="KI.resetRun()">↺ Zurücksetzen</button></label>
+              </div>
             </div>
-            <div class="ki-row" style="margin-top:8px;gap:8px">
-              <label class="btn-sm" style="cursor:pointer">📎 Anhänge: Text/Word/PDF/CSV/Bilder/Audio
-                <input type="file" id="ki-files" multiple accept=".txt,.md,.docx,.pdf,.csv,.tsv,.png,.jpg,.jpeg,.webp,.gif,.m4a,.mp3,.wav" style="display:none">
-              </label>
-              <span id="ki-files-info" class="dim"></span>
-            </div>
-            <div class="ki-grid" style="margin-top:8px">
-              <label class="ki-field"><span>Kontextprofil (LLM-Fenster)</span>
-                <select id="ki-ctx" onchange="KI.applyCtxProfile()" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
-                  <option value="">Standard (groß, 64k+)</option>
-                  <option value="16384">Mittel (16k Tokens)</option>
-                  <option value="8192">Klein (8k — lokales LLM)</option>
-                  <option value="4096">Sehr klein (4k Tokens)</option>
-                </select>
-              </label>
-              <label class="ki-field"><span>Pause zwischen Abschnitten (Sekunden)</span><input type="number" id="ki-pause" value="120" min="0" step="10" title="Wartezeit zwischen zwei KI-Aufrufen; verhindert das Zugriffslimit"></label>
-              <label class="ki-field"><span>Zeichen je Abschnitt</span><input type="number" id="ki-charge" value="12000" min="600" step="200" title="Kleinere Abschnitte = kleinere Antworten = weniger Limit-Risiko"></label>
-              <label class="ki-field" title="Leitfaden (Standard): sortiert Elemente regelbasiert in ADMBw/NAFv4-Sichten ein. Nur KI-Sichten: nur freie Diagrammvorschläge der KI. Aus: nur Elemente &amp; Beziehungen ohne Diagramme."><span>Sichten-Erstellung ⓘ</span>
-                <select id="ki-sichten" title="Leitfaden = feste ADMBw/NAFv4-Sichten (empfohlen) · Nur KI-Sichten = freie Diagramme vom LLM · Aus = 0 Diagramme" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">
-                  <option value="leitfaden" selected>Leitfaden (ADMBw-Sichten auto-befüllen)</option>
-                  <option value="ki">Nur KI-Sichten</option>
-                  <option value="aus">Aus (keine Sichten)</option>
-                </select>
-              </label>
-              <label class="ki-field"><span>Laufstand</span><button type="button" class="btn-sm" id="ki-reset-run" onclick="KI.resetRun()">↺ Zurücksetzen</button></label>
-            </div>
-            <div class="ki-note">Lange Texte werden in Abschnitten verarbeitet. Zwischen zwei Abschnitten wird gewartet; nach einem Abbruch setzt derselbe Lauf beim nächsten Start an der ersten fehlenden Stelle fort (Laufstand im Browser).</div>
-            <div class="ki-note">Multimodal: Text-Beschreibung, Word/PDF-Dokumente, Fotos von Whiteboards/Diagrammen (Vision-Modell) und Sprachnotizen (STT-Modell) können kombiniert werden.</div>
-          </div>
+          </details>
 
           <div id="ki-output" style="display:none" class="card">
             <h3>5 · Ergebnis — direkt prüfen, befragen &amp; weiterbauen</h3>

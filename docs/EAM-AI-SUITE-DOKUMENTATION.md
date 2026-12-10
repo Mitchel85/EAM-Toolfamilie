@@ -1,12 +1,14 @@
-# EAM AI Suite — Dokumentation (HTML & Python)
+# KI-Modellierung & Analyse-Unterstützung (NAFv4 / ADMBw) — Dokumentation (HTML & Python)
 
-Vollständige Übersicht der **EAM AI Suite (HTML)** und der **EAM AI Suite Python (`eam-ai`)** inklusive aller drei Python-Betriebsarten, Architektur-Einordnung, Befehlsreferenz und häufiger Fragen.
+Vollständige Übersicht der **Browser-Suite (`EAM-AI-Suite.html`)** und der **Python-Pipeline (`eam-ai`)** zur KI-unterstützten Modellierung, **virtuellen ADMBw-Sichten on-demand** und **nachvollziehbaren Multi-Architektur-Abhängigkeitsanalyse** (bewusst keine generische EAM-Plattform, sondern fokussierte Modellierungs- und QS-Werkzeuge).
 
 ---
 
 ## 1. Überblick
 
-Die **EAM AI Suite** überführt fachliche Beschreibungen — Prosa, Handbücher, Word-Dokumente (`.docx`), PDFs, Tabellen (`.csv`/`.tsv`) oder Bilder — in **MDG-geprüfte Enterprise-Architecture-Modelle** (`.qea`, `.xmi`, `.json` sowie ArchiMate 3.2 `.xml`).
+Die Werkzeuge verbinden zwei Kernaufgaben in einer niederschwelligen Oberfläche:
+1. **Analysieren & QS (auch komplett ohne KI):** Bestehende Sparx-EA-Modelle (`.qea`, `.xmi`, `.json`) sofort öffnen, **virtuelle ADMBw-Sichten on-demand** (`C1`, `C3`, `L2`, `P2`, `S1`, `R7`, `A8` …) per Knopfdruck oder deutscher Spracheingabe rein lesend aus der Datenbasis erzeugen, und **modellübergreifende Abhängigkeits- & Auswirkungsanalysen** (Upstream, Downstream, Pfadnachweise, Top-Drehkreuze) mit lückenloser **Beweiskette** (`A —«Stereotyp»→ B —«Stereotyp»→ C`, Herkunftsmodell, Brückenart `EXACT_GUID`/`STEKA_STANDARD`/`NAME_STEREO` und `source_ref`) ausführen.
+2. **KI-Modellierung:** Fachliche Beschreibungen — Prosa, Handbücher, `.docx`, `.pdf`, `.csv`/`.tsv` oder Bilder — in **MDG-geprüfte NAFv4-/ADMBw-Modelle** (`.qea` inkl. aller 99 Sparx-EA-17-Systemtabellen, `.xmi`, `.json` sowie ArchiMate 3.2 `.xml`) überführen.
 
 ### Leitprinzipien
 1. **Technologie ist Daten, kein Code:** Kein Metamodell ist fest verdrahtet. Jede Sparx-EA-MDG-XML (Referenz: **ADMBw / NAF 4 / UAF**, offen für beliebige eigene MDGs) wird dynamisch eingelesen.

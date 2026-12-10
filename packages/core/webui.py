@@ -2449,7 +2449,7 @@ PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EAM AI Suite Python &mdash; Prosa + Technologie zu Architektur-Modell</title>
+<title>KI-Modellierung &amp; Analyse-Unterst&uuml;tzung (NAFv4 / ADMBw)</title>
 <style>
 :root {
   --bg: #0f172a; --card: #16213b; --line: #26324e; --text: #e6edf7;
@@ -2535,99 +2535,108 @@ summary { cursor: pointer; color: var(--muted); }
 #findings { margin: 10px 0 0; padding-left: 20px; font-size: 13px; color: var(--muted);
   max-height: 260px; overflow: auto; }
 #findings li { margin: 3px 0; }
+.res-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.res-tabs button { padding: 8px 16px; font-size: 0.92rem; background: #0d1629; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; }
+.res-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.adv-box { background: #101a30; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-top: 12px; }
+.adv-box summary { font-weight: 600; color: var(--text); font-size: 0.92rem; }
 .badge { display: inline-block; font-size: 12px; color: var(--muted); margin-left: 8px; }
 </style>
 </head>
 <body>
 <main>
-<h1>EAM AI Suite Python <span class="badge">{{VERSION}}</span></h1>
-<p class="lead">Prosa rein, gepr&uuml;ftes Architektur-Modell (<code>.qea</code>, <code>.xmi</code>, <code>.xml</code>, <code>.json</code>) raus &ndash; mit den Kennungen
-aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
+<h1>KI-Modellierung &amp; Analyse-Unterst&uuml;tzung <span class="badge">NAFv4 / ADMBw &middot; Python &middot; {{VERSION}}</span></h1>
+<p class="lead">Bestehende Architekturen (<code>.qea</code>, <code>.xmi</code>, <code>.xml</code>, <code>.json</code>) sofort mit virtuellen ADMBw-Sichten &amp; Beweisketten analysieren &ndash; oder aus Text/PDF ein regelkonformes Modell bauen.</p>
 
 <form id="f" autocomplete="off">
 <div class="grid">
-  <section class="card">
-    <h2>1. Technologie</h2>
-    <label class="row"><input type="radio" name="mdg_source" value="beispiel" checked>
-      Mitgelieferter Auszug (NAFv4-ADMBw, synthetisch)</label>
-    <label class="row"><input type="radio" name="mdg_source" value="upload">
-      Eigene MDG-/Technologie-XML</label>
-    <label id="mdg-wrap" class="file" hidden>XML-Datei
-      <input type="file" name="mdg" accept=".xml,.mdg,application/xml"></label>
-  </section>
-
-  <section class="card">
-    <h2>2. Startpaket <span class="badge">optional &middot; empfohlen</span></h2>
-    <p class="hint">Standardelemente mit EA-Kennung, Heimatpaket und Taxonomien
-      (NATO-NC3). Wird nur gelesen, nicht als Modell kopiert.</p>
-    <label class="file">Startpaket &ndash; .qea
-      <input type="file" name="startpaket" accept=".qea,application/octet-stream"></label>
-    <p class="hint" id="startpaket-note" hidden></p>
-  </section>
-
-
-
-  <section class="card">
-    <h2>3. Text <button type="button" id="sample" class="link" style="float:right;font-weight:500">Beispieltext</button></h2>
-    <textarea id="text" name="text" rows="5"
-      placeholder="Architektur-Prosa hier einf&uuml;gen &hellip;"></textarea>
-    <label class="file">Oder Textdatei (.txt, .md, .docx, .pdf) &ndash; hat Vorrang
-      <input type="file" name="textdatei" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf"></label>
-  </section>
-
-  <section class="card">
-    <h2>4. Sprachextraktion &amp; Ausgabe</h2>
-    <div class="two">
-      <label>Backend
-        <select name="backend" id="backend">
-          <option value="datei">Datei (offline, mitgelieferte Beispielantwort)</option>
-          <option value="openai" selected>OpenAI-kompatibler Endpunkt (DeepSeek)</option>
-          <option value="ollama">Ollama</option>
-        </select>
-      </label>
-      <label>Ausgabeformat
-        <select name="format" id="format">
-          <option value="qea" selected>Sparx Enterprise Architect (.qea)</option>
-          <option value="xmi">XMI 2.1 (.xmi)</option>
-          <option value="archimate">ArchiMate 3.2 Exchange (.xml)</option>
-          <option value="json">EAM IR / JSON-Batch (.json)</option>
-        </select>
-      </label>
+  <section class="card" style="border-left:4px solid #0f766e">
+    <h2>1 &middot; Bestehendes Modell analysieren &amp; pr&uuml;fen</h2>
+    <p class="hint">Ideal f&uuml;r QS &amp; Sparx-EA-Modelle: l&auml;dt die Datenbasis rein lesend f&uuml;r virtuelle ADMBw-Sichten (C1, C3, L2, P2, S1, R7 &hellip;), Abh&auml;ngigkeits-Beweisketten und MDG-Pr&uuml;fung.</p>
+    <div class="actions" style="margin-top:14px">
+      <button id="open-model-btn" type="button" style="background:#0f766e">Bestehendes Modell &ouml;ffnen (.qea / .xmi / .json)</button>
+      <input type="file" id="open-model-file" accept=".qea,.xmi,.xml,.json" hidden>
     </div>
-    <div id="model-fields" hidden>
-      <div class="two">
-        <label>Basis-URL
-          <input type="text" name="base_url" value="https://api.deepseek.com/v1"
-                 placeholder="https://api.deepseek.com/v1"></label>
-        <label>Modell
-          <input type="text" name="model" value="deepseek-chat"
-                 placeholder="deepseek-chat"></label>
-      </div>
-      <div class="two">
+    <p class="hint" style="margin-top:12px">Keine KI n&ouml;tig &middot; &auml;ndert Ihre Originaldatei nicht.</p>
+  </section>
+
+  <section class="card">
+    <h2>2 &middot; Neues Modell aus Text / PDF bauen <button type="button" id="sample" class="link" style="float:right;font-weight:500">Beispieltext</button></h2>
+    <textarea id="text" name="text" rows="4"
+      placeholder="Architektur-Prosa hier einf&uuml;gen &hellip;"></textarea>
+    <label class="file">Oder Dokument hochladen (.txt, .md, .docx, .pdf) &ndash; hat Vorrang
+      <input type="file" name="textdatei" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf"></label>
+    <div class="two">
+      <label>Extraktions-Modus
+        <select name="backend" id="backend">
+          <option value="datei">Offline-Demo (ohne KI-Schl&uuml;ssel)</option>
+          <option value="openai" selected>KI-Endpunkt (DeepSeek / OpenAI)</option>
+          <option value="ollama">Ollama (lokal)</option>
+        </select>
+      </label>
+      <div id="api-key-quick">
         <label>API-Schl&uuml;ssel (nur f&uuml;r diesen Lauf)
-          <input type="password" name="api_key" autocomplete="new-password"></label>
+          <input type="password" name="api_key" autocomplete="new-password" placeholder="optional wenn Server-Key gesetzt"></label>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:10px">
+      <button id="go" type="submit">Bauen</button>
+      <span class="limits" id="limits">Grenzen werden geladen &hellip;</span>
+    </div>
+  </section>
+</div>
+
+<details class="adv-box" id="adv-opts">
+  <summary>&#9881; Erweitert: MDG-Regelwerk, Startpaket, Ausgabeformat, Endpunkt &amp; Kontextfenster</summary>
+  <div class="grid" style="margin-top:12px">
+    <div class="subcard">
+      <h3>Technologie (MDG) &amp; Startpaket</h3>
+      <label class="row"><input type="radio" name="mdg_source" value="beispiel" checked>
+        Mitgelieferter Auszug (NAFv4-ADMBw)</label>
+      <label class="row"><input type="radio" name="mdg_source" value="upload">
+        Eigene MDG-/Technologie-XML</label>
+      <label id="mdg-wrap" class="file" hidden>XML-Datei
+        <input type="file" name="mdg" accept=".xml,.mdg,application/xml"></label>
+      <label class="file" style="margin-top:10px">Startpaket &ndash; .qea (optional, wird nur gelesen, nicht als Modell kopiert)
+        <input type="file" name="startpaket" accept=".qea,application/octet-stream"></label>
+      <p class="hint" id="startpaket-note" hidden></p>
+    </div>
+
+    <div class="subcard">
+      <h3>Ausgabeformat &amp; KI-Feineinstellungen</h3>
+      <div class="two">
+        <label>Ausgabeformat
+          <select name="format" id="format">
+            <option value="qea" selected>Sparx Enterprise Architect (.qea)</option>
+            <option value="xmi">XMI 2.1 (.xmi)</option>
+            <option value="archimate">ArchiMate 3.2 Exchange (.xml)</option>
+            <option value="json">EAM IR / JSON-Batch (.json)</option>
+          </select>
+        </label>
         <label>Zielpaket
           <input type="text" name="package" value="Architektur"></label>
       </div>
-      <label>Kontextfenster des Sprachmodells
-        <select name="context_tokens" id="context_tokens">
-          <option value="" selected>Standard (gro&szlig;, z.B. 64k+ Tokens &ndash; automatisches Chunking &amp; Halbierung)</option>
-          <option value="16384">Mittel (16k Tokens &ndash; kompaktes Regelwerk, kleinere Chargen)</option>
-          <option value="8192">Klein (8k Tokens &ndash; z.B. lokales Ollama / kleines LLM)</option>
-          <option value="4096">Sehr klein (4k Tokens &ndash; Mini-Chargen, kompaktes Regelwerk)</option>
-        </select>
-      </label>
+      <div id="model-fields" hidden>
+        <div class="two">
+          <label>Basis-URL
+            <input type="text" name="base_url" value="https://api.deepseek.com/v1"
+                   placeholder="https://api.deepseek.com/v1"></label>
+          <label>Modell
+            <input type="text" name="model" value="deepseek-chat"
+                   placeholder="deepseek-chat"></label>
+        </div>
+        <label>Kontextfenster des Sprachmodells
+          <select name="context_tokens" id="context_tokens">
+            <option value="" selected>Standard (gro&szlig;, 64k+ Tokens &ndash; automatisches Chunking)</option>
+            <option value="16384">Mittel (16k Tokens &ndash; kompaktes Regelwerk)</option>
+            <option value="8192">Klein (8k Tokens &ndash; lokales Ollama)</option>
+            <option value="4096">Sehr klein (4k Tokens &ndash; Mini-Chargen)</option>
+          </select>
+        </label>
+      </div>
     </div>
-  </section>
-
-</div>
-
-  <div class="actions">
-    <button id="go" type="submit">Bauen</button>
-    <button id="open-model-btn" type="button" style="background:#0d1629;border:1px solid var(--line);color:var(--text)">Bestehendes Modell &ouml;ffnen (.qea/.xmi/.json)</button>
-    <input type="file" id="open-model-file" accept=".qea,.xmi,.xml,.json" hidden>
-    <span class="limits" id="limits">Grenzen werden geladen &hellip;</span>
   </div>
+</details>
 </form>
 
 <section id="progress" class="card" hidden>
@@ -2637,12 +2646,17 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
 </section>
 
 <section id="result" class="card" hidden>
-  <h2>Ergebnis <span id="rev-badge" class="badge"></span></h2>
+  <h2>Modell-Arbeitsbereich <span id="rev-badge" class="badge"></span></h2>
   <p id="summary"></p>
   <p id="result-line" class="mono"></p>
-  <div id="downloads" class="downloads"></div>
-  <div id="inspect-out" class="out-box" hidden></div>
 
+  <div class="res-tabs" id="res-tabs">
+    <button type="button" class="active" data-rtab="views">1 &middot; Virtuelle ADMBw-Sichten &amp; Graph</button>
+    <button type="button" data-rtab="analyze">2 &middot; Abh&auml;ngigkeiten &amp; Fragen</button>
+    <button type="button" data-rtab="qs">3 &middot; QS, Bearbeiten &amp; Export</button>
+  </div>
+
+  <div id="rtab-views">
   <div id="vv-wrap" class="viewer-wrap" hidden>
     <div class="viewer-bar">
       <div>
@@ -2696,15 +2710,17 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
 
   <div id="viewer-wrap" class="viewer-wrap" hidden>
     <div class="viewer-bar">
-      <strong>Architektur-Ansicht (live)</strong>
+      <strong>Gesamtgraph-Viewer (live)</strong>
       <div style="display:flex;gap:8px;align-items:center">
         <button type="button" id="viewer-reload">Aktualisieren</button>
-        <button type="button" id="viewer-toggle">Einklappen</button>
+        <button type="button" id="viewer-toggle">Einblenden</button>
       </div>
     </div>
-    <iframe id="viewer-frame" class="viewer-frame" title="Architektur-Ansicht"></iframe>
+    <iframe id="viewer-frame" class="viewer-frame" hidden title="Architektur-Ansicht"></iframe>
   </div>
+  </div><!-- /rtab-views -->
 
+  <div id="rtab-analyze" hidden>
   <div id="post-tools" class="post-grid" hidden>
     <div class="subcard" style="grid-column:1 / -1;border-left:4px solid #0f766e">
       <h3>Abh&auml;ngigkeits- &amp; Multi-Architektur-Analyse <span class="badge">deterministische Beweisketten + optionale KI</span></h3>
@@ -2744,7 +2760,7 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
       <datalist id="imp-el-list"></datalist>
       <div class="sub-actions">
         <button type="button" id="imp-run">Abh&auml;ngigkeiten analysieren</button>
-        <label class="row" style="margin:0;font-size:0.84rem;color:var(--muted)"><input type="checkbox" id="imp-guid-only"> Nur GUID-/StEKa-Br&uuml;cken (streng)</label>
+        <label class="row" style="margin:0;font-size:0.84rem;color:var(--muted)"><input type="checkbox" id="imp-guid-only"> Nur GUID-/Standardelement-Br&uuml;cken (streng)</label>
         <label class="row" style="margin:0;font-size:0.84rem;color:var(--muted)"><input type="checkbox" id="imp-ki"> KI-Einordnung (nur auf Beweisketten)</label>
         <span id="imp-status" class="limits"></span>
       </div>
@@ -2776,7 +2792,39 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
       <div id="chat-sources" class="sources"></div>
     </div>
 
-    <div class="subcard">
+    <details class="adv-box" style="grid-column:1 / -1">
+      <summary>&#9881; Erweitert: SQL- &amp; Cypher-Abfragen (inkl. Sichten-QS &amp; KI-&Uuml;bersetzung)</summary>
+      <div style="margin-top:10px">
+      <p class="hint">Read-Only SQL (Views: <code>v_elements</code>, <code>v_connectors</code>, <code>v_diagrams</code>, <code>v_orphans</code>, <code>v_unplaced_elements</code>, <code>v_tags</code>), Cypher-Subset (<code>MATCH ... RETURN ...</code>) oder deutsche Frage per KI in SQL/Cypher uebersetzen.</p>
+      <div class="sub-actions" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">
+        <select id="q-mode" style="width:auto">
+          <option value="sql">SQL (Read-Only)</option>
+          <option value="cypher">Cypher (Graph-Subset)</option>
+          <option value="nl_sql">KI &rarr; SQL</option>
+          <option value="nl_cypher">KI &rarr; Cypher</option>
+        </select>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT stereotype, COUNT(*) AS anzahl FROM v_elements GROUP BY stereotype ORDER BY anzahl DESC">Elemente/Stereotyp</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_orphans ORDER BY stereotype, name" title="Isolierte Elemente ohne Beziehung (kein Export-Blocker)">Waisen</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_unplaced_elements ORDER BY stereotype, name" title="Elemente, die noch in keinem Diagramm platziert sind">Sicht-Waisen</button>
+        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, object_count, link_count FROM v_diagrams WHERE object_count = 0 OR object_count > 30 ORDER BY object_count DESC">Sichten-Leitfaden (&gt;30 / leer)</button>
+        <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (a)-[r:Exhibits]->(c:Capability) RETURN a.name, a.stereotype, c.name ORDER BY c.name">Cypher: Exhibits</button>
+        <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (n) WHERE NOT (n)-[]-() RETURN n.name, n.stereotype, n.package">Cypher: Waisen</button>
+      </div>
+      <textarea id="q-input" rows="3" placeholder="SELECT name, stereotype, package_name FROM v_elements LIMIT 50"></textarea>
+      <div class="sub-actions">
+        <button type="button" id="q-run">Abfrage ausfuehren</button>
+        <span id="q-status" class="limits"></span>
+      </div>
+      <div id="q-out" class="out-box" hidden style="overflow:auto;max-height:320px"></div>
+      </div>
+    </details>
+  </div>
+  </div><!-- /rtab-analyze -->
+
+  <div id="rtab-qs" hidden>
+    <div id="downloads" class="downloads"></div>
+    <div id="inspect-out" class="out-box" hidden></div>
+    <div class="subcard" style="margin-top:14px">
       <h3>Architektur weiterbauen &amp; ver&auml;ndern</h3>
       <div class="mode-tabs">
         <button type="button" id="tab-nl" class="active">Per Anweisung &auml;ndern / erg&auml;nzen</button>
@@ -2809,40 +2857,15 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
       </div>
     </div>
 
-    <div class="subcard" style="grid-column:1 / -1">
-      <h3>SQL- &amp; Cypher-Abfragen (inkl. Sichten-QS &amp; KI-Uebersetzung)</h3>
-      <p class="hint">Read-Only SQL (Views: <code>v_elements</code>, <code>v_connectors</code>, <code>v_diagrams</code>, <code>v_orphans</code>, <code>v_unplaced_elements</code>, <code>v_tags</code>), Cypher-Subset (<code>MATCH ... RETURN ...</code>) oder deutsche Frage per KI in SQL/Cypher uebersetzen.</p>
-      <div class="sub-actions" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">
-        <select id="q-mode" style="width:auto">
-          <option value="sql">SQL (Read-Only)</option>
-          <option value="cypher">Cypher (Graph-Subset)</option>
-          <option value="nl_sql">KI &rarr; SQL</option>
-          <option value="nl_cypher">KI &rarr; Cypher</option>
-        </select>
-        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT stereotype, COUNT(*) AS anzahl FROM v_elements GROUP BY stereotype ORDER BY anzahl DESC">Elemente/Stereotyp</button>
-        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_orphans ORDER BY stereotype, name" title="Isolierte Elemente ohne Beziehung (kein Export-Blocker)">Waisen</button>
-        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, stereotype, package_name FROM v_unplaced_elements ORDER BY stereotype, name" title="Elemente, die noch in keinem Diagramm platziert sind">Sicht-Waisen</button>
-        <button type="button" class="q-preset" data-mode="sql" data-q="SELECT name, object_count, link_count FROM v_diagrams WHERE object_count = 0 OR object_count > 30 ORDER BY object_count DESC">Sichten-Leitfaden (&gt;30 / leer)</button>
-        <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (a)-[r:Exhibits]->(c:Capability) RETURN a.name, a.stereotype, c.name ORDER BY c.name">Cypher: Exhibits</button>
-        <button type="button" class="q-preset" data-mode="cypher" data-q="MATCH (n) WHERE NOT (n)-[]-() RETURN n.name, n.stereotype, n.package">Cypher: Waisen</button>
-      </div>
-      <textarea id="q-input" rows="3" placeholder="SELECT name, stereotype, package_name FROM v_elements LIMIT 50"></textarea>
-      <div class="sub-actions">
-        <button type="button" id="q-run">Abfrage ausfuehren</button>
-        <span id="q-status" class="limits"></span>
-      </div>
-      <div id="q-out" class="out-box" hidden style="overflow:auto;max-height:320px"></div>
-    </div>
-  </div>
-
-  <details id="findings-box" hidden>
-    <summary>Findings</summary>
-    <ul id="findings"></ul>
-  </details>
-  <details>
-    <summary>Protokoll</summary>
-    <ol id="result-log"></ol>
-  </details>
+    <details id="findings-box" hidden>
+      <summary>Findings</summary>
+      <ul id="findings"></ul>
+    </details>
+    <details>
+      <summary>Protokoll</summary>
+      <ol id="result-log"></ol>
+    </details>
+  </div><!-- /rtab-qs -->
 </section>
 
 <section id="error" class="card error" hidden>
@@ -2872,10 +2895,25 @@ function hide(id) { $(id).hidden = true; }
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
 function syncBackend() {
-  $("model-fields").hidden = backend.value === "datei";
+  const isOffline = backend.value === "datei";
+  $("model-fields").hidden = isOffline;
+  if ($("api-key-quick")) $("api-key-quick").hidden = isOffline;
 }
 backend.addEventListener("change", syncBackend);
 syncBackend();
+
+function setResTab(name) {
+  ["views", "analyze", "qs"].forEach((t) => {
+    const el = $("rtab-" + t);
+    if (el) el.hidden = (t !== name);
+  });
+  document.querySelectorAll("#res-tabs button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.rtab === name);
+  });
+}
+document.querySelectorAll("#res-tabs button").forEach((b) => {
+  b.addEventListener("click", () => setResTab(b.dataset.rtab));
+});
 
 document.querySelectorAll("input[name=mdg_source]").forEach((radio) => {
   radio.addEventListener("change", () => {
@@ -3035,8 +3073,6 @@ function loadViewerFrame(state) {
   }
   $("viewer-wrap").hidden = false;
   const frame = $("viewer-frame");
-  frame.hidden = false;
-  $("viewer-toggle").textContent = "Einklappen";
   frame.src = state.links.viewer + "?rev=" + encodeURIComponent(String(state.revision || 1));
 }
 
