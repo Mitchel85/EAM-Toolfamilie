@@ -641,15 +641,60 @@ def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict
     return _load_model_graph(ir)
 
 
+def _barycenter_sort(
+    cols: list[list[dict[str, Any]]],
+    edges: list[dict[str, Any]],
+) -> None:
+    """Reduziert Kantenkreuzungen zwischen benachbarten Spalten per 2-Pass-Barycenter-Sortierung."""
+    if len(cols) < 2:
+        return
+    neighbors: dict[str, list[str]] = defaultdict(list)
+    for e in edges:
+        neighbors[e["source"]].append(e["target"])
+        neighbors[e["target"]].append(e["source"])
+
+    for _ in range(2):
+        # Vorwaerts-Pass (links -> rechts)
+        for ci in range(1, len(cols)):
+            prev_pos = {n["id"]: idx for idx, n in enumerate(cols[ci - 1])}
+            cols[ci].sort(
+                key=lambda n: (
+                    (
+                        sum(prev_pos[nb] for nb in neighbors.get(n["id"], ()) if nb in prev_pos)
+                        / max(1, sum(1 for nb in neighbors.get(n["id"], ()) if nb in prev_pos))
+                    )
+                    if any(nb in prev_pos for nb in neighbors.get(n["id"], ()))
+                    else 999.0,
+                    n["stereotype"],
+                    n["name"].casefold(),
+                )
+            )
+        # Rueckwaerts-Pass (rechts -> links)
+        for ci in range(len(cols) - 2, -1, -1):
+            next_pos = {n["id"]: idx for idx, n in enumerate(cols[ci + 1])}
+            cols[ci].sort(
+                key=lambda n: (
+                    (
+                        sum(next_pos[nb] for nb in neighbors.get(n["id"], ()) if nb in next_pos)
+                        / max(1, sum(1 for nb in neighbors.get(n["id"], ()) if nb in next_pos))
+                    )
+                    if any(nb in next_pos for nb in neighbors.get(n["id"], ()))
+                    else 999.0,
+                    n["stereotype"],
+                    n["name"].casefold(),
+                )
+            )
+
+
 def _layout_nodes(
     nodes: list[dict[str, Any]],
     edges: list[dict[str, Any]],
     mode: str,
 ) -> tuple[int, int]:
-    """Berechnet saubere, ueberlappungsfreie Koordinaten je nach Viewpoint-Layouttyp."""
+    """Berechnet saubere, strikt ueberlappungsfreie Koordinaten mit grosszuegigen Konnektor-Korridoren."""
     card_w, card_h = 236, 78
-    gap_x, gap_y = 74, 34
-    pad_x, pad_y = 48, 86
+    gap_x, gap_y = 148, 52
+    pad_x, pad_y = 48, 92
 
     if not nodes:
         return 960, 420
@@ -674,85 +719,101 @@ def _layout_nodes(
             u = q.popleft()
             for v in sorted(adj.get(u, ())):
                 cand = layer[u] + 1
-                if cand > layer.get(v, -1) and cand <= 8:
+                if cand > layer.get(v, -1) and cand <= 7:
                     layer[v] = cand
                 indeg[v] -= 1
                 if indeg[v] == 0:
                     q.append(v)
-        # Restknoten (Zyklen oder isolierte) sauber nach Stereotyp einordnen
         for n in nodes:
             if n["id"] not in layer:
                 layer[n["id"]] = 0
 
-        # Kompakte Spaltennummerierung
-        by_layer: dict[int, list[dict[str, Any]]] = defaultdict(list)
-        for n in sorted(nodes, key=lambda x: (layer[x["id"]], x["stereotype"], x["name"].casefold())):
-            by_layer[layer[n["id"]]].append(n)
-        ordered_layers = sorted(by_layer.keys())
-
-        if mode == "tree":
-            max_row_w = 0
-            for r_idx, lnum in enumerate(ordered_layers):
-                row_nodes = by_layer[lnum]
-                # Umbruch bei mehr als 6 Knoten in einer Ebene
-                chunks = [row_nodes[i : i + 6] for i in range(0, len(row_nodes), 6)]
-                y_base = pad_y + r_idx * (card_h + gap_y + 24)
-                for c_idx, chunk in enumerate(chunks):
-                    for col, n in enumerate(chunk):
-                        n["x"] = pad_x + col * (card_w + 36)
-                        n["y"] = y_base + c_idx * (card_h + 24)
-                        n["w"], n["h"] = card_w, card_h
-                        max_row_w = max(max_row_w, n["x"] + card_w + pad_x)
-            max_y = max(n["y"] + card_h + 56 for n in nodes)
-            return max(980, max_row_w), max(460, max_y)
-
-        # mode == "flow" (links -> rechts: verbundene Ketten oben, isolierte Knoten als kompaktes 4-Spalten-Raster darunter)
         connected_ids = {e["source"] for e in edges if e["source"] in node_by_id and e["target"] in node_by_id} | {
             e["target"] for e in edges if e["source"] in node_by_id and e["target"] in node_by_id
         }
         conn_layers: dict[int, list[dict[str, Any]]] = defaultdict(list)
         iso_nodes: list[dict[str, Any]] = []
-        for lnum in ordered_layers:
-            for n in by_layer[lnum]:
-                if n["id"] in connected_ids:
-                    conn_layers[lnum].append(n)
-                else:
-                    iso_nodes.append(n)
+        for n in sorted(nodes, key=lambda x: (layer[x["id"]], x["stereotype"], x["name"].casefold())):
+            if n["id"] in connected_ids:
+                conn_layers[layer[n["id"]]].append(n)
+            else:
+                iso_nodes.append(n)
+
+        if mode == "tree":
+            # Strikt akkumuliertes cur_y verhindert jegliche Ueberlappung auch bei mehrzeiligen Ebenen
+            cur_y = pad_y
+            max_row_w = 1040
+            tree_gap_x, tree_gap_y = 84, 62
+            for lnum in sorted(conn_layers.keys()):
+                row_nodes = conn_layers[lnum]
+                chunks = [row_nodes[i : i + 4] for i in range(0, len(row_nodes), 4)]
+                for chunk in chunks:
+                    for col, n in enumerate(chunk):
+                        n["x"] = pad_x + col * (card_w + tree_gap_x)
+                        n["y"] = cur_y
+                        n["w"], n["h"] = card_w, card_h
+                        n["_col"], n["_row"] = col, cur_y
+                        max_row_w = max(max_row_w, n["x"] + card_w + pad_x + 40)
+                    cur_y += card_h + tree_gap_y
+                cur_y += 26  # Zusatzabstand zwischen Hierarchie-Ebenen
+            if iso_nodes:
+                if conn_layers:
+                    cur_y += 14
+                for idx_i, n in enumerate(iso_nodes):
+                    col = idx_i % 4
+                    row = idx_i // 4
+                    n["x"] = pad_x + col * (card_w + 48)
+                    n["y"] = cur_y + row * (card_h + 36)
+                    n["w"], n["h"] = card_w, card_h
+                    n["_col"], n["_row"] = col, n["y"]
+                    max_row_w = max(max_row_w, n["x"] + card_w + pad_x + 40)
+                cur_y += ((len(iso_nodes) - 1) // 4 + 1) * (card_h + 36)
+            return max(1040, max_row_w), max(460, cur_y + 44)
+
+        # mode == "flow": Spalten links -> rechts mit Barycenter-Sortierung
+        ordered_cols = [conn_layers[lnum] for lnum in sorted(conn_layers.keys())]
+        _barycenter_sort(ordered_cols, edges)
 
         max_x, max_y = 1120, 460
         conn_bottom = pad_y
-        for col_idx, lnum in enumerate(sorted(conn_layers.keys())):
-            for row_idx, n in enumerate(conn_layers[lnum]):
+        for col_idx, col_list in enumerate(ordered_cols):
+            for row_idx, n in enumerate(col_list):
                 n["x"] = pad_x + col_idx * (card_w + gap_x)
                 n["y"] = pad_y + row_idx * (card_h + gap_y)
                 n["w"], n["h"] = card_w, card_h
-                max_x = max(max_x, n["x"] + card_w + pad_x)
-                conn_bottom = max(conn_bottom, n["y"] + card_h + 44)
+                n["_col"], n["_row"] = col_idx, row_idx
+                max_x = max(max_x, n["x"] + card_w + pad_x + 48)
+                conn_bottom = max(conn_bottom, n["y"] + card_h + 52)
         if iso_nodes:
-            iso_start_y = conn_bottom + (20 if conn_layers else 0)
+            iso_start_y = conn_bottom + (24 if ordered_cols else 0)
             iso_cols = 4
             for i_idx, n in enumerate(iso_nodes):
                 c = i_idx % iso_cols
                 r = i_idx // iso_cols
-                n["x"] = pad_x + c * (card_w + 28)
-                n["y"] = iso_start_y + r * (card_h + 24)
+                n["x"] = pad_x + c * (card_w + 48)
+                n["y"] = iso_start_y + r * (card_h + 34)
                 n["w"], n["h"] = card_w, card_h
-                max_x = max(max_x, n["x"] + card_w + pad_x)
+                n["_col"], n["_row"] = c, 100 + r
+                max_x = max(max_x, n["x"] + card_w + pad_x + 48)
                 max_y = max(max_y, n["y"] + card_h + 56)
-        max_y = max(max_y, conn_bottom + 32)
+        max_y = max(max_y, conn_bottom + 40)
         return max_x, max_y
 
-    # mode == "columns" (nach Stereotyp gruppiert)
+    # mode == "columns" (nach Stereotyp gruppiert, ebenfalls mit Barycenter-Sortierung)
     by_stereo: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for n in sorted(nodes, key=lambda x: (x["stereotype"], x["name"].casefold())):
         by_stereo[n["stereotype"] or "Sonstige"].append(n)
-    max_x, max_y = 980, 480
-    for col_idx, stereo in enumerate(sorted(by_stereo)):
-        for row_idx, n in enumerate(by_stereo[stereo]):
-            n["x"] = pad_x + col_idx * (card_w + 48)
-            n["y"] = pad_y + row_idx * (card_h + 28)
+    ordered_cols = [by_stereo[s] for s in sorted(by_stereo)]
+    _barycenter_sort(ordered_cols, edges)
+    max_x, max_y = 1040, 480
+    col_gap_x, col_gap_y = 136, 50
+    for col_idx, col_list in enumerate(ordered_cols):
+        for row_idx, n in enumerate(col_list):
+            n["x"] = pad_x + col_idx * (card_w + col_gap_x)
+            n["y"] = pad_y + row_idx * (card_h + col_gap_y)
             n["w"], n["h"] = card_w, card_h
-            max_x = max(max_x, n["x"] + card_w + pad_x)
+            n["_col"], n["_row"] = col_idx, row_idx
+            max_x = max(max_x, n["x"] + card_w + pad_x + 48)
             max_y = max(max_y, n["y"] + card_h + 56)
     return max_x, max_y
 
@@ -763,7 +824,7 @@ def project_virtual_view(
     *,
     focus: str = "",
     include_orphans: bool = True,
-    max_nodes: int = 45,
+    max_nodes: int = 32,
 ) -> dict[str, Any]:
     """Projiziert eine virtuelle ADMBw-Sicht rein lesend aus der Modell-Datenbasis."""
     raw_code = str(viewpoint or "C3").strip()
@@ -861,10 +922,15 @@ def project_virtual_view(
     kept_els = ranked[:max_nodes]
     kept_ids = {e["id"] for e in kept_els}
 
-    kept_edges = [
-        dict(c) for c in all_conns
-        if c["source"] in kept_ids and c["target"] in kept_ids
-    ]
+    kept_edges: list[dict[str, Any]] = []
+    seen_edge_keys: set[tuple[str, str, str]] = set()
+    for c in all_conns:
+        if c["source"] in kept_ids and c["target"] in kept_ids:
+            ek = (c["source"], c["target"], c["stereotype"])
+            if ek in seen_edge_keys:
+                continue
+            seen_edge_keys.add(ek)
+            kept_edges.append(dict(c))
     in_view_conn: set[str] = set()
     for c in kept_edges:
         in_view_conn.add(c["source"])
@@ -929,6 +995,37 @@ def project_virtual_view(
     }
 
 
+def _rects_overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    return not (a[2] < b[0] or a[0] > b[2] or a[3] < b[1] or a[1] > b[3])
+
+
+def _ortho_path(pts: list[tuple[float, float]], radius: float = 8.0) -> str:
+    """Erzeugt einen sauberen orthogonalen SVG-Pfad mit sanft abgerundeten Ecken."""
+    clean: list[tuple[float, float]] = [pts[0]]
+    for pt in pts[1:]:
+        if abs(pt[0] - clean[-1][0]) > 0.5 or abs(pt[1] - clean[-1][1]) > 0.5:
+            clean.append(pt)
+    if len(clean) <= 2:
+        p0, p1 = clean[0], clean[-1]
+        return f"M {p0[0]:.1f} {p0[1]:.1f} L {p1[0]:.1f} {p1[1]:.1f}"
+    cmds = [f"M {clean[0][0]:.1f} {clean[0][1]:.1f}"]
+    for idx in range(1, len(clean) - 1):
+        p_prev, p_cur, p_next = clean[idx - 1], clean[idx], clean[idx + 1]
+        v1x, v1y = p_cur[0] - p_prev[0], p_cur[1] - p_prev[1]
+        v2x, v2y = p_next[0] - p_cur[0], p_next[1] - p_cur[1]
+        l1 = (v1x * v1x + v1y * v1y) ** 0.5
+        l2 = (v2x * v2x + v2y * v2y) ** 0.5
+        if l1 < 1.0 or l2 < 1.0:
+            cmds.append(f"L {p_cur[0]:.1f} {p_cur[1]:.1f}")
+            continue
+        r = min(radius, l1 * 0.45, l2 * 0.45)
+        ax, ay = p_cur[0] - (v1x / l1) * r, p_cur[1] - (v1y / l1) * r
+        bx, by = p_cur[0] + (v2x / l2) * r, p_cur[1] + (v2y / l2) * r
+        cmds.append(f"L {ax:.1f} {ay:.1f} Q {p_cur[0]:.1f} {p_cur[1]:.1f} {bx:.1f} {by:.1f}")
+    cmds.append(f"L {clean[-1][0]:.1f} {clean[-1][1]:.1f}")
+    return " ".join(cmds)
+
+
 def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
     """Erzeugt ein druck- und browserfaehiges SVG der virtuellen ADMBw-Sicht in offiziellen MDG-/Leitfaden-Farben."""
     w = int(view.get("width") or 980)
@@ -948,8 +1045,10 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
         'style="font-family:Segoe UI,system-ui,sans-serif;background:#ffffff">',
         "<defs>"
-        '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
-        '<path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker>'
+        '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">'
+        '<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569"/></marker>'
+        '<marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
+        '<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#94a3b8"/></marker>'
         '<filter id="sh" x="-5%" y="-5%" width="110%" height="115%">'
         '<feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#0f172a" flood-opacity="0.12"/></filter>'
         "</defs>",
@@ -958,40 +1057,182 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
         f'<rect x="16" y="12" width="{badge_w}" height="30" rx="5" fill="{vp_bg}" stroke="{vp_bd}" stroke-width="1.5"/>',
         f'<text x="{16 + badge_w // 2}" y="32" text-anchor="middle" fill="{vp_fg}" font-size="13.5" font-weight="800">{vp}</text>',
         f'<text x="{28 + badge_w}" y="28" fill="#f8fafc" font-size="15" font-weight="700">{title}</text>',
-        f'<text x="{28 + badge_w}" y="45" fill="#cbd5e1" font-size="11">ADMBw-Farbschema (Leitfaden V2.0 · rein lesend) · '
+        f'<text x="{28 + badge_w}" y="45" fill="#cbd5e1" font-size="11">ADMBw-Farbschema (Leitfaden · rein lesend) · '
         f'{st.get("nodes", 0)} Elemente · {st.get("edges", 0)} Beziehungen · {st.get("orphans", 0)} Waisen · {st.get("missing_notes", 0)} ohne Notes (VÜ-MK01)</text>',
     ]
 
-    # Kanten zuerst (unter den Kaesten)
-    for e in edges:
-        src = node_map.get(e["source"])
-        tgt = node_map.get(e["target"])
-        if not src or not tgt:
-            continue
-        sx, sy = src["x"] + src["w"], src["y"] + src["h"] / 2
-        tx, ty = tgt["x"], tgt["y"] + tgt["h"] / 2
-        if abs(src["x"] - tgt["x"]) < 20:
-            sx, sy = src["x"] + src["w"] / 2, src["y"] + src["h"]
-            tx, ty = tgt["x"] + tgt["w"] / 2, tgt["y"]
-            cx1, cy1, cx2, cy2 = sx, (sy + ty) / 2, tx, (sy + ty) / 2
-        elif src["x"] > tgt["x"]:
-            sx, sy = src["x"], src["y"] + src["h"] / 2
-            tx, ty = tgt["x"] + tgt["w"], tgt["y"] + tgt["h"] / 2
-            dx = max(40, abs(sx - tx) * 0.4)
-            cx1, cy1, cx2, cy2 = sx - dx, sy - 25, tx + dx, ty - 25
+    # --- Sauberes, ueberlappungsarmes Konnektor-Routing mit verteilten Ports & Gassen ---
+    valid_edges = [e for e in edges if e["source"] in node_map and e["target"] in node_map]
+    # Spalten-X-Koordinaten fuer praezise Erkennung von Nachbar- vs. Fernkanten
+    distinct_xs = sorted({round(n["x"]) for n in nodes})
+    x_to_col = {xv: idx for idx, xv in enumerate(distinct_xs)}
+
+    # Ports pro Knoten-Kante verteilen (sortiert nach Gegenpartner-Koordinate gegen Kreuzungen)
+    out_ports: dict[tuple[str, str], list[int]] = defaultdict(list)
+    in_ports: dict[tuple[str, str], list[int]] = defaultdict(list)
+    edge_kind: list[str] = []
+    gutter_groups: dict[int, list[int]] = defaultdict(list)
+    same_col_groups: dict[int, list[int]] = defaultdict(list)
+    skip_groups: dict[int, list[int]] = defaultdict(list)
+
+    for idx, e in enumerate(valid_edges):
+        src, tgt = node_map[e["source"]], node_map[e["target"]]
+        sc = x_to_col.get(round(src["x"]), 0)
+        tc = x_to_col.get(round(tgt["x"]), 0)
+        if sc == tc:
+            # Pruefen, ob Ziel direkt unter/ueber Quelle liegt (ohne Zwischenbox)
+            y_lo, y_hi = min(src["y"], tgt["y"]), max(src["y"], tgt["y"])
+            blocked = any(
+                n["id"] not in (src["id"], tgt["id"])
+                and abs(n["x"] - src["x"]) < 24
+                and y_lo < n["y"] < y_hi
+                for n in nodes
+            )
+            if not blocked and tgt["y"] > src["y"]:
+                edge_kind.append("v_direct")
+                out_ports[(src["id"], "bottom")].append(idx)
+                in_ports[(tgt["id"], "top")].append(idx)
+            else:
+                edge_kind.append("same_col_loop")
+                out_ports[(src["id"], "right")].append(idx)
+                in_ports[(tgt["id"], "right")].append(idx)
+                same_col_groups[sc].append(idx)
+        elif tc == sc + 1:
+            edge_kind.append("adj_fwd")
+            out_ports[(src["id"], "right")].append(idx)
+            in_ports[(tgt["id"], "left")].append(idx)
+            gutter_groups[sc].append(idx)
         else:
-            dx = max(40, abs(tx - sx) * 0.42)
-            cx1, cy1, cx2, cy2 = sx + dx, sy, tx - dx, ty
-        lbl = html.escape(f"«{e.get('stereotype', '')}»")
-        mx, my = (sx + tx) / 2, (sy + ty) / 2 - 5
+            edge_kind.append("long_span")
+            out_ports[(src["id"], "right" if tc > sc else "left")].append(idx)
+            in_ports[(tgt["id"], "left" if tc > sc else "right")].append(idx)
+            band = round(min(src["y"], tgt["y"]) / 110)
+            skip_groups[band].append(idx)
+
+    # Ports sortieren, damit Leitungen am Rand nicht sofort ueberkreuzen
+    out_pos: dict[int, tuple[float, float]] = {}
+    in_pos: dict[int, tuple[float, float]] = {}
+    for (nid, side), idxs in out_ports.items():
+        n = node_map[nid]
+        if side in ("right", "left"):
+            idxs.sort(key=lambda i: node_map[valid_edges[i]["target"]]["y"])
+            x_pt = n["x"] + n["w"] if side == "right" else n["x"]
+            for rank, i in enumerate(idxs):
+                frac = 0.5 if len(idxs) == 1 else (0.20 + 0.60 * rank / (len(idxs) - 1))
+                out_pos[i] = (x_pt, n["y"] + n["h"] * frac)
+        else:
+            idxs.sort(key=lambda i: node_map[valid_edges[i]["target"]]["x"])
+            for rank, i in enumerate(idxs):
+                frac = 0.5 if len(idxs) == 1 else (0.30 + 0.40 * rank / (len(idxs) - 1))
+                out_pos[i] = (n["x"] + n["w"] * frac, n["y"] + n["h"])
+
+    for (nid, side), idxs in in_ports.items():
+        n = node_map[nid]
+        if side in ("right", "left"):
+            idxs.sort(key=lambda i: node_map[valid_edges[i]["source"]]["y"])
+            x_pt = n["x"] + n["w"] if side == "right" else n["x"]
+            for rank, i in enumerate(idxs):
+                frac = 0.5 if len(idxs) == 1 else (0.20 + 0.60 * rank / (len(idxs) - 1))
+                in_pos[i] = (x_pt, n["y"] + n["h"] * frac)
+        else:
+            idxs.sort(key=lambda i: node_map[valid_edges[i]["source"]]["x"])
+            for rank, i in enumerate(idxs):
+                frac = 0.5 if len(idxs) == 1 else (0.30 + 0.40 * rank / (len(idxs) - 1))
+                in_pos[i] = (n["x"] + n["w"] * frac, n["y"])
+
+    # Feste Gassen-X pro Nachbarspalten-Korridor
+    gutter_lane_x: dict[int, float] = {}
+    for sc, idxs in gutter_groups.items():
+        idxs.sort(key=lambda i: (out_pos[i][1] + in_pos[i][1]) * 0.5)
+        x_left = distinct_xs[sc] + 236 + 22
+        x_right = (distinct_xs[sc + 1] - 22) if (sc + 1 < len(distinct_xs)) else (x_left + 80)
+        span = max(12.0, x_right - x_left)
+        for rank, i in enumerate(idxs):
+            gutter_lane_x[i] = x_left + (span * (rank + 1) / (len(idxs) + 1))
+
+    same_col_lane_x: dict[int, float] = {}
+    for sc, idxs in same_col_groups.items():
+        base_x = distinct_xs[sc] + 236 + 14
+        for rank, i in enumerate(idxs):
+            same_col_lane_x[i] = base_x + min(rank, 6) * 8.5
+
+    skip_lane_offset: dict[int, float] = {}
+    for _band, idxs in skip_groups.items():
+        for rank, i in enumerate(idxs):
+            skip_lane_offset[i] = -18.0 - (rank % 4) * 7.5
+
+    # Hindernis-Rechtecke (alle Knoten mit Randabstand) fuer kollisionsfreie Labels
+    node_boxes = [(n["x"] - 6.0, n["y"] - 6.0, n["x"] + n["w"] + 6.0, n["y"] + n["h"] + 6.0) for n in nodes]
+    placed_labels: list[tuple[float, float, float, float]] = []
+    label_svg_parts: list[str] = []
+
+    # 1) Erst Fern-/Rueckkanten (dezenter Hintergrund), 2) dann direkte Hauptkanten
+    draw_order = [i for i, k in enumerate(edge_kind) if k == "long_span"] + [
+        i for i, k in enumerate(edge_kind) if k != "long_span"
+    ]
+    for idx in draw_order:
+        e = valid_edges[idx]
+        src, tgt = node_map[e["source"]], node_map[e["target"]]
+        kind = edge_kind[idx]
+        sx, sy = out_pos[idx]
+        tx, ty = in_pos[idx]
+        lbl_raw = f"«{e.get('stereotype', '')}»"
+        lbl = html.escape(lbl_raw)
+        tip = html.escape(f"{src['name']} —{lbl_raw}→ {tgt['name']}")
+
+        if kind == "v_direct":
+            pts = [(sx, sy), (sx, (sy + ty) / 2), (tx, (sy + ty) / 2), (tx, ty)]
+            lx, ly = (sx + tx) / 2, (sy + ty) / 2
+            stroke_c, dash_a, mk, sw = "#475569", "", "url(#arrow)", "1.5"
+        elif kind == "adj_fwd":
+            lane_x = gutter_lane_x[idx]
+            if abs(sy - ty) < 4:
+                pts = [(sx, sy), (tx, ty)]
+                lx, ly = (sx + tx) / 2, sy - 9
+            else:
+                pts = [(sx, sy), (lane_x, sy), (lane_x, ty), (tx, ty)]
+                lx, ly = lane_x, (sy + ty) / 2
+            stroke_c, dash_a, mk, sw = "#475569", "", "url(#arrow)", "1.5"
+        elif kind == "same_col_loop":
+            lane_x = same_col_lane_x[idx]
+            pts = [(sx, sy), (lane_x, sy), (lane_x, ty), (tx, ty)]
+            lx, ly = lane_x + 4, (sy + ty) / 2
+            stroke_c, dash_a, mk, sw = "#64748b", "", "url(#arrow)", "1.35"
+        else:
+            # Fern- oder Rueckkante sauber ueber den naechsten horizontalen Zeilenkorridor fuehren
+            corridor_y = min(src["y"], tgt["y"]) + skip_lane_offset.get(idx, -20.0)
+            if corridor_y < 64:
+                corridor_y = max(src["y"] + src["h"], tgt["y"] + tgt["h"]) + 18.0
+            dx_out = 16.0 if tx >= sx else -16.0
+            dx_in = -16.0 if tx >= sx else 16.0
+            pts = [(sx, sy), (sx + dx_out, sy), (sx + dx_out, corridor_y), (tx + dx_in, corridor_y), (tx + dx_in, ty), (tx, ty)]
+            lx, ly = (sx + tx) / 2, corridor_y
+            stroke_c, dash_a, mk, sw = "#94a3b8", ' stroke-dasharray="5,3"', "url(#arrow-muted)", "1.25"
+
+        d_str = _ortho_path(pts, radius=8.0)
         parts.append(
-            f'<path d="M {sx:.1f} {sy:.1f} C {cx1:.1f} {cy1:.1f}, {cx2:.1f} {cy2:.1f}, {tx:.1f} {ty:.1f}" '
-            'fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>'
+            f'<path d="{d_str}" fill="none" stroke="{stroke_c}" stroke-width="{sw}"{dash_a} '
+            f'marker-end="{mk}" opacity="0.92"><title>{tip}</title></path>'
         )
-        parts.append(
-            f'<text x="{mx:.1f}" y="{my:.1f}" text-anchor="middle" fill="#1e293b" font-size="10" '
-            f'paint-order="stroke" stroke="#ffffff" stroke-width="3">{lbl}</text>'
-        )
+
+        # Label nur platzieren, wenn es keine Box und kein anderes Label ueberlappt (max. 24 Zeichen)
+        if kind != "long_span" and e.get("stereotype"):
+            short_lbl = lbl_raw if len(lbl_raw) <= 24 else (lbl_raw[:22] + "…»")
+            lw = len(short_lbl) * 5.6 + 10.0
+            lh = 15.0
+            cand = (lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2)
+            if not any(_rects_overlap(cand, nb) for nb in node_boxes) and not any(
+                _rects_overlap(cand, pl) for pl in placed_labels
+            ):
+                placed_labels.append(cand)
+                label_svg_parts.append(
+                    f'<rect x="{cand[0]:.1f}" y="{cand[1]:.1f}" width="{lw:.1f}" height="{lh:.1f}" rx="3" '
+                    'fill="#ffffff" fill-opacity="0.94" stroke="#e2e8f0" stroke-width="0.8"/>'
+                    f'<text x="{lx:.1f}" y="{ly + 3.2:.1f}" text-anchor="middle" fill="#334155" '
+                    f'font-size="9.5" font-weight="600">{html.escape(short_lbl)}</text>'
+                )
+
+    parts.extend(label_svg_parts)
 
     # Knoten in exakten ADMBw-/Model-Wizard-Farben
     for n in nodes:

@@ -121,6 +121,21 @@ def test_virtual_view_readonly_on_real_qea(tmp_path: Path) -> None:
     assert "<svg " in out_svg.read_text(encoding="utf-8")
 
 
+def test_virtual_view_zero_box_overlap_across_viewpoints() -> None:
+    """Stellt sicher, dass sich Element-Kaesten in keiner virtuellen Sicht ueberlappen (inkl. Tree-Mode C1)."""
+    qea = CORE / "fixtures" / "Musterarchitektur_MASC.qea"
+    if not qea.is_file():
+        return
+    for vp in ("C1", "C1-S1", "L2", "P2", "R7", "A8"):
+        view = virtual_views.project_virtual_view(qea, vp)
+        nodes = view["nodes"]
+        for i, a in enumerate(nodes):
+            for b in nodes[i + 1 :]:
+                overlap_x = a["x"] < b["x"] + b["w"] and a["x"] + a["w"] > b["x"]
+                overlap_y = a["y"] < b["y"] + b["h"] and a["y"] + a["h"] > b["y"]
+                assert not (overlap_x and overlap_y), f"Ueberlappung in {vp}: {a['name']} vs {b['name']}"
+
+
 def test_webui_open_and_virtual_view_endpoint(tmp_path: Path) -> None:
     ir_path = tmp_path / "demo.json"
     ir_path.write_text(json.dumps(_sample_ir(), ensure_ascii=False), encoding="utf-8")
