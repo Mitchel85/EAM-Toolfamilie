@@ -89,6 +89,8 @@ modules = [
     "model_io",
     "view_builder",
     "query_engine",
+    "virtual_views",
+    "dependency_analysis",
 ]
 resources = [
     "rules.schema.json",
