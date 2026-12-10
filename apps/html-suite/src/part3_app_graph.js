@@ -92,23 +92,65 @@ function renderOverview() {
   ov.style.display = 'block';
 }
 
-/* ---------- Virtuelle ADMBw-Sichten on-demand (rein lesend aus OBJS/CONS) ---------- */
+/* ---------- Virtuelle ADMBw-Sichten on-demand (exakte ADMBw-MDG-/Leitfaden-Farben, rein lesend) ---------- */
 var VV_PERSP_COLORS = {
-  'Concepts': ['#FEF3C7', '#D97706', '#92400E'],
-  'Logical Specifications': ['#E0F2FE', '#0284C7', '#075985'],
-  'Service Specifications': ['#EDE9FE', '#7C3AED', '#5B21B6'],
-  'Physical Resource Specifications': ['#D1FAE5', '#059669', '#065F46'],
-  'Requirements': ['#FFE4E6', '#E11D48', '#9F1239'],
-  'Architecture Foundation': ['#F1F5F9', '#475569', '#1E293B']
+  'Concepts': ['#C8D300', '#8A9400', '#223000'],
+  'Service Specifications': ['#CE8ABB', '#9C5388', '#3B0A2E'],
+  'Logical Specifications': ['#66B2E4', '#2B7CB3', '#082F49'],
+  'Physical Resource Specifications': ['#EF7D00', '#B55D00', '#2B1400'],
+  'Requirements': ['#C8C8C8', '#7F7F7F', '#1E293B'],
+  'Architecture Foundation': ['#FFD618', '#B89600', '#2E2400']
+};
+
+var VV_STEREO_COLORS = {
+  'OperationalRole': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'OperationalActivityAction': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'OperationalPort': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'InformationRole': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'ResourceRole': ['#FF9B37', '#B55D00', '#2B1400'],
+  'ResourcePort': ['#FF9B37', '#B55D00', '#2B1400'],
+  'PostRole': ['#FF9B37', '#B55D00', '#2B1400'],
+  'DataRole': ['#FF9B37', '#B55D00', '#2B1400'],
+  'ServiceSpecificationRole': ['#F0DCE6', '#9C5388', '#3B0A2E'],
+  'ServicePort': ['#F0DCE6', '#9C5388', '#3B0A2E'],
+  'ServiceFunctionAction': ['#F0DCE6', '#9C5388', '#3B0A2E'],
+  'CapabilityRole': ['#DCDC78', '#8A9400', '#223000'],
+  'ProtocolLayer': ['#FFE664', '#B89600', '#2E2400'],
+  'DocumentReference': ['#FFFFFF', '#64748B', '#334155'],
+  'SMEReference': ['#FFFFFF', '#64748B', '#334155'],
+  'Reference': ['#FFFFFF', '#64748B', '#334155'],
+  'Classification': ['#FFFFFF', '#64748B', '#334155'],
+  'Measurement': ['#FFFFFF', '#64748B', '#334155'],
+  'MeasurementType': ['#FFFFFF', '#64748B', '#334155'],
+  'Change': ['#FFFDE0', '#94A3B8', '#334155'],
+  'SecurityConstraint': ['#9370DB', '#6D28D9', '#FFFFFF'],
+  'SecurityEnclave': ['#9370DB', '#6D28D9', '#FFFFFF'],
+  'SecurityProcess': ['#9370DB', '#6D28D9', '#FFFFFF']
 };
 
 function vvPerspectiveFor(st) {
   var s = String(st || '');
-  if (/^(Capability|Enterprise|WholeLife|ActualEnterprise|Strategic|EnduringTask)/.test(s)) return 'Concepts';
-  if (/^(Operational|Information|Logical|Node)/.test(s)) return 'Logical Specifications';
+  if (/Requirement|FitCriterion|FulfilmentCriterion/.test(s)) return 'Requirements';
+  if (/^(CapabilityConfiguration|ActualOrganization|ActualPost|ActualPerson|ActualResource|Resource|System|Software|Hardware|Organization|PostRole|Function|DataElement|DataModel|DataRole|Physical)/.test(s)) return 'Physical Resource Specifications';
+  if (/^(Capability|Enterprise|WholeLife|ActualEnterprise|Strategic|EnduringTask|ActualEnduringTask)/.test(s)) return 'Concepts';
   if (/^Service/.test(s)) return 'Service Specifications';
-  if (/^(System|Resource|Software|Hardware|Organization|Post|Role|Function|DataElement|Physical|CapabilityConfiguration)/.test(s)) return 'Physical Resource Specifications';
-  if (/Requirement/.test(s)) return 'Requirements';
+  if (/^(Operational|HighLevelOperational|Information|Location|ActualLocation|Environment|ActualEnvironment|Condition|ActualCondition|ActualProject|Project|Logical|Node)/.test(s)) return 'Logical Specifications';
+  return 'Architecture Foundation';
+}
+
+function vvColorsFor(st, persp) {
+  var s = String(st || '');
+  if (VV_STEREO_COLORS[s]) return VV_STEREO_COLORS[s];
+  return VV_PERSP_COLORS[persp || vvPerspectiveFor(s)] || VV_PERSP_COLORS['Architecture Foundation'];
+}
+
+function vvPerspectiveForCode(vpCode) {
+  var c = String(vpCode || '').toUpperCase();
+  if (c === 'C1-S1' || c.charAt(0) === 'S') return 'Service Specifications';
+  if (c.charAt(0) === 'C') return 'Concepts';
+  if (c.charAt(0) === 'L') return 'Logical Specifications';
+  if (c.charAt(0) === 'P') return 'Physical Resource Specifications';
+  if (c.charAt(0) === 'R') return 'Requirements';
   return 'Architecture Foundation';
 }
 
@@ -188,7 +230,7 @@ function projectVirtualViewJS(vpCode, opts) {
     var ob = OBJS[k];
     if (!ob || !ob.name) continue;
     if (ob.type === 'Package' || ob.type === 'Note' || ob.type === 'Boundary' || ob.type === 'Text') continue;
-    if (/modellelementekatalog/i.test(String(ob.pkg || ''))) continue;
+    if (/modellelementekatalog/i.test(String(ob.pkg || '')) && ob.st && String(ob.name).toLowerCase() === String(ob.st).toLowerCase()) continue;
     allById[String(k)] = ob;
     if (want[ob.st]) selected[String(k)] = 1;
   }
@@ -273,6 +315,7 @@ function projectVirtualViewJS(vpCode, opts) {
   for (i = 0; i < kept.length; i++) {
     var elObj = kept[i], sid = String(elObj.id);
     var sref = vvSourceRef(sid);
+    var hasNotes = !!String(elObj.note || '').trim();
     nodes.push({
       id: sid,
       name: elObj.name,
@@ -283,6 +326,7 @@ function projectVirtualViewJS(vpCode, opts) {
       viewOrphan: !inViewConn[sid],
       sourceRef: sref,
       hasRef: !!sref,
+      hasNotes: hasNotes,
       x: 0, y: 0, w: 224, h: 74
     });
   }
@@ -369,16 +413,17 @@ function projectVirtualViewJS(vpCode, opts) {
   width = Math.max(980, maxX + 40);
   height = Math.max(300, maxY + 44);
 
-  var orphanCnt = 0, noRefCnt = 0;
+  var orphanCnt = 0, noRefCnt = 0, noNotesCnt = 0;
   for (i = 0; i < nodes.length; i++) {
     if (nodes[i].isOrphan) orphanCnt++;
     if (!nodes[i].hasRef) noRefCnt++;
+    if (!nodes[i].hasNotes && !/Role$/.test(nodes[i].st)) noNotesCnt++;
   }
   return {
     vp: vpCode, title: vp.n || vpCode, layout: layout, focus: focus,
     includeOrphans: includeOrphans, width: width, height: height,
     nodes: nodes, edges: edges,
-    stats: { nodes: nodes.length, edges: edges.length, orphans: orphanCnt, noRef: noRefCnt, truncated: truncated }
+    stats: { nodes: nodes.length, edges: edges.length, orphans: orphanCnt, noRef: noRefCnt, noNotes: noNotesCnt, truncated: truncated }
   };
 }
 
@@ -386,14 +431,16 @@ function renderVirtualViewSVG(view) {
   var w = view.width, h = view.height, nodes = view.nodes, edges = view.edges;
   var nm = {}, i;
   for (i = 0; i < nodes.length; i++) nm[nodes[i].id] = nodes[i];
+  var vpCol = VV_PERSP_COLORS[vvPerspectiveForCode(view.vp)] || VV_PERSP_COLORS['Architecture Foundation'];
+  var bw = String(view.vp || '').length > 3 ? 68 : 54;
   var s = [];
-  s.push('<svg xmlns="http://www.w3.org/2000/svg" id="vv-svg-el" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" style="font-family:Segoe UI,system-ui,sans-serif;background:#F8FAFC;max-width:100%;height:auto;border:1px solid #CBD5E1;border-radius:8px">');
+  s.push('<svg xmlns="http://www.w3.org/2000/svg" id="vv-svg-el" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" style="font-family:Segoe UI,system-ui,sans-serif;background:#FFFFFF;max-width:100%;height:auto;border:1px solid #CBD5E1;border-radius:8px">');
   s.push('<defs><marker id="vv-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker></defs>');
-  s.push('<rect x="0" y="0" width="' + w + '" height="50" fill="#0F172A"/>');
-  s.push('<rect x="14" y="10" width="52" height="30" rx="6" fill="#0F766E"/>');
-  s.push('<text x="40" y="30" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">' + esc(view.vp) + '</text>');
-  s.push('<text x="80" y="26" fill="#F8FAFC" font-size="14.5" font-weight="700">' + esc(view.title) + (view.focus ? ' · Fokus: ' + esc(view.focus) : '') + '</text>');
-  s.push('<text x="80" y="42" fill="#94A3B8" font-size="11">Virtuelle On-Demand-Sicht (nur Ansicht, Modell unverändert) · ' + view.stats.nodes + ' Elemente · ' + view.stats.edges + ' Beziehungen · ' + view.stats.orphans + ' Waisen</text>');
+  s.push('<rect x="0" y="0" width="' + w + '" height="50" fill="#1E293B"/>');
+  s.push('<rect x="14" y="10" width="' + bw + '" height="30" rx="5" fill="' + vpCol[0] + '" stroke="' + vpCol[1] + '" stroke-width="1.5"/>');
+  s.push('<text x="' + (14 + Math.round(bw / 2)) + '" y="30" text-anchor="middle" fill="' + vpCol[2] + '" font-size="13.5" font-weight="800">' + esc(view.vp) + '</text>');
+  s.push('<text x="' + (26 + bw) + '" y="26" fill="#F8FAFC" font-size="14.5" font-weight="700">' + esc(view.title) + (view.focus ? ' · Fokus: ' + esc(view.focus) : '') + '</text>');
+  s.push('<text x="' + (26 + bw) + '" y="42" fill="#CBD5E1" font-size="11">ADMBw-Farbschema (Leitfaden V2.0 · rein lesend) · ' + view.stats.nodes + ' Elemente · ' + view.stats.edges + ' Beziehungen · ' + view.stats.orphans + ' Waisen · ' + view.stats.noNotes + ' ohne Notes (VÜ-MK01)</text>');
 
   for (i = 0; i < edges.length; i++) {
     var e = edges[i], src = nm[e.source], tgt = nm[e.target];
@@ -412,25 +459,30 @@ function renderVirtualViewSVG(view) {
       cx1 = sx + dx; cy1 = sy; cx2 = tx - dx; cy2 = ty;
     }
     var mx = (sx + tx) / 2, my = (sy + ty) / 2 - 5;
-    s.push('<path d="M ' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ' C ' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ', ' + cx2.toFixed(1) + ' ' + cy2.toFixed(1) + ', ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + '" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#vv-arr)"/>');
-    s.push('<text x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="middle" fill="#334155" font-size="10" paint-order="stroke" stroke="#F8FAFC" stroke-width="3">«' + esc(e.st) + '»</text>');
+    s.push('<path d="M ' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ' C ' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ', ' + cx2.toFixed(1) + ' ' + cy2.toFixed(1) + ', ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + '" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#vv-arr)"/>');
+    s.push('<text x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="middle" fill="#1E293B" font-size="10" paint-order="stroke" stroke="#FFFFFF" stroke-width="3">«' + esc(e.st) + '»</text>');
   }
 
   for (i = 0; i < nodes.length; i++) {
     var n = nodes[i];
-    var col = VV_PERSP_COLORS[n.persp] || VV_PERSP_COLORS['Architecture Foundation'];
+    var col = vvColorsFor(n.st, n.persp);
     var dash = n.isOrphan ? ' stroke-dasharray="6,3"' : '';
-    var strokeCol = n.isOrphan ? '#D97706' : col[1];
+    var strokeCol = n.isOrphan ? '#B91C1C' : col[1];
+    var strokeW = n.isOrphan ? '2.4' : '1.8';
     var shortName = n.name.length > 29 ? (n.name.slice(0, 28) + '…') : n.name;
     var refTxt = n.sourceRef || 'ohne Beleg';
-    var refCol = n.hasRef ? '#0F766E' : '#94A3B8';
-    var orphTag = n.isOrphan ? ' · WAISE' : '';
+    var flags = [];
+    if (n.isOrphan) flags.push('WAISE');
+    if (!n.hasNotes && !/Role$/.test(n.st)) flags.push('ohne Notes');
+    var flagTxt = flags.length ? (' · ' + flags.join(' · ')) : '';
+    var titleCol = (col[0] === '#9370DB') ? '#FFFFFF' : '#111827';
+    var subCol = (col[0] === '#9370DB') ? '#F1F5F9' : '#1F2937';
     s.push('<g style="cursor:pointer" onclick="openElement(\'' + esc(n.id) + '\')">' +
       '<title>' + esc(n.name + ' («' + n.st + '»)\nPaket: ' + n.pkg + '\nBeleg: ' + refTxt) + '</title>' +
-      '<rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="8" fill="' + col[0] + '" stroke="' + strokeCol + '" stroke-width="2"' + dash + '/>' +
-      '<text x="' + (n.x + 10) + '" y="' + (n.y + 18) + '" fill="' + col[2] + '" font-size="10.5" font-weight="600">«' + esc(n.st) + '»' + orphTag + '</text>' +
-      '<text x="' + (n.x + 10) + '" y="' + (n.y + 41) + '" fill="#0F172A" font-size="13" font-weight="700">' + esc(shortName) + '</text>' +
-      '<text x="' + (n.x + 10) + '" y="' + (n.y + 62) + '" fill="' + refCol + '" font-size="10">Beleg: ' + esc(refTxt.slice(0, 32)) + '</text>' +
+      '<rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="4" fill="' + col[0] + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '"' + dash + '/>' +
+      '<text x="' + (n.x + 10) + '" y="' + (n.y + 18) + '" fill="' + col[2] + '" font-size="10.5" font-weight="700">«' + esc(n.st) + '»' + esc(flagTxt) + '</text>' +
+      '<text x="' + (n.x + 10) + '" y="' + (n.y + 41) + '" fill="' + titleCol + '" font-size="13" font-weight="700">' + esc(shortName) + '</text>' +
+      '<text x="' + (n.x + 10) + '" y="' + (n.y + 62) + '" fill="' + subCol + '" font-size="10" opacity="0.82">Beleg: ' + esc(refTxt.slice(0, 32)) + '</text>' +
       '</g>');
   }
   if (!nodes.length) {

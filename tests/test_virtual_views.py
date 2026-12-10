@@ -25,7 +25,7 @@ def _sample_ir() -> dict:
             {"id": "e3", "name": "MASC Kern", "stereotype": "System", "package": "Physical Resource Specifications/P2", "tags": {"source_ref": "Abschnitt 2.1"}},
             {"id": "e4", "name": "Lagedienst", "stereotype": "ServiceSpecification", "package": "Service Specifications/S1", "tags": {}},
             {"id": "e5", "name": "Verwaiste Faehigkeit", "stereotype": "Capability", "package": "Concepts/C1", "tags": {}},
-            {"id": "e6", "name": "Katalog-Dummy", "stereotype": "Capability", "package": "Modellelementekatalog/C1", "tags": {}},
+            {"id": "e6", "name": "Capability", "stereotype": "Capability", "package": "Modellelementekatalog/Capability", "tags": {}},
         ],
         "connectors": [
             {"source": "e3", "target": "e1", "stereotype": "Exhibits"},
@@ -37,7 +37,19 @@ def _sample_ir() -> dict:
 
 def test_list_viewpoints_and_nl_parser() -> None:
     vps = {v["code"] for v in virtual_views.list_viewpoints()}
-    assert {"C1", "C3", "L2", "P2", "S1", "R7", "A8"}.issubset(vps)
+    assert {"C1", "C3", "Cr", "C1-S1", "L2", "L2-L3", "L3", "L8", "P2", "S1", "S3", "S4", "R2", "R3", "R7", "A1", "A7", "A8"}.issubset(vps)
+
+    # Offizielle ADMBw-/MDG-/Leitfaden-V2.0-Farben pruefen
+    assert virtual_views.colors_for_element("Capability")[0] == "#C8D300"
+    assert virtual_views.colors_for_element("ServiceSpecification")[0] == "#CE8ABB"
+    assert virtual_views.colors_for_element("ServicePort")[0] == "#F0DCE6"
+    assert virtual_views.colors_for_element("OperationalPerformer")[0] == "#66B2E4"
+    assert virtual_views.colors_for_element("OperationalRole")[0] == "#C8E1FA"
+    assert virtual_views.colors_for_element("CapabilityConfiguration")[0] == "#EF7D00"
+    assert virtual_views.colors_for_element("ResourceRole")[0] == "#FF9B37"
+    assert virtual_views.colors_for_element("FunctionalRequirement")[0] == "#C8C8C8"
+    assert virtual_views.colors_for_element("ArchitecturalDescription")[0] == "#FFD618"
+    assert virtual_views.colors_for_element("DocumentReference")[0] == "#FFFFFF"
 
     p1 = virtual_views.parse_view_request("Zeig mir C3 rund um MASC ohne Waisen")
     assert p1["vp"] == "C3"
@@ -49,6 +61,9 @@ def test_list_viewpoints_and_nl_parser() -> None:
     assert "radardienst" in p2["focus"].lower()
     assert p2["include_orphans"] is True
 
+    p3 = virtual_views.parse_view_request("Zeig mir C1-S1 fuer MASC")
+    assert p3["vp"] == "C1-S1"
+
 
 def test_project_and_render_virtual_view_from_ir() -> None:
     ir = _sample_ir()
@@ -57,8 +72,8 @@ def test_project_and_render_virtual_view_from_ir() -> None:
     assert "Lagefuehrung" in names
     assert "MASC Kern" in names
     assert "Verwaiste Faehigkeit" in names
-    # Modellelementekatalog wird nicht als Produktivknoten gerendert
-    assert "Katalog-Dummy" not in names
+    # Abstrakter Katalog-Platzhalter (Name == Stereotyp) wird ausgeblendet
+    assert "Capability" not in names
     assert view["stats"]["orphans"] == 1
     assert view["stats"]["edges"] >= 2
 

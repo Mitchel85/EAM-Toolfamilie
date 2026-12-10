@@ -2672,34 +2672,61 @@ summary { cursor: pointer; color: var(--muted); }
     </div>
     <div style="padding:10px 12px;background:#0d1629;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <div style="display:flex;gap:4px;flex-wrap:wrap" id="vv-quick">
-        <button type="button" class="vv-btn" data-vp="C1" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">C1</button>
-        <button type="button" class="vv-btn" data-vp="C3" style="padding:5px 10px;font-size:0.82rem">C3</button>
-        <button type="button" class="vv-btn" data-vp="L2" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">L2</button>
-        <button type="button" class="vv-btn" data-vp="P2" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">P2</button>
-        <button type="button" class="vv-btn" data-vp="S1" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">S1</button>
-        <button type="button" class="vv-btn" data-vp="R7" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">R7</button>
-        <button type="button" class="vv-btn" data-vp="A8" style="padding:5px 10px;font-size:0.82rem;background:#1e293b">A8</button>
+        <button type="button" class="vv-btn" data-vp="C1" style="padding:5px 10px;font-size:0.82rem;background:#C8D300;color:#223000;border:2px solid #8A9400">C1</button>
+        <button type="button" class="vv-btn" data-vp="C3" style="padding:5px 10px;font-size:0.82rem;background:#C8D300;color:#223000;border:2px solid #ffffff">C3</button>
+        <button type="button" class="vv-btn" data-vp="S1" style="padding:5px 10px;font-size:0.82rem;background:#CE8ABB;color:#3B0A2E;border:2px solid #9C5388">S1</button>
+        <button type="button" class="vv-btn" data-vp="L2" style="padding:5px 10px;font-size:0.82rem;background:#66B2E4;color:#082F49;border:2px solid #2B7CB3">L2</button>
+        <button type="button" class="vv-btn" data-vp="P2" style="padding:5px 10px;font-size:0.82rem;background:#EF7D00;color:#2B1400;border:2px solid #B55D00">P2</button>
+        <button type="button" class="vv-btn" data-vp="R7" style="padding:5px 10px;font-size:0.82rem;background:#C8C8C8;color:#1E293B;border:2px solid #7F7F7F">R7</button>
+        <button type="button" class="vv-btn" data-vp="A8" style="padding:5px 10px;font-size:0.82rem;background:#FFD618;color:#2E2400;border:2px solid #B89600">A8</button>
       </div>
       <select id="vv-select" style="width:auto;margin:0;padding:5px 8px;font-size:0.84rem">
-        <option value="C1">C1 &ndash; Capability Taxonomy</option>
-        <option value="C2">C2 &ndash; Enterprise Vision</option>
-        <option value="C3" selected>C3 &ndash; Capability Dependencies</option>
-        <option value="C8">C8 &ndash; Capability Effects</option>
-        <option value="L1">L1 &ndash; Node Types</option>
-        <option value="L2">L2 &ndash; Logical Scenario</option>
-        <option value="L4">L4 &ndash; Logical Activities</option>
-        <option value="L7">L7 &ndash; Logical Data Model</option>
-        <option value="P1">P1 &ndash; Resource Types</option>
-        <option value="P2">P2 &ndash; Resource Structure</option>
-        <option value="P4">P4 &ndash; Resource Functions</option>
-        <option value="P7">P7 &ndash; Physical Data Model</option>
-        <option value="P8">P8 &ndash; Resource Constraints</option>
-        <option value="S1">S1 &ndash; Service Taxonomy</option>
-        <option value="S2">S2 &ndash; Service Structure</option>
-        <option value="R2">R2 &ndash; Requirements Overview</option>
-        <option value="R7">R7 &ndash; Requirements Traceability</option>
-        <option value="A2">A2 &ndash; Architecture Metadata</option>
-        <option value="A8">A8 &ndash; Standards / Protocols</option>
+        <optgroup label="Concepts (Gruen)">
+          <option value="C1">C1 &ndash; Capability Taxonomy</option>
+          <option value="C2">C2 &ndash; Enterprise Vision</option>
+          <option value="C3" selected>C3 &ndash; Capability Dependencies</option>
+          <option value="C8">C8 &ndash; Planning Assumptions</option>
+          <option value="Cr">Cr &ndash; Capability Roadmap</option>
+        </optgroup>
+        <optgroup label="Service Specifications (Rose)">
+          <option value="C1-S1">C1-S1 &ndash; Capability to Service Mapping</option>
+          <option value="S1">S1 &ndash; Service Taxonomy &amp; Variants</option>
+          <option value="S2">S2 &ndash; Service Structure &amp; Dependencies</option>
+          <option value="S3">S3 &ndash; Service Interfaces</option>
+          <option value="S4">S4 &ndash; Service Functions</option>
+          <option value="S7">S7 &ndash; Service Interface Parameters</option>
+          <option value="Sr">Sr &ndash; Service Change</option>
+        </optgroup>
+        <optgroup label="Logical Specifications (Blau)">
+          <option value="L1">L1 &ndash; Node Types</option>
+          <option value="L2-L3">L2-L3 &ndash; Logical Concept</option>
+          <option value="L2">L2 &ndash; Logical Scenario</option>
+          <option value="L3">L3 &ndash; Node Interaction</option>
+          <option value="L4">L4 &ndash; Logical Activities</option>
+          <option value="L7">L7 &ndash; Information Model</option>
+          <option value="L8">L8 &ndash; Logical Constraints</option>
+        </optgroup>
+        <optgroup label="Physical Resource Specifications (Orange)">
+          <option value="P1">P1 &ndash; Resource Types &amp; Service Provision</option>
+          <option value="P2">P2 &ndash; Resource Structure &amp; Dependencies</option>
+          <option value="P4">P4 &ndash; Resource Functions</option>
+          <option value="P7">P7 &ndash; Data Model</option>
+          <option value="P8">P8 &ndash; Resource Constraints</option>
+        </optgroup>
+        <optgroup label="Requirements (Grau)">
+          <option value="R2">R2 &ndash; Requirements Catalogue (PFK)</option>
+          <option value="R3">R3 &ndash; Requirement Dependencies</option>
+          <option value="R7">R7 &ndash; Requirement Derivation</option>
+        </optgroup>
+        <optgroup label="Architecture Foundation (Gelb)">
+          <option value="A1">A1 &ndash; Meta-Data Definitions</option>
+          <option value="A2">A2 &ndash; Architecture Products</option>
+          <option value="A3">A3 &ndash; Architecture Correspondence</option>
+          <option value="A6">A6 &ndash; Architecture Versions</option>
+          <option value="A7">A7 &ndash; Architecture Compliance</option>
+          <option value="A8">A8 &ndash; Standards &amp; Protocols</option>
+          <option value="Ar">Ar &ndash; Architecture Roadmap</option>
+        </optgroup>
       </select>
       <input type="text" id="vv-query" placeholder="Sprachwunsch oder Fokus, z.B. 'Zeig mir C3 rund um MASC ohne Waisen'" style="flex:1;min-width:220px;margin:0;padding:5px 10px;font-size:0.84rem">
       <label class="row" style="margin:0;font-size:0.82rem;color:var(--muted)"><input type="checkbox" id="vv-orphans" checked> Waisen zeigen</label>
@@ -3062,7 +3089,9 @@ function loadVirtualView(state, opts) {
   $("vv-dl-html").href = htmlDl;
   $("vv-newtab").href = htmlUrl;
   document.querySelectorAll(".vv-btn").forEach((b) => {
-    b.style.background = (!qText && b.dataset.vp === vp) ? "var(--accent)" : "#1e293b";
+    const active = (!qText && b.dataset.vp === vp);
+    b.style.outline = active ? "2px solid #ffffff" : "none";
+    b.style.opacity = active ? "1" : "0.82";
   });
 }
 

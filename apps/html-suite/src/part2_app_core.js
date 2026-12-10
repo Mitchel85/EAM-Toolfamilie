@@ -91,31 +91,36 @@ function qcol(row, name) {
   return undefined;
 }
 
-/* ---------- Architektur-Schicht & Farblogik (prägnante EAM-Farben) ---------- */
+/* ---------- Architektur-Schicht & Farblogik (exakte ADMBw-MDG-/Leitfaden-Farben) ---------- */
 function archCategory(st) {
   var s = String(st || '').toLowerCase();
   if (!s) return 'other';
-  if (/capability|vision|enterprise|goal|strategic|concept/.test(s)) return 'concept';
-  if (/service/.test(s)) return 'service';
-  if (/node|activity|process|logical|information|business|rule|state|exchange|role/.test(s)) return 'logical';
-  if (/system|resource|physical|software|artifact|hardware|device|network|platform|protocol|data|application|port|interface/.test(s)) return 'physical';
-  if (/project|milestone|workpackage|roadmap|configuration/.test(s)) return 'project';
-  if (/requirement|constraint|standard|measurement|measurable|property|stakeholder|concern|viewpoint|architecture/.test(s)) return 'req';
-  if (/organization|person|post|actor/.test(s)) return 'org';
+  /* Spezifische Zuordnungen zuerst (gemaess NAFv4-ADMBw-MDG-2026.05.xml & Leitfaden V2.0) */
+  if (/^(documentreference|smereference|reference|classification|measurement|measurementtype)$/.test(s)) return 'neutral';
+  if (/^capabilityconfiguration/.test(s)) return 'physical';
+  if (/^service/.test(s)) return 'service';
+  if (/^(architectural|standard|protocol|viewpoint|view|concern|finding|recommendation|metadata|alias|definition)/.test(s)) return 'foundation';
+  if (/^(capability|vision|enterprise|wholelife|actualenterprise|enduringtask|strategic|goal)/.test(s)) return 'concept';
+  if (/^(actualorganization|actualpost|actualperson|organization|postrole|person|actor)/.test(s)) return 'org';
+  if (/^(resource|actualresource|system|physical|software|artifact|hardware|device|network|platform|data|function|application)/.test(s)) return 'physical';
+  if (/^(operational|highleveloperational|information|location|actuallocation|environment|actualenvironment|condition|actualcondition|logical|node|activity|process|business|rule|state|exchange)/.test(s)) return 'logical';
+  if (/^(actualproject|project|milestone|workpackage|roadmap)/.test(s)) return 'project';
+  if (/requirement|fitcriterion|fulfilmentcriterion/.test(s)) return 'req';
   return 'other';
 }
-/* Farben gemäß ADMBw/NAFv4: color = Schichtfarbe (Header/Rand), fill = heller Elementton.
-   Quellen: NAFv4.1 Fig. 18; Bw „Grundlagen Methode Architektur nach NAFv4“ Abb. 36 (S. 58);
-   Bw-Leitfaden zur ADMBw-Verwendung, Abb. 35 (S. 42) — siehe docs/ADMBw-Farben.md */
+/* Exakte Farben gemaess NAFv4-ADMBw-MDG-2026.05.xml & Leitfaden Architekturen fuer FFFmLV V2.0 (17.04.2026):
+   Concepts #C8D300 | Service #CE8ABB | Logical #66B2E4 | Physical #EF7D00 | Requirements #C8C8C8 | Foundation #FFD618 | Referenzen #FFFFFF */
 var CAT_META = {
-  concept:  { label: 'Konzepte & Fähigkeiten', color: '#C8D300', fill: '#F6FF5D', rank: 0 },
-  service:  { label: 'Dienste (Services)',     color: '#CE8ABB', fill: '#E7C7DE', rank: 1 },
-  logical:  { label: 'Logik & Prozesse',       color: '#66B2E4', fill: '#B2D8F1', rank: 2 },
-  org:      { label: 'Organisation & Akteure', color: '#EF7D00', fill: '#FFCA90', rank: 3 },
-  physical: { label: 'Systeme & Ressourcen',   color: '#EF7D00', fill: '#FFCA90', rank: 3 },
-  project:  { label: 'Projekte & Roadmap',     color: '#66B2E4', fill: '#B2D8F1', rank: 4 },
-  req:      { label: 'Anforderungen & Normen', color: '#C9C9C9', fill: '#EDEDED', rank: 4 },
-  other:    { label: 'Weitere Elemente',       color: '#DADADA', fill: '#F2F2F2', rank: 3 }
+  concept:    { label: 'Concepts (Fähigkeiten)',     color: '#8A9400', fill: '#C8D300', rank: 0 },
+  service:    { label: 'Service Specifications',     color: '#9C5388', fill: '#CE8ABB', rank: 1 },
+  logical:    { label: 'Logical Specifications',     color: '#2B7CB3', fill: '#66B2E4', rank: 2 },
+  org:        { label: 'Organisation & Rollen',      color: '#B55D00', fill: '#EF7D00', rank: 3 },
+  physical:   { label: 'Physical Resource Specs',    color: '#B55D00', fill: '#EF7D00', rank: 3 },
+  project:    { label: 'Projekte & Meilensteine',    color: '#2B7CB3', fill: '#66B2E4', rank: 4 },
+  req:        { label: 'Requirements',               color: '#7F7F7F', fill: '#C8C8C8', rank: 4 },
+  foundation: { label: 'Architecture Foundation',    color: '#B89600', fill: '#FFD618', rank: 5 },
+  neutral:    { label: 'Referenzen & Messwerte',     color: '#64748B', fill: '#FFFFFF', rank: 5 },
+  other:      { label: 'Weitere Elemente',           color: '#64748B', fill: '#F2F2F2', rank: 6 }
 };
 function stColor(st) {
   var cat = archCategory(st);

@@ -22,14 +22,46 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-# Offizielle NAFv4-/ADMBw-Perspektivfarben (Hintergrund, Rahmen, Akzent)
+# Exakte offizielle ADMBw-MDG-/Model-Wizard-Farben (Quelle: NAFv4-ADMBw-MDG-2026.05.xml
+# & Leitfaden "Architekturen fuer FFFmLV" V2.0 vom 17.04.2026, Abb. 2-49):
+# Tupel: (Fuellfarbe, Rahmenfarbe, Akzent-/Textfarbe)
 PERSPECTIVE_COLORS: dict[str, tuple[str, str, str]] = {
-    "Concepts": ("#fef3c7", "#d97706", "#92400e"),
-    "Logical Specifications": ("#e0f2fe", "#0284c7", "#075985"),
-    "Service Specifications": ("#ede9fe", "#7c3aed", "#5b21b6"),
-    "Physical Resource Specifications": ("#d1fae5", "#059669", "#065f46"),
-    "Requirements": ("#ffe4e6", "#e11d48", "#9f1239"),
-    "Architecture Foundation": ("#f1f5f9", "#475569", "#1e293b"),
+    "Concepts": ("#C8D300", "#8A9400", "#223000"),
+    "Service Specifications": ("#CE8ABB", "#9C5388", "#3B0A2E"),
+    "Logical Specifications": ("#66B2E4", "#2B7CB3", "#082F49"),
+    "Physical Resource Specifications": ("#EF7D00", "#B55D00", "#2B1400"),
+    "Requirements": ("#C8C8C8", "#7F7F7F", "#1E293B"),
+    "Architecture Foundation": ("#FFD618", "#B89600", "#2E2400"),
+}
+
+# Exakte Stereotyp-Farbabweichungen aus der ADMBw-MDG (Rollen, Ports, Referenzen, Messwerte)
+STEREOTYPE_COLORS: dict[str, tuple[str, str, str]] = {
+    # Rollen / Bestandteile (hellere ADMBw-Toene wie im Leitfaden & Model Wizard)
+    "OperationalRole": ("#C8E1FA", "#2B7CB3", "#082F49"),
+    "OperationalActivityAction": ("#C8E1FA", "#2B7CB3", "#082F49"),
+    "OperationalPort": ("#C8E1FA", "#2B7CB3", "#082F49"),
+    "InformationRole": ("#C8E1FA", "#2B7CB3", "#082F49"),
+    "ResourceRole": ("#FF9B37", "#B55D00", "#2B1400"),
+    "ResourcePort": ("#FF9B37", "#B55D00", "#2B1400"),
+    "PostRole": ("#FF9B37", "#B55D00", "#2B1400"),
+    "DataRole": ("#FF9B37", "#B55D00", "#2B1400"),
+    "ServiceSpecificationRole": ("#F0DCE6", "#9C5388", "#3B0A2E"),
+    "ServicePort": ("#F0DCE6", "#9C5388", "#3B0A2E"),
+    "ServiceFunctionAction": ("#F0DCE6", "#9C5388", "#3B0A2E"),
+    "CapabilityRole": ("#DCDC78", "#8A9400", "#223000"),
+    "ProtocolLayer": ("#FFE664", "#B89600", "#2E2400"),
+    # Referenzen, Einstufungen, Messwerte (weiss mit grauem Rahmen wie Abb. 4, 16, 20, 26, 46, 49)
+    "DocumentReference": ("#FFFFFF", "#64748B", "#334155"),
+    "SMEReference": ("#FFFFFF", "#64748B", "#334155"),
+    "Reference": ("#FFFFFF", "#64748B", "#334155"),
+    "Classification": ("#FFFFFF", "#64748B", "#334155"),
+    "Measurement": ("#FFFFFF", "#64748B", "#334155"),
+    "MeasurementType": ("#FFFFFF", "#64748B", "#334155"),
+    "Change": ("#FFFDE0", "#94A3B8", "#334155"),
+    # Security (ADMBw Violett)
+    "SecurityConstraint": ("#9370DB", "#6D28D9", "#FFFFFF"),
+    "SecurityEnclave": ("#9370DB", "#6D28D9", "#FFFFFF"),
+    "SecurityProcess": ("#9370DB", "#6D28D9", "#FFFFFF"),
 }
 
 # Kern-Definitionen der wichtigsten ADMBw-Viewpoints (plus Fallback fuer alle 52 Codes)
@@ -60,63 +92,110 @@ VIEWPOINT_SPECS: dict[str, dict[str, Any]] = {
         "keywords": ("faehigkeitsabhaengigkeiten", "fähigkeitsabhängigkeiten", "abhaengigkeit", "abhängigkeit"),
     },
     "C8": {
-        "title": "Capability Effects & Constraints (Strategische Vorgaben)",
+        "title": "Planning Assumptions (Strategische Vorgaben)",
         "perspective": "Concepts",
         "layout": "flow",
-        "elements": ("Capability", "StrategicConstraint", "FunctionalRequirement", "NonfunctionalRequirement"),
-        "connectors": ("Satisfy", "CapabilityDependency", "RealiseRequirement"),
-        "keywords": ("strategische vorgaben", "effects"),
+        "elements": ("Capability", "StrategicConstraint", "DocumentReference", "SMEReference", "Reference", "Classification"),
+        "core_elements": ("Capability", "StrategicConstraint"),
+        "connectors": ("Satisfy", "JustifiedBy", "Classified", "CapabilityDependency"),
+        "keywords": ("strategische vorgaben", "planning assumptions", "annahmen"),
+    },
+    "Cr": {
+        "title": "Capability Roadmap (Faehigkeiten & Ressourcenverbund)",
+        "perspective": "Concepts",
+        "layout": "flow",
+        "elements": ("Capability", "CapabilityConfiguration", "ActualEnterprisePhase", "StrategicConstraint"),
+        "core_elements": ("Capability", "CapabilityConfiguration"),
+        "connectors": ("Exhibits", "MapsToCapability", "Achieves"),
+        "keywords": ("capability roadmap", "faehigkeitsroadmap", "fähigkeitsroadmap"),
+    },
+    "C1-S1": {
+        "title": "Capability to Service Mapping (Einordnung Faehigkeitslage)",
+        "perspective": "Service Specifications",
+        "layout": "flow",
+        "elements": ("ServiceSpecification", "Capability", "Environment", "ActualEnvironment"),
+        "core_elements": ("ServiceSpecification", "Capability"),
+        "connectors": ("Exhibits", "EnvironmentalCondition", "MapsToCapability"),
+        "keywords": ("capability to service", "einordnung faehigkeitslage", "c1-s1"),
     },
     "L1": {
-        "title": "Node Types (Logische Akteure & Rollen)",
+        "title": "Node Types (Logische Aufgabentraeger-Taxonomie)",
         "perspective": "Logical Specifications",
         "layout": "tree",
-        "elements": ("OperationalPerformer", "OperationalArchitecture", "OperationalRole", "Organization"),
-        "connectors": ("Generalization", "Aggregation", "IsCapableToPerform"),
-        "keywords": ("akteure", "rollen", "performer"),
+        "elements": ("OperationalPerformer", "OperationalArchitecture", "OperationalRole"),
+        "connectors": ("PropertySetGeneralisation", "Generalization", "Aggregation"),
+        "keywords": ("aufgabentraeger", "aufgabenträger", "node types", "akteure"),
+    },
+    "L2-L3": {
+        "title": "Logical Concept (Operationelles Gesamtkonzept)",
+        "perspective": "Logical Specifications",
+        "layout": "columns",
+        "elements": ("HighLevelOperationalConcept", "OperationalArchitecture", "OperationalPerformer"),
+        "connectors": ("Association", "Dependency", "DescribedBy"),
+        "keywords": ("logical concept", "big picture", "gesamtkonzept"),
     },
     "L2": {
-        "title": "Logical Scenario (Logische Struktur & Informationsfluesse)",
+        "title": "Logical Scenario (Anwendungsfaelle & Logische Struktur)",
         "perspective": "Logical Specifications",
         "layout": "flow",
-        "elements": ("OperationalPerformer", "OperationalArchitecture", "OperationalActivity", "InformationElement", "ServiceSpecification"),
-        "core_elements": ("OperationalPerformer", "OperationalActivity", "InformationElement"),
-        "connectors": ("OperationalExchange", "IsCapableToPerform", "ActsUpon", "Consumes", "Control"),
-        "keywords": ("logische struktur", "operativ", "informationsfluss", "szenario"),
+        "elements": ("OperationalArchitecture", "OperationalPerformer", "OperationalRole", "Measurement", "Location", "ActualLocation", "ActualEnvironment", "Environment", "ServiceSpecification"),
+        "core_elements": ("OperationalArchitecture", "OperationalPerformer", "OperationalRole"),
+        "connectors": ("ConsumedBy", "LocationType", "RequiredEnvironment", "EnvironmentalContext", "OperationalExchange", "IsCapableToPerform"),
+        "keywords": ("logische struktur", "anwendungsfall", "szenario", "logical nodes"),
+    },
+    "L3": {
+        "title": "Node Interaction (Informationsaustauschbeziehungen)",
+        "perspective": "Logical Specifications",
+        "layout": "flow",
+        "elements": ("OperationalArchitecture", "OperationalRole", "OperationalPerformer", "InformationElement", "Measurement"),
+        "core_elements": ("OperationalRole", "OperationalPerformer", "InformationElement"),
+        "connectors": ("OperationalExchange", "Conveys", "ActsUpon"),
+        "keywords": ("node interaction", "informationsaustausch", "austauschbeziehung"),
     },
     "L4": {
         "title": "Logical Activities (Prozesse & Aktivitaeten)",
         "perspective": "Logical Specifications",
         "layout": "flow",
-        "elements": ("OperationalActivity", "OperationalPerformer", "InformationElement", "OperationalConstraint"),
-        "core_elements": ("OperationalActivity",),
-        "connectors": ("IsCapableToPerform", "ActsUpon", "Control", "OperationalExchange", "Satisfy"),
-        "keywords": ("aktivitaeten", "aktivitäten", "prozesse"),
+        "elements": ("OperationalActivity", "OperationalActivityAction", "OperationalPerformer", "OperationalArchitecture", "OperationalRole", "InformationElement"),
+        "core_elements": ("OperationalActivity", "OperationalActivityAction"),
+        "connectors": ("Implements", "PerformsInContext", "IsCapableToPerform", "ControlFlow", "OperationalControlFlow", "OperationalMessageFlow", "ActsUpon"),
+        "keywords": ("aktivitaeten", "aktivitäten", "prozesse", "bpmn"),
     },
     "L7": {
-        "title": "Logical Data Model (Informationsobjekte)",
+        "title": "Information Model (Konzeptionelles Informationsmodell)",
         "perspective": "Logical Specifications",
-        "layout": "columns",
-        "elements": ("InformationElement", "DataElement", "OperationalActivity"),
-        "connectors": ("ActsUpon", "OperationalExchange", "Association", "Aggregation"),
-        "keywords": ("datenmodell", "informationsobjekt", "lagebild"),
+        "layout": "tree",
+        "elements": ("InformationElement", "Classification", "DataModel"),
+        "core_elements": ("InformationElement",),
+        "connectors": ("Generalization", "Aggregation", "Composition", "Classified", "Implements", "Association"),
+        "keywords": ("informationsmodell", "informationsobjekt", "lagebild"),
+    },
+    "L8": {
+        "title": "Logical Constraints (Operationelle Vorgaben)",
+        "perspective": "Logical Specifications",
+        "layout": "flow",
+        "elements": ("OperationalConstraint", "OperationalActivity", "OperationalPerformer", "StrategicConstraint", "DocumentReference", "SMEReference", "Classification"),
+        "core_elements": ("OperationalConstraint",),
+        "connectors": ("Satisfy", "Implements", "JustifiedBy", "Classified"),
+        "keywords": ("operationelle vorgaben", "logical constraints"),
     },
     "P1": {
-        "title": "Resource Types (System- & Ressourcentaxonomie)",
+        "title": "Resource Types & Service Provision (Ressourcentaxonomie)",
         "perspective": "Physical Resource Specifications",
         "layout": "tree",
-        "elements": ("System", "ResourceArtifact", "Software", "Hardware", "CapabilityConfiguration", "Organization"),
-        "connectors": ("Generalization", "Aggregation", "Composition", "HostedOn"),
-        "keywords": ("systemtaxonomie", "ressourcen", "systeme"),
+        "elements": ("CapabilityConfiguration", "ResourceArchitecture", "System", "ResourceArtifact", "Software", "Hardware", "Organization", "ServiceSpecification", "ActualEnterprisePhase"),
+        "core_elements": ("CapabilityConfiguration", "ResourceArchitecture", "System", "ResourceArtifact", "Software", "Hardware"),
+        "connectors": ("PropertySetGeneralisation", "Generalization", "ServiceProvision", "Forecast", "ForecastPeriod", "Aggregation"),
+        "keywords": ("systemtaxonomie", "ressourcentaxonomie", "service provision", "systeme"),
     },
     "P2": {
-        "title": "Resource Structure & Connectivity (Systemstruktur & Schnittstellen)",
+        "title": "Resource Structure & Dependencies (Systemstruktur, Hosting & Realisierung)",
         "perspective": "Physical Resource Specifications",
         "layout": "flow",
-        "elements": ("CapabilityConfiguration", "System", "ResourceArtifact", "Software", "Hardware", "ServiceSpecification", "Capability"),
-        "core_elements": ("CapabilityConfiguration", "System", "ResourceArtifact", "Software", "Hardware"),
-        "connectors": ("ResourceExchange", "ResourceDependency", "HostedOn", "Control", "ServiceProvision", "Exhibits", "Implements", "ResourceToServiceDependency"),
-        "keywords": ("systemstruktur", "schnittstellen", "physisch", "konnektivitaet", "konnektivität"),
+        "elements": ("CapabilityConfiguration", "ResourceArchitecture", "ResourceRole", "System", "ResourceArtifact", "Software", "Hardware", "Organization", "ActualProject", "OperationalArchitecture", "OperationalRole", "ActualEnvironment", "Measurement"),
+        "core_elements": ("CapabilityConfiguration", "ResourceArchitecture", "ResourceRole", "System", "ResourceArtifact", "Software", "Hardware"),
+        "connectors": ("ResourceExchange", "ResourceDependency", "HostedOn", "Implements", "RequiredEnvironment", "IsResponsibleFor", "IsAccountableFor", "ServiceProvision", "Exhibits"),
+        "keywords": ("systemstruktur", "schnittstellen", "physisch", "hosting", "node realization"),
     },
     "P4": {
         "title": "Resource Functions (Systemfunktionen)",
@@ -127,72 +206,161 @@ VIEWPOINT_SPECS: dict[str, dict[str, Any]] = {
         "keywords": ("funktionen", "systemfunktionen"),
     },
     "P7": {
-        "title": "Physical Data Model (Physische Daten)",
+        "title": "Data Model (Physisches Datenmodell)",
         "perspective": "Physical Resource Specifications",
         "layout": "columns",
-        "elements": ("DataElement", "InformationElement", "System", "Software"),
-        "connectors": ("ResourceExchange", "Implements", "Association"),
-        "keywords": ("physische daten",),
+        "elements": ("DataModel", "DataElement", "InformationElement", "System", "Software"),
+        "core_elements": ("DataModel", "DataElement"),
+        "connectors": ("ResourceExchange", "Implements", "Aggregation", "Association"),
+        "keywords": ("datenmodell", "physische daten", "datenelement"),
     },
     "P8": {
-        "title": "Resource Constraints (Technische Vorgaben)",
+        "title": "Resource Constraints (Implementierungsvorgaben)",
         "perspective": "Physical Resource Specifications",
         "layout": "flow",
-        "elements": ("ResourceConstraint", "System", "ResourceArtifact", "Software", "Standard", "Protocol"),
-        "connectors": ("Satisfy", "ConformsTo", "ResourceDependency"),
-        "keywords": ("technische vorgaben", "constraints"),
+        "elements": ("ResourceConstraint", "CapabilityConfiguration", "ResourceArtifact", "System", "Software", "OperationalConstraint", "DocumentReference", "SMEReference", "Classification", "Standard"),
+        "core_elements": ("ResourceConstraint",),
+        "connectors": ("Satisfy", "Implements", "JustifiedBy", "Classified", "ConformsTo"),
+        "keywords": ("implementierungsvorgaben", "technische vorgaben", "resource constraints"),
     },
     "S1": {
-        "title": "Service Taxonomy & Provision (Dienste & Bereitstellung)",
+        "title": "Service Taxonomy & Variants (IT-Services & Varianten)",
         "perspective": "Service Specifications",
-        "layout": "flow",
-        "elements": ("ServiceSpecification", "System", "ResourceArtifact", "Software", "OperationalActivity", "Capability"),
+        "layout": "tree",
+        "elements": ("ServiceSpecification", "CapabilityConfiguration", "System", "Capability"),
         "core_elements": ("ServiceSpecification",),
-        "connectors": ("ServiceProvision", "ServiceDependency", "ServiceGeneralization", "Consumes", "Exhibits", "ResourceToServiceDependency"),
-        "keywords": ("dienste", "services", "dienstbereitstellung"),
+        "connectors": ("ServiceGeneralization", "ServiceProvision", "Exhibits", "ServiceDependency"),
+        "keywords": ("dienste", "services", "service taxonomy", "servicevarianten"),
     },
     "S2": {
-        "title": "Service Structure & Dependencies (Dienstabhaengigkeiten)",
+        "title": "Service Structure, Dependencies & Warranties",
         "perspective": "Service Specifications",
         "layout": "flow",
-        "elements": ("ServiceSpecification", "System", "OperationalActivity", "Protocol", "Standard"),
-        "core_elements": ("ServiceSpecification",),
-        "connectors": ("ServiceDependency", "ServiceProvision", "Consumes", "ConformsTo"),
-        "keywords": ("dienstabhaengigkeiten", "dienstabhängigkeiten"),
+        "elements": ("ServiceSpecification", "ServiceSpecificationRole", "Measurement", "ActualEnvironment", "ResourceArchitecture", "System"),
+        "core_elements": ("ServiceSpecification", "ServiceSpecificationRole"),
+        "connectors": ("ServiceDependency", "ServiceConnector", "EnvironmentalContext", "ServiceProvision"),
+        "keywords": ("dienstabhaengigkeiten", "dienstabhängigkeiten", "warranties", "service structure"),
+    },
+    "S3": {
+        "title": "Service Interfaces (Logische Kontextsicht & Schnittstellen)",
+        "perspective": "Service Specifications",
+        "layout": "flow",
+        "elements": ("ServiceSpecification", "ServicePort", "ServiceInterface", "DataElement", "Standard"),
+        "core_elements": ("ServiceSpecification", "ServicePort", "ServiceInterface"),
+        "connectors": ("ServiceConnector", "ConformsTo"),
+        "keywords": ("service interfaces", "serviceschnittstelle", "logische kontextsicht"),
+    },
+    "S4": {
+        "title": "Service Functions (Servicefunktionen)",
+        "perspective": "Service Specifications",
+        "layout": "flow",
+        "elements": ("ServiceSpecification", "ServiceFunction"),
+        "core_elements": ("ServiceSpecification", "ServiceFunction"),
+        "connectors": ("IsCapableToPerform",),
+        "keywords": ("servicefunktionen", "service functions"),
+    },
+    "S7": {
+        "title": "Service Interface Parameters (Schnittstellenfunktionen)",
+        "perspective": "Service Specifications",
+        "layout": "flow",
+        "elements": ("ServiceInterface", "ServicePort", "ServiceFunction"),
+        "core_elements": ("ServiceInterface", "ServiceFunction"),
+        "connectors": ("ProvidesServiceFunction",),
+        "keywords": ("service interface parameters", "schnittstellenfunktionen"),
+    },
+    "Sr": {
+        "title": "Service Change (Aenderungsbedarf an Services)",
+        "perspective": "Service Specifications",
+        "layout": "flow",
+        "elements": ("ServiceSpecification", "Change"),
+        "core_elements": ("ServiceSpecification", "Change"),
+        "connectors": ("Trace", "trace", "Dependency"),
+        "keywords": ("service change", "aenderungsbedarf", "änderungsbedarf"),
     },
     "R2": {
-        "title": "Requirements Taxonomy (Anforderungshierarchie)",
+        "title": "Requirements Catalogue (Priorisierter Forderungskatalog PFK)",
         "perspective": "Requirements",
         "layout": "tree",
-        "elements": ("FunctionalRequirement", "NonfunctionalRequirement", "BWRequirement", "Requirement"),
-        "connectors": ("DerivedFrom", "Refine", "Generalization", "Aggregation"),
-        "keywords": ("anforderungshierarchie",),
+        "elements": ("RequirementCatalogue", "RequirementCategory", "FunctionalRequirement", "NonfunctionalRequirement", "BWRequirement", "Requirement"),
+        "connectors": ("PartOfCatalogue", "PartOfCategory", "DerivedFrom", "Generalization", "Aggregation"),
+        "keywords": ("forderungskatalog", "pfk", "anforderungshierarchie"),
     },
-    "R7": {
-        "title": "Requirements Realisation (Anforderungsabdeckung)",
+    "R3": {
+        "title": "Requirement Dependencies (Forderungsabhaengigkeiten)",
         "perspective": "Requirements",
         "layout": "flow",
-        "elements": ("FunctionalRequirement", "NonfunctionalRequirement", "BWRequirement", "Requirement", "System", "ServiceSpecification", "Capability", "OperationalActivity", "ResourceArtifact"),
+        "elements": ("FunctionalRequirement", "NonfunctionalRequirement", "BWRequirement", "Requirement"),
+        "connectors": ("IsDuplicateOf", "DuplicateOf", "Refines", "ConflictsWith", "Requires", "Replaces"),
+        "keywords": ("forderungsabhaengigkeiten", "forderungsabhängigkeiten", "widerspruch"),
+    },
+    "R7": {
+        "title": "Requirement Derivation (Forderungsableitung & Realisierung)",
+        "perspective": "Requirements",
+        "layout": "flow",
+        "elements": ("FunctionalRequirement", "NonfunctionalRequirement", "BWRequirement", "Requirement", "OperationalConstraint", "OperationalArchitecture", "OperationalRole", "CapabilityConfiguration", "ResourceRole", "System", "SMEReference", "DocumentReference"),
         "core_elements": ("FunctionalRequirement", "NonfunctionalRequirement", "BWRequirement", "Requirement"),
-        "connectors": ("RealiseRequirement", "Satisfy", "DerivedFrom", "Verify"),
-        "keywords": ("anforderungen", "anforderungsabdeckung", "requirements"),
+        "connectors": ("DerivedFrom", "ToBeRealizedBy", "RealiseRequirement", "Satisfy", "Implements", "JustifiedBy"),
+        "keywords": ("anforderungen", "forderungsableitung", "anforderungsabdeckung", "requirements"),
     },
-    "A2": {
-        "title": "Architecture Products & References (Architekturprodukte)",
-        "perspective": "Architecture Foundation",
-        "layout": "columns",
-        "elements": ("ArchitecturalDescription", "Viewpoint", "View", "Concern", "DocumentReference", "SMEReference"),
-        "connectors": ("ConformsTo", "Association", "Dependency"),
-        "keywords": ("architekturprodukte", "referenzen"),
-    },
-    "A8": {
-        "title": "Standards & Protocols (Standards-Konformitaet)",
+    "A1": {
+        "title": "Meta-Data Definitions (Architekturbeschreibung & Metadaten)",
         "perspective": "Architecture Foundation",
         "layout": "flow",
-        "elements": ("Standard", "Protocol", "System", "ServiceSpecification", "ResourceArtifact", "Software"),
-        "core_elements": ("Standard", "Protocol"),
-        "connectors": ("ConformsTo", "ResourceDependency", "ServiceDependency"),
-        "keywords": ("standards", "protokolle", "konformitaet", "konformität"),
+        "elements": ("ArchitecturalDescription", "Standard", "Classification", "ActualProject", "ActualProjectMilestone", "CapabilityConfiguration", "OperationalArchitecture"),
+        "core_elements": ("ArchitecturalDescription",),
+        "connectors": ("ConformsTo", "Classified", "ArchitectureForProject", "DescribedBy", "Expresses"),
+        "keywords": ("metadaten", "architekturbeschreibung", "a1"),
+    },
+    "A2": {
+        "title": "Architecture Products (Stakeholder, Concerns & Viewpoints)",
+        "perspective": "Architecture Foundation",
+        "layout": "flow",
+        "elements": ("ArchitecturalDescription", "ActualPost", "ActualOrganization", "ActualPerson", "Concern", "Viewpoint", "View", "ActualEnterprisePhase"),
+        "core_elements": ("Concern", "Viewpoint", "View"),
+        "connectors": ("StakeholderConcern", "ViewpointToStakeholder", "ConcernForViewpoint", "ConcernForView", "CompliesViewpoint", "ConcernForActualEnterprisePhase"),
+        "keywords": ("architekturprodukte", "stakeholder", "analysefragen", "concerns"),
+    },
+    "A3": {
+        "title": "Architecture Correspondence (Abhaengigkeiten zu anderen Architekturen)",
+        "perspective": "Architecture Foundation",
+        "layout": "flow",
+        "elements": ("ArchitecturalDescription",),
+        "connectors": ("ArchitecturalReference",),
+        "keywords": ("correspondence", "fremdarchitektur", "architekturreferenz"),
+    },
+    "A6": {
+        "title": "Architecture Versions (Versionsgeschichte)",
+        "perspective": "Architecture Foundation",
+        "layout": "flow",
+        "elements": ("ArchitecturalDescription",),
+        "connectors": ("ArchitecturalSequence",),
+        "keywords": ("versionen", "versionsgeschichte"),
+    },
+    "A7": {
+        "title": "Architecture Compliance (Findings, Recommendations & SameAs)",
+        "perspective": "Architecture Foundation",
+        "layout": "flow",
+        "elements": ("Finding", "Recommendation", "Information", "OperationalPerformer", "CapabilityConfiguration", "System"),
+        "core_elements": ("Finding", "Recommendation"),
+        "connectors": ("RefersTo", "ResultsFrom", "RealizesRecommendation", "SameAs", "NoteLink"),
+        "keywords": ("compliance", "findings", "erkenntnisse", "empfehlungen"),
+    },
+    "A8": {
+        "title": "Standards & Protocols (Verwendete Normen & Protokollstacks)",
+        "perspective": "Architecture Foundation",
+        "layout": "flow",
+        "elements": ("Standard", "Protocol", "Protocolstack", "ProtocolLayer", "ActualOrganization", "System", "ServiceSpecification"),
+        "core_elements": ("Standard", "Protocol", "Protocolstack"),
+        "connectors": ("RatifiedStandards", "ConformsTo", "ResourceDependency", "ServiceDependency"),
+        "keywords": ("standards", "protokolle", "normen", "konformitaet", "konformität"),
+    },
+    "Ar": {
+        "title": "Architecture Roadmap (Zukuenftige Architekturentwicklung)",
+        "perspective": "Architecture Foundation",
+        "layout": "flow",
+        "elements": ("ArchitecturalDescription",),
+        "connectors": ("ArchitecturalSequence",),
+        "keywords": ("architecture roadmap", "architekturroadmap"),
     },
 }
 
@@ -205,26 +373,51 @@ _PERSP_BY_LETTER: dict[str, str] = {
     "R": "Requirements",
 }
 
+# Reihenfolge kritisch! Spezifischere Praefixe (z.B. CapabilityConfiguration, ActualOrganization)
+# stehen VOR allgemeineren Praefixen (Capability, Actual...).
 _STEREO_PERSP: tuple[tuple[str, str], ...] = (
-    ("Capability", "Concepts"),
-    ("Enterprise", "Concepts"),
-    ("WholeLife", "Concepts"),
-    ("Strategic", "Concepts"),
-    ("Operational", "Logical Specifications"),
-    ("Information", "Logical Specifications"),
-    ("Service", "Service Specifications"),
+    # Spezifische Praefixe zuerst (Requirements VOR Function; CapabilityConfiguration VOR Capability!)
+    ("FunctionalRequirement", "Requirements"),
+    ("NonfunctionalRequirement", "Requirements"),
+    ("NonFunctionalRequirement", "Requirements"),
+    ("BWRequirement", "Requirements"),
+    ("Requirement", "Requirements"),
+    ("FitCriterion", "Requirements"),
+    ("FulfilmentCriterion", "Requirements"),
+    ("CapabilityConfiguration", "Physical Resource Specifications"),
+    ("ActualOrganization", "Physical Resource Specifications"),
+    ("ActualPost", "Physical Resource Specifications"),
+    ("ActualPerson", "Physical Resource Specifications"),
+    ("ActualResource", "Physical Resource Specifications"),
     ("Resource", "Physical Resource Specifications"),
     ("System", "Physical Resource Specifications"),
     ("Software", "Physical Resource Specifications"),
     ("Hardware", "Physical Resource Specifications"),
     ("Organization", "Physical Resource Specifications"),
+    ("PostRole", "Physical Resource Specifications"),
     ("Function", "Physical Resource Specifications"),
     ("DataElement", "Physical Resource Specifications"),
-    ("Requirement", "Requirements"),
-    ("FunctionalRequirement", "Requirements"),
-    ("NonfunctionalRequirement", "Requirements"),
-    ("NonFunctionalRequirement", "Requirements"),
-    ("BWRequirement", "Requirements"),
+    ("DataModel", "Physical Resource Specifications"),
+    ("DataRole", "Physical Resource Specifications"),
+    ("Capability", "Concepts"),
+    ("Enterprise", "Concepts"),
+    ("WholeLife", "Concepts"),
+    ("ActualEnterprise", "Concepts"),
+    ("EnduringTask", "Concepts"),
+    ("ActualEnduringTask", "Concepts"),
+    ("Strategic", "Concepts"),
+    ("Service", "Service Specifications"),
+    ("Operational", "Logical Specifications"),
+    ("HighLevelOperational", "Logical Specifications"),
+    ("Information", "Logical Specifications"),
+    ("Location", "Logical Specifications"),
+    ("ActualLocation", "Logical Specifications"),
+    ("Environment", "Logical Specifications"),
+    ("ActualEnvironment", "Logical Specifications"),
+    ("Condition", "Logical Specifications"),
+    ("ActualCondition", "Logical Specifications"),
+    ("ActualProject", "Logical Specifications"),
+    ("Project", "Logical Specifications"),
 )
 
 
@@ -236,17 +429,37 @@ def perspective_for_stereotype(stereotype: str) -> str:
     return "Architecture Foundation"
 
 
+def colors_for_element(stereotype: str, perspective: str | None = None) -> tuple[str, str, str]:
+    """Liefert exakte ADMBw-MDG-Farben (bg, border, text) fuer ein Element."""
+    s = str(stereotype or "").strip()
+    if s in STEREOTYPE_COLORS:
+        return STEREOTYPE_COLORS[s]
+    persp = perspective or perspective_for_stereotype(s)
+    return PERSPECTIVE_COLORS.get(persp, ("#FFD618", "#B89600", "#2E2400"))
+
+
 def list_viewpoints() -> list[dict[str, str]]:
-    """Liefert alle unterstuetzten ADMBw-Viewpoints sortiert fuer UI-Auswahl."""
-    order = ("C1", "C2", "C3", "C8", "L1", "L2", "L4", "L7", "P1", "P2", "P4", "P7", "P8", "S1", "S2", "R2", "R7", "A2", "A8")
+    """Liefert alle unterstuetzten Leitfaden-V2.0-/ADMBw-Viewpoints sortiert fuer UI-Auswahl."""
+    order = (
+        "C1", "C2", "C3", "C8", "Cr",
+        "C1-S1", "S1", "S2", "S3", "S4", "S7", "Sr",
+        "L1", "L2-L3", "L2", "L3", "L4", "L7", "L8",
+        "P1", "P2", "P4", "P7", "P8",
+        "R2", "R3", "R7",
+        "A1", "A2", "A3", "A6", "A7", "A8", "Ar",
+    )
     out: list[dict[str, str]] = []
     for code in order:
         spec = VIEWPOINT_SPECS[code]
+        bg, border, fg = PERSPECTIVE_COLORS.get(spec["perspective"], ("#FFD618", "#B89600", "#2E2400"))
         out.append({
             "code": code,
             "title": spec["title"],
             "perspective": spec["perspective"],
             "layout": spec["layout"],
+            "color": bg,
+            "border": border,
+            "text_color": fg,
         })
     return out
 
@@ -256,13 +469,17 @@ def parse_view_request(text: str) -> dict[str, Any]:
     raw = str(text or "").strip()
     low = raw.casefold()
     vp = ""
-    # 1. Expliziter ADMBw-Viewpoint-Code (z.B. C3, P2, L2, S1, R7, A8, Cr, Rr)
-    m = re.search(r"\b([ACLPSSRaclpstr](?:r|\d))\b", raw)
-    if m:
-        cand = m.group(1)
-        code = cand[0].upper() + cand[1:].lower()
-        if code in VIEWPOINT_SPECS or code[0] in _PERSP_BY_LETTER:
-            vp = code
+    # 1. Expliziter ADMBw-Viewpoint-Code inkl. Hybrid-Codes (C1-S1, L2-L3, C3, P2, Cr, Sr, Ar)
+    m_hyb = re.search(r"\b(C1-S1|L2-L3|L4-P4)\b", raw, re.IGNORECASE)
+    if m_hyb:
+        vp = m_hyb.group(1).upper()
+    if not vp:
+        m = re.search(r"\b([ACLPSSRaclpstr](?:r|\d))\b", raw)
+        if m:
+            cand = m.group(1)
+            code = cand[0].upper() + cand[1:].lower()
+            if code in VIEWPOINT_SPECS or code[0] in _PERSP_BY_LETTER:
+                vp = code
     # 2. Fachbegriffs-Erkennung
     if not vp:
         for code, spec in VIEWPOINT_SPECS.items():
@@ -307,7 +524,10 @@ def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict
                 continue
             name = str(e.get("name") or "").strip()
             pkg = str(e.get("package") or "").strip()
-            if "Modellelementekatalog" in pkg:
+            stereo = str(e.get("stereotype") or "").strip()
+            # Nur abstrakte Stereotyp-Platzhalter (Name == Stereotyp) im Modellelementekatalog ausblenden;
+            # echte Projektelemente im Modellelementekatalog (gemaess Leitfaden V2.0!) bleiben voll sichtbar!
+            if "Modellelementekatalog" in pkg and stereo and name.casefold() == stereo.casefold():
                 continue
             eid = str(e.get("guid") or e.get("id") or f"el-{idx}")
             tags = e.get("tags") or {}
@@ -316,7 +536,7 @@ def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict
                 "id": eid,
                 "guid": str(e.get("guid") or "").strip(),
                 "name": name,
-                "stereotype": str(e.get("stereotype") or "").strip(),
+                "stereotype": stereo,
                 "ea_type": str(e.get("ea_type") or "Class"),
                 "package": pkg,
                 "notes": str(e.get("notes") or "").strip(),
@@ -379,8 +599,11 @@ def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict
                 "FROM t_object WHERE Object_Type NOT IN ('Package', 'Note', 'Text', 'Boundary')"
             ):
                 pkg_p = _pkg_path(pid)
-                # Modellelementekatalog-Definitionen fuer Fachsichten ausblenden (keine Projektinstanzen)
-                if "Modellelementekatalog" in pkg_p:
+                clean_name = str(name or "").strip()
+                clean_stereo = str(stereo or "").strip()
+                # Nur Stereotyp-Definitionen (Name == Stereotyp) im Modellelementekatalog ausblenden;
+                # echte Projektelemente im Modellelementekatalog (z. B. MASC nach Leitfaden V2.0!) bleiben erhalten!
+                if "Modellelementekatalog" in pkg_p and clean_stereo and clean_name.casefold() == clean_stereo.casefold():
                     continue
                 tmap = tags_by_oid.get(int(oid), {})
                 els.append({
@@ -543,9 +766,13 @@ def project_virtual_view(
     max_nodes: int = 45,
 ) -> dict[str, Any]:
     """Projiziert eine virtuelle ADMBw-Sicht rein lesend aus der Modell-Datenbasis."""
-    code = str(viewpoint or "C3").strip()
-    if len(code) >= 2:
-        code = code[0].upper() + code[1:].lower()
+    raw_code = str(viewpoint or "C3").strip()
+    if raw_code.upper() in ("C1-S1", "L2-L3", "L4-P4"):
+        code = raw_code.upper()
+    elif len(raw_code) >= 2:
+        code = raw_code[0].upper() + raw_code[1:].lower()
+    else:
+        code = raw_code.upper() or "C3"
     spec = VIEWPOINT_SPECS.get(code)
     if spec is None:
         persp = _PERSP_BY_LETTER.get(code[:1].upper(), "Concepts")
@@ -646,12 +873,17 @@ def project_virtual_view(
     nodes: list[dict[str, Any]] = []
     for e in kept_els:
         persp = perspective_for_stereotype(e["stereotype"])
+        bg_c, bd_c, fg_c = colors_for_element(e["stereotype"], persp)
         nodes.append({
             **e,
             "perspective": persp,
+            "color_bg": bg_c,
+            "color_border": bd_c,
+            "color_text": fg_c,
             "is_orphan": e["id"] not in globally_connected,
             "view_orphan": e["id"] not in in_view_conn,
             "has_source_ref": bool(e.get("source_ref")),
+            "has_notes": bool(str(e.get("notes") or "").strip()),
             "degree": conn_deg.get(e["id"], 0),
         })
 
@@ -659,12 +891,15 @@ def project_virtual_view(
     orphan_cnt = sum(1 for n in nodes if n["is_orphan"])
     view_orphan_cnt = sum(1 for n in nodes if n["view_orphan"])
     no_ref_cnt = sum(1 for n in nodes if not n["has_source_ref"])
+    no_notes_cnt = sum(1 for n in nodes if not n["has_notes"] and not str(n["stereotype"]).endswith("Role"))
 
     hints: list[str] = []
     if not nodes:
         hints.append(f"Keine passenden Elemente fuer Viewpoint {code} in der Datenbasis gefunden.")
     if orphan_cnt:
-        hints.append(f"{orphan_cnt} globale Waise(n) ohne jede Beziehung im Modell (gestrichelt gelb markiert).")
+        hints.append(f"{orphan_cnt} globale Waise(n) ohne jede Beziehung im Modell (gestrichelt rot markiert).")
+    if no_notes_cnt:
+        hints.append(f"Leitfaden VÜ-MK01: {no_notes_cnt} Element(e) ohne Beschreibung im Notes-Feld.")
     if view_orphan_cnt > orphan_cnt:
         hints.append(f"{view_orphan_cnt - orphan_cnt} Element(e) ohne direkte Verbindung innerhalb dieser Sicht {code}.")
     if truncated:
@@ -684,6 +919,7 @@ def project_virtual_view(
             "orphans": orphan_cnt,
             "view_orphans": view_orphan_cnt,
             "missing_source_ref": no_ref_cnt,
+            "missing_notes": no_notes_cnt,
             "truncated": truncated,
             "total_model_elements": len(all_els),
         },
@@ -694,7 +930,7 @@ def project_virtual_view(
 
 
 def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
-    """Erzeugt ein druck- und browserfaehiges SVG der virtuellen ADMBw-Sicht inkl. QS-Overlay."""
+    """Erzeugt ein druck- und browserfaehiges SVG der virtuellen ADMBw-Sicht in offiziellen MDG-/Leitfaden-Farben."""
     w = int(view.get("width") or 980)
     h = int(view.get("height") or 480)
     nodes = list(view.get("nodes") or ())
@@ -703,23 +939,27 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
     vp = html.escape(str(view.get("viewpoint") or ""))
     title = html.escape(str(view.get("title") or ""))
     st = view.get("stats") or {}
+    vp_bg, vp_bd, vp_fg = PERSPECTIVE_COLORS.get(
+        str(view.get("perspective") or ""), ("#FFD618", "#B89600", "#2E2400")
+    )
+    badge_w = 72 if len(str(view.get("viewpoint") or "")) > 3 else 56
 
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        'style="font-family:Segoe UI,system-ui,sans-serif;background:#f8fafc">',
+        'style="font-family:Segoe UI,system-ui,sans-serif;background:#ffffff">',
         "<defs>"
         '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
         '<path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker>'
         '<filter id="sh" x="-5%" y="-5%" width="110%" height="115%">'
-        '<feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/></filter>'
+        '<feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#0f172a" flood-opacity="0.12"/></filter>'
         "</defs>",
-        # Kopfleiste
-        f'<rect x="0" y="0" width="{w}" height="54" fill="#0f172a"/>',
-        f'<rect x="16" y="12" width="54" height="30" rx="6" fill="#0f766e"/>',
-        f'<text x="43" y="32" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700">{vp}</text>',
-        f'<text x="84" y="28" fill="#f8fafc" font-size="15" font-weight="700">{title}</text>',
-        f'<text x="84" y="45" fill="#94a3b8" font-size="11">Virtuelle On-Demand-Sicht (nur Ansicht, Modell unveraendert) · '
-        f'{st.get("nodes", 0)} Elemente · {st.get("edges", 0)} Beziehungen · {st.get("orphans", 0)} Waisen</text>',
+        # Kopfleiste mit offizieller ADMBw-Perspektivfarbe am Viewpoint-Badge
+        f'<rect x="0" y="0" width="{w}" height="54" fill="#1e293b"/>',
+        f'<rect x="16" y="12" width="{badge_w}" height="30" rx="5" fill="{vp_bg}" stroke="{vp_bd}" stroke-width="1.5"/>',
+        f'<text x="{16 + badge_w // 2}" y="32" text-anchor="middle" fill="{vp_fg}" font-size="13.5" font-weight="800">{vp}</text>',
+        f'<text x="{28 + badge_w}" y="28" fill="#f8fafc" font-size="15" font-weight="700">{title}</text>',
+        f'<text x="{28 + badge_w}" y="45" fill="#cbd5e1" font-size="11">ADMBw-Farbschema (Leitfaden V2.0 · rein lesend) · '
+        f'{st.get("nodes", 0)} Elemente · {st.get("edges", 0)} Beziehungen · {st.get("orphans", 0)} Waisen · {st.get("missing_notes", 0)} ohne Notes (VÜ-MK01)</text>',
     ]
 
     # Kanten zuerst (unter den Kaesten)
@@ -746,32 +986,39 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
         mx, my = (sx + tx) / 2, (sy + ty) / 2 - 5
         parts.append(
             f'<path d="M {sx:.1f} {sy:.1f} C {cx1:.1f} {cy1:.1f}, {cx2:.1f} {cy2:.1f}, {tx:.1f} {ty:.1f}" '
-            'fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>'
+            'fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>'
         )
         parts.append(
-            f'<text x="{mx:.1f}" y="{my:.1f}" text-anchor="middle" fill="#334155" font-size="10" '
-            f'paint-order="stroke" stroke="#f8fafc" stroke-width="3">{lbl}</text>'
+            f'<text x="{mx:.1f}" y="{my:.1f}" text-anchor="middle" fill="#1e293b" font-size="10" '
+            f'paint-order="stroke" stroke="#ffffff" stroke-width="3">{lbl}</text>'
         )
 
-    # Knoten
+    # Knoten in exakten ADMBw-/Model-Wizard-Farben
     for n in nodes:
-        bg, border, accent = PERSPECTIVE_COLORS.get(n["perspective"], ("#f1f5f9", "#475569", "#1e293b"))
+        bg, border, accent = colors_for_element(n.get("stereotype", ""), n.get("perspective"))
         dash = ' stroke-dasharray="6,3"' if n.get("is_orphan") else ""
-        stroke_col = "#d97706" if n.get("is_orphan") else border
+        stroke_col = "#b91c1c" if n.get("is_orphan") else border
+        stroke_w = "2.4" if n.get("is_orphan") else "1.8"
         x, y, nw, nh = n["x"], n["y"], n["w"], n["h"]
         stereo = html.escape(f"«{n.get('stereotype') or n.get('ea_type')}»")
         raw_name = str(n.get("name") or "")
         short_name = html.escape(raw_name if len(raw_name) <= 30 else raw_name[:29] + "…")
         ref_txt = html.escape(n.get("source_ref") or "ohne Beleg")
-        ref_col = "#0f766e" if n.get("has_source_ref") else "#94a3b8"
-        orphan_badge = " · WAISE" if n.get("is_orphan") else ""
+        qs_flags = []
+        if n.get("is_orphan"):
+            qs_flags.append("WAISE")
+        if not n.get("has_notes") and not str(n.get("stereotype") or "").endswith("Role"):
+            qs_flags.append("ohne Notes")
+        qs_txt = (" · " + " · ".join(qs_flags)) if qs_flags else ""
+        title_col = "#ffffff" if bg.upper() == "#9370DB" else "#111827"
+        sub_col = "#f1f5f9" if bg.upper() == "#9370DB" else "#1f2937"
         parts.append(
             f'<g class="vv-node" data-id="{html.escape(n["id"])}" style="cursor:pointer">'
-            f'<rect x="{x}" y="{y}" width="{nw}" height="{nh}" rx="8" fill="{bg}" '
-            f'stroke="{stroke_col}" stroke-width="2"{dash} filter="url(#sh)"/>'
-            f'<text x="{x + 10}" y="{y + 18}" fill="{accent}" font-size="10.5" font-weight="600">{stereo}{orphan_badge}</text>'
-            f'<text x="{x + 10}" y="{y + 41}" fill="#0f172a" font-size="13" font-weight="700">{short_name}</text>'
-            f'<text x="{x + 10}" y="{y + 64}" fill="{ref_col}" font-size="10">Beleg: {ref_txt}</text>'
+            f'<rect x="{x}" y="{y}" width="{nw}" height="{nh}" rx="4" fill="{bg}" '
+            f'stroke="{stroke_col}" stroke-width="{stroke_w}"{dash} filter="url(#sh)"/>'
+            f'<text x="{x + 10}" y="{y + 18}" fill="{accent}" font-size="10.5" font-weight="700">{stereo}{html.escape(qs_txt)}</text>'
+            f'<text x="{x + 10}" y="{y + 41}" fill="{title_col}" font-size="13" font-weight="700">{short_name}</text>'
+            f'<text x="{x + 10}" y="{y + 64}" fill="{sub_col}" font-size="10" opacity="0.82">Beleg: {ref_txt}</text>'
             "</g>"
         )
 

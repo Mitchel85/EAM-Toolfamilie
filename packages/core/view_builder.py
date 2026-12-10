@@ -121,13 +121,15 @@ def build_views(
                         seen_refs.add(r)
                         kand_elements.append(el)
 
-            d_name = f"{projekt} : {vorlage.name}"
+            # Leitfaden V2.0 xx-MK02: "Code : Projektkuerzel : Name des Viewpoint"
+            rest_name = vorlage.name.split(" - ", 1)[1].strip() if " - " in vorlage.name else vorlage.name
+            d_name = f"{code} : {projekt} : {rest_name}"
             members = layout_members(kand_elements, limit=max_elemente_je_sicht)
             diagrams.append(
                 {
                     "name": d_name,
                     "package": target_pkg,
-                    "type": "Logical",
+                    "type": leitfaden.DIAGRAM_EA_TYPE,
                     "mdg": f"NAFv4-ADMBw-MDG-2026.05::{code}",
                     "notes": f"Model Wizard Vorlage {code}: {vorlage.name}",
                     "default": (code in ("C1", "A2") and len(diagrams) == 0),
@@ -158,12 +160,13 @@ def build_views(
                             seen_names.add(en)
                             kand_elements.append(el)
 
+            rest_vp = vp_name.split(" - ", 1)[1].strip() if " - " in vp_name else vp_name
             members = layout_members(kand_elements, limit=max_elemente_je_sicht)
             diagrams.append(
                 {
-                    "name": f"{projekt} : {vp_name}",
+                    "name": f"{vp_code} : {projekt} : {rest_vp}",
                     "package": target_pkg,
-                    "type": "Custom",
+                    "type": leitfaden.DIAGRAM_EA_TYPE,
                     "mdg": mdg_ref,
                     "notes": f"MDG-Sicht fuer Viewpoint {vp_name}",
                     "default": (vp_code in ("C1", "A2") and len(diagrams) == 0),
