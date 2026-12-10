@@ -181,7 +181,22 @@ function pathRenderTab() {
     });
   }
   var h = [];
-  h.push('<h2>🔗 Verbindung zweier Elemente finden <span class="dim" style="font-size:13px;font-weight:400">(Pfadanalyse – experimentell)</span></h2>');
+  h.push('<div class="qa-card" style="border-left:4px solid #0F766E;margin-bottom:16px">' +
+    '<h2 style="margin-top:0">🎯 Abhängigkeits- &amp; Auswirkungsanalyse <span class="dim" style="font-size:12.5px;font-weight:400">(deterministische Beweisketten · Multi-Architektur-fähig)</span></h2>' +
+    '<p class="ki-intro" style="margin-bottom:8px">Wählen Sie ein Element für eine vollständige <b>Upstream-/Downstream-Auswirkungsanalyse</b> (wovon hängt es ab, was bricht bei Änderung?) oder ermitteln Sie die <b>Top-Drehkreuze (Risikoknoten)</b>. Jede Abhängigkeit wird mit exakter <b>Beweiskette</b>, Beziehungstyp, Herkunftsmodell und <code>source_ref</code>-Beleg nachgewiesen.</p>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
+      '<input type="text" id="imp-js-query" class="eh-q" style="flex:1;min-width:220px" placeholder="Elementname suchen (z. B. MASC, Lageführung) …" onkeydown="if(event.key===\'Enter\'){event.preventDefault();runJsImpactAnalysis(\'impact\');}">' +
+      '<select id="imp-js-depth" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">' +
+        '<option value="2">2 Hops</option><option value="4" selected>4 Hops</option><option value="6">6 Hops</option>' +
+      '</select>' +
+      '<button type="button" class="btn-sm pri" onclick="runJsImpactAnalysis(\'impact\')">🎯 Impact analysieren</button>' +
+      '<button type="button" class="btn-sm" onclick="runJsImpactAnalysis(\'landscape\')">📊 Top-Drehkreuze &amp; Brücken</button>' +
+      '<button type="button" class="btn-sm green" onclick="exportJsImpactMarkdown()">⤓ Bericht (.md)</button>' +
+      '<button type="button" class="btn-sm" id="imp-js-ki-btn" onclick="explainJsImpactWithKI()" title="Sendet ausschließlich die deterministischen Beweisketten an die im KI-Architekt konfigurierte KI">🤖 KI-Einordnung</button>' +
+    '</div>' +
+    '<div id="imp-js-out" style="margin-top:10px;display:none"></div>' +
+    '</div>');
+  h.push('<h2>🔗 Verbindung zweier Elemente finden <span class="dim" style="font-size:13px;font-weight:400">(Pfadanalyse)</span></h2>');
   h.push('<div class="purpose">Wie hängt <b>Element A</b> mit <b>Element B</b> zusammen? Wählen Sie Start- und Ziel-Element — der Analyzer findet die <b>Verbindungskette</b> durch das Modell, zeigt sie als Schrittfolge, Tabelle und Graph und erklärt nachvollziehbar, <b>wenn keine Verbindung existiert</b> (z.&nbsp;B. getrennte Teilarchitekturen).</div>');
   h.push('<div class="pathgrid">');
 
@@ -729,4 +744,271 @@ function pathExportPNG() {
   var sub = cur ? (cur.length + ' Hops · ' + (o.directed ? 'gerichtet' : 'ungerichtet') + ' · ' + (o.mode === 'multi' ? 'Alternativpfad ' + (PATH.selPath + 1) : 'kürzester Pfad')) : '';
   var fn = 'EAM_AI_Suite_Pfad_' + safeName(o && o.s ? o.s.name : 'Start') + '_' + safeName(o && o.e ? o.e.name : 'Ziel') + '_' + dateStamp() + '.png';
   exportSvgElementToPNG(svg, title, sub, fn);
+}
+
+/* ================================================================
+   NACHVOLLZIEHBARE ABHÄNGIGKEITS- & MULTI-ARCHITEKTUR-IMPACT-ANALYSE
+   ================================================================ */
+var LAST_JS_IMPACT = null;
+
+function impNodeModels(oid) {
+  var o = OBJS[oid];
+  if (!o) return [MODELLNAME || 'Modell'];
+  if (o._files && o._files.length) return o._files.slice(0);
+  if (o.srcFiles && o.srcFiles.length) return o.srcFiles.slice(0);
+  if (o.file) return [String(o.file)];
+  return [MODELLNAME || 'Modell'];
+}
+
+function impSourceRef(oid) {
+  var t = (typeof TAGS !== 'undefined' && TAGS[oid]) ? TAGS[oid] : [];
+  for (var i = 0; i < t.length; i++) {
+    if (String(t[i].p || '').toLowerCase() === 'source_ref' && t[i].v) return String(t[i].v);
+  }
+  return 'ohne Beleg';
+}
+
+function impBfs(adj, seedId, dirWant, maxDepth, maxItems) {
+  var visited = {}, parent = {}, depth = {}, q = [seedId], reached = [], i;
+  visited[seedId] = true; depth[seedId] = 0;
+  while (q.length && reached.length < maxItems) {
+    var cur = q.shift();
+    if (depth[cur] >= maxDepth) continue;
+    var es = adj[cur] || [];
+    for (i = 0; i < es.length; i++) {
+      var e = es[i];
+      if (e.dir !== dirWant) continue;
+      if (visited[e.to]) continue;
+      visited[e.to] = true;
+      depth[e.to] = depth[cur] + 1;
+      parent[e.to] = { prev: cur, e: e };
+      reached.push(e.to);
+      q.push(e.to);
+      if (reached.length >= maxItems) break;
+    }
+  }
+  var items = [];
+  for (i = 0; i < reached.length; i++) {
+    var uid = reached[i], nseq = [uid], eseq = [], c = uid;
+    while (c !== seedId) {
+      var p = parent[c];
+      nseq.push(p.prev);
+      eseq.push(p.e);
+      c = p.prev;
+    }
+    nseq.reverse(); eseq.reverse();
+    var parts = [], models = {}, cross = false;
+    for (var s = 0; s < eseq.length; s++) {
+      var uo = OBJS[nseq[s]], vo = OBJS[nseq[s + 1]];
+      var um = impNodeModels(nseq[s]), vm = impNodeModels(nseq[s + 1]);
+      for (var mi = 0; mi < um.length; mi++) models[um[mi]] = 1;
+      for (var mj = 0; mj < vm.length; mj++) models[vm[mj]] = 1;
+      if (um.length > 1 || vm.length > 1) cross = true;
+      var arrow = (dirWant === 1) ? (' —«' + (eseq[s].st || 'Link') + '»→ ') : (' ←«' + (eseq[s].st || 'Link') + '»— ');
+      if (s === 0) parts.push((uo ? uo.name : '?') + ' («' + (uo ? uo.st : '') + '»)');
+      parts.push(arrow + (vo ? vo.name : '?') + ' («' + (vo ? vo.st : '') + '»)');
+    }
+    var mList = Object.keys(models);
+    if (mList.length > 1) cross = true;
+    var tgt = OBJS[uid];
+    items.push({
+      id: uid,
+      name: tgt ? tgt.name : '?',
+      st: tgt ? (tgt.st || '') : '',
+      hops: eseq.length,
+      cross: cross,
+      models: mList,
+      sourceRef: impSourceRef(uid),
+      chainText: parts.join('')
+    });
+  }
+  items.sort(function (a, b) {
+    if (a.hops !== b.hops) return a.hops - b.hops;
+    if (a.cross !== b.cross) return a.cross ? -1 : 1;
+    return String(a.name).localeCompare(String(b.name), 'de');
+  });
+  return items;
+}
+
+function runJsImpactAnalysis(mode) {
+  var out = el('imp-js-out');
+  if (!out) return;
+  out.style.display = 'block';
+  var adj = buildAdjacency();
+  var depth = parseInt((el('imp-js-depth') && el('imp-js-depth').value) || '4', 10) || 4;
+  var q = String((el('imp-js-query') && el('imp-js-query').value) || '').trim();
+  var k, i;
+
+  if (mode === 'landscape' || !q) {
+    var hubs = [], bridges = [];
+    for (k in OBJS) {
+      if (!OBJS.hasOwnProperty(k)) continue;
+      var ob = OBJS[k];
+      if (!ob || !ob.name || ob.type === 'Package') continue;
+      var ms = impNodeModels(k);
+      if (ms.length > 1) bridges.push({ id: k, name: ob.name, st: ob.st || '', models: ms });
+      var deg = (adj[k] || []).length;
+      if (!deg && ms.length <= 1) continue;
+      var up = impBfs(adj, k, -1, Math.min(3, depth), 35);
+      var dn = impBfs(adj, k, 1, Math.min(3, depth), 35);
+      var crossCnt = 0;
+      for (i = 0; i < up.length; i++) if (up[i].cross) crossCnt++;
+      for (i = 0; i < dn.length; i++) if (dn[i].cross) crossCnt++;
+      hubs.push({
+        id: k, name: ob.name, st: ob.st || '', models: ms,
+        up: up.length, down: dn.length, total: up.length + dn.length,
+        cross: crossCnt, ref: impSourceRef(k)
+      });
+    }
+    hubs.sort(function (a, b) {
+      if (b.cross !== a.cross) return b.cross - a.cross;
+      if (b.total !== a.total) return b.total - a.total;
+      return String(a.name).localeCompare(String(b.name), 'de');
+    });
+    var topHubs = hubs.slice(0, 15);
+    LAST_JS_IMPACT = { mode: 'landscape', hubs: topHubs, bridges: bridges };
+    var html = [];
+    html.push('<div class="eh-stat"><span><b>' + topHubs.length + '</b> Top-Drehkreuze</span><span><b>' + bridges.length + '</b> Modell-Brücken</span><span>Tiefe: <b>' + Math.min(3, depth) + ' Hops</b></span></div>');
+    html.push('<table class="data"><thead><tr><th>Element (Klick = Impact)</th><th>Stereotyp</th><th>Upstream</th><th>Downstream</th><th>Übergreifend</th><th>Quellbeleg</th></tr></thead><tbody>');
+    for (i = 0; i < topHubs.length; i++) {
+      var hb = topHubs[i];
+      html.push('<tr class="clickable" onclick="el(\'imp-js-query\').value=\'' + esc(hb.name).replace(/'/g, '\\\'') + '\';runJsImpactAnalysis(\'impact\')">' +
+        '<td><b>' + esc(hb.name) + '</b></td><td><code>' + esc(hb.st) + '</code></td>' +
+        '<td>' + hb.up + '</td><td>' + hb.down + '</td><td>' + hb.cross + '</td>' +
+        '<td class="dim">' + esc(hb.ref) + '</td></tr>');
+    }
+    html.push('</tbody></table>');
+    if (bridges.length) {
+      html.push('<h4 style="margin:10px 0 4px">Architektur-Brücken (' + bridges.length + ')</h4><div class="dim" style="font-size:12px">');
+      for (i = 0; i < Math.min(20, bridges.length); i++) {
+        html.push('• <b>' + esc(bridges[i].name) + '</b> (<code>' + esc(bridges[i].st) + '</code>) — ' + esc(bridges[i].models.join(' ⇄ ')) + '<br>');
+      }
+      html.push('</div>');
+    }
+    html.push('<div id="imp-js-ki-out" style="margin-top:8px"></div>');
+    out.innerHTML = html.join('');
+    return;
+  }
+
+  // Element suchen (exakt zuerst, dann Substring)
+  var ql = q.toLowerCase(), foundId = null, matches = [];
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    var o = OBJS[k];
+    if (!o || !o.name || o.type === 'Package') continue;
+    var nl = o.name.toLowerCase();
+    if (nl === ql) { foundId = k; break; }
+    if (nl.indexOf(ql) >= 0) matches.push(k);
+  }
+  if (!foundId && matches.length) {
+    matches.sort(function (a, b) { return OBJS[a].name.length - OBJS[b].name.length; });
+    foundId = matches[0];
+  }
+  if (!foundId) {
+    out.innerHTML = '<div class="nl-warn">Kein Element passend zu „' + esc(q) + '“ gefunden.</div>';
+    LAST_JS_IMPACT = null;
+    return;
+  }
+
+  var focus = OBJS[foundId];
+  var upstream = impBfs(adj, foundId, -1, depth, 50);
+  var downstream = impBfs(adj, foundId, 1, depth, 50);
+  LAST_JS_IMPACT = {
+    mode: 'impact', focus: focus, focusId: foundId, depth: depth,
+    focusRef: impSourceRef(foundId), upstream: upstream, downstream: downstream
+  };
+
+  function renderChainList(title, list) {
+    var r = ['<h4 style="margin:10px 0 6px;color:var(--bw-blue)">' + esc(title) + ' (' + list.length + ')</h4>'];
+    if (!list.length) { r.push('<div class="dim" style="font-size:12px">Keine Einträge innerhalb von ' + depth + ' Hops.</div>'); return r.join(''); }
+    for (var j = 0; j < list.length; j++) {
+      var it = list[j];
+      var bdg = it.cross ? ' <span class="b b-diag" style="background:#FEF3C7;color:#92400E">Modellübergreifend</span>' : '';
+      r.push('<div class="clickable" onclick="openElement(\'' + esc(it.id) + '\')" style="padding:7px 10px;margin:4px 0;background:#F8FAFC;border:1px solid var(--border);border-left:3px solid #0F766E;border-radius:7px;font-size:12.5px">' +
+        '<b>#' + (j + 1) + '</b> (' + it.hops + ' Hop' + (it.hops > 1 ? 's' : '') + ')' + bdg + '<br>' +
+        '<code>' + esc(it.chainText) + '</code><br>' +
+        '<span class="dim" style="font-size:11px">Ziel-Beleg: ' + esc(it.sourceRef) + ' · Klick öffnet Element-Steckbrief</span></div>');
+    }
+    return r.join('');
+  }
+
+  var resHtml = [];
+  resHtml.push('<div class="eh-stat">' +
+    '<span>Fokus: <b>' + esc(focus.name) + '</b> (<code>' + esc(focus.st || '') + '</code>)</span>' +
+    '<span>Upstream: <b>' + upstream.length + '</b></span>' +
+    '<span>Downstream: <b>' + downstream.length + '</b></span>' +
+    '<span>Beleg Fokus: <b>' + esc(impSourceRef(foundId)) + '</b></span>' +
+    '</div>');
+  resHtml.push(renderChainList('Downstream — Betroffene Elemente bei Änderung (Beweisketten)', downstream));
+  resHtml.push(renderChainList('Upstream — Voraussetzungen & Abhängigkeiten (Beweisketten)', upstream));
+  resHtml.push('<div id="imp-js-ki-out" style="margin-top:8px"></div>');
+  out.innerHTML = resHtml.join('');
+}
+
+function buildJsImpactMarkdown(d) {
+  if (!d) return '';
+  var lines = [];
+  if (d.mode === 'landscape') {
+    lines.push('# Abhängigkeits-Überblick & Top-Drehkreuze (' + (MODELLNAME || 'Modell') + ')');
+    lines.push('');
+    lines.push('| Element | Stereotyp | Upstream | Downstream | Übergreifend | Beleg |');
+    lines.push('| --- | --- | ---: | ---: | ---: | --- |');
+    for (var i = 0; i < d.hubs.length; i++) {
+      var h = d.hubs[i];
+      lines.push('| ' + h.name + ' | ' + h.st + ' | ' + h.up + ' | ' + h.down + ' | ' + h.cross + ' | ' + h.ref + ' |');
+    }
+    return lines.join('\n') + '\n';
+  }
+  lines.push('# Abhängigkeitsanalyse: ' + d.focus.name + ' («' + (d.focus.st || '') + '»)');
+  lines.push('');
+  lines.push('Fokus-Beleg: ' + d.focusRef + ' | Upstream: ' + d.upstream.length + ' | Downstream: ' + d.downstream.length);
+  lines.push('');
+  lines.push('## Downstream (Auswirkungen bei Änderung)');
+  for (var j = 0; j < d.downstream.length; j++) {
+    lines.push('- **[D' + (j + 1) + ']** (' + d.downstream[j].hops + ' Hop): ' + d.downstream[j].chainText + ' _(Beleg: ' + d.downstream[j].sourceRef + ')_');
+  }
+  lines.push('');
+  lines.push('## Upstream (Voraussetzungen)');
+  for (var u = 0; u < d.upstream.length; u++) {
+    lines.push('- **[U' + (u + 1) + ']** (' + d.upstream[u].hops + ' Hop): ' + d.upstream[u].chainText + ' _(Beleg: ' + d.upstream[u].sourceRef + ')_');
+  }
+  return lines.join('\n') + '\n';
+}
+
+function exportJsImpactMarkdown() {
+  if (!LAST_JS_IMPACT) { alert('Bitte zuerst „Impact analysieren“ oder „Top-Drehkreuze“ ausführen.'); return; }
+  var md = buildJsImpactMarkdown(LAST_JS_IMPACT);
+  var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Abhaengigkeitsanalyse_' + safeName(MODELLNAME || 'Modell') + '.md';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+}
+
+function explainJsImpactWithKI() {
+  if (!LAST_JS_IMPACT) { runJsImpactAnalysis('landscape'); }
+  var host = el('imp-js-ki-out');
+  if (!host || !LAST_JS_IMPACT) return;
+  var md = buildJsImpactMarkdown(LAST_JS_IMPACT);
+  var base = (el('ki-base') && el('ki-base').value.trim()) || '';
+  var key = (el('ki-key') && el('ki-key').value.trim()) || '';
+  var model = (el('ki-model') && el('ki-model').value.trim()) || '';
+  if (!base || !model || (!key && !/localhost|127\.0\.0\.1/.test(base))) {
+    host.innerHTML = '<div class="qa-answer"><b>Deterministische Einordnung (ohne KI-Schlüssel):</b><br>' +
+      'Hinterlegen Sie optional im Reiter <b>„🤖 KI-Architekt“</b> einen Endpunkt + API-Schlüssel, um diese deterministischen Beweisketten zusätzlich fachlich priorisieren zu lassen. Alle obigen Ketten sind bereits 100 % deterministisch geprüft.</div>';
+    return;
+  }
+  host.innerHTML = '<div class="dim">🤖 KI wertet ausschließlich die deterministischen Beweisketten aus …</div>';
+  var sys = 'Du bist ein deutscher EAM-/ADMBw-QS-Prüfer. Beziehe dich AUSSCHLIESSLICH auf die übergebenen deterministischen Beweisketten. Erfinde KEINE neuen Elemente oder Kanten. Zitiere jede Aussage mit [D1], [U1] usw. Gliedere knapp in: 1) Kritische Risiken, 2) QS-Lücken (fehlende Belege/Brücken).';
+  fetch(base.replace(/\/+$/, '') + '/chat/completions', {
+    method: 'POST',
+    headers: Object.assign({ 'Content-Type': 'application/json' }, key ? { 'Authorization': 'Bearer ' + key } : {}),
+    body: JSON.stringify({ model: model, temperature: 0.1, messages: [{ role: 'system', content: sys }, { role: 'user', content: md }] })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    var txt = (d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || (d && d.error && d.error.message) || 'Keine Antwort.';
+    host.innerHTML = '<div class="qa-answer"><b>🤖 KI-Einordnung (' + esc(model) + ', streng auf Beweisketten):</b><br><div style="white-space:pre-wrap;margin-top:4px">' + esc(txt) + '</div></div>';
+  }).catch(function (err) {
+    host.innerHTML = '<div class="nl-warn">KI-Einordnung fehlgeschlagen: ' + esc(err && err.message || String(err)) + '</div>';
+  });
 }

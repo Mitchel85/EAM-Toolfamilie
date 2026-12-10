@@ -67,6 +67,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+import dependency_analysis
 import viewer_html
 import virtual_views
 
@@ -824,6 +825,7 @@ class Job:
         if self.state == "done" and self.model_name():
             links["viewer"] = f"/api/jobs/{self.token}/viewer"
             links["view"] = f"/api/jobs/{self.token}/view"
+            links["impact"] = f"/api/jobs/{self.token}/impact"
             links["validate"] = f"/api/jobs/{self.token}/validate"
             links["qs"] = f"/api/jobs/{self.token}/qs"
             links["handbuch"] = f"/api/jobs/{self.token}/handbuch"
@@ -2171,11 +2173,114 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._error(HTTPStatus.BAD_REQUEST, str(exc))
 
+    def _job_impact(self, token: str) -> None:
+        """Nachvollziehbare Abhaengigkeits- & Multi-Architektur-Analyse (JSON oder multipart mit Zusatzmodellen)."""
+        job = self._require_done_job(token)
+        if job is None:
+            return
+        name = job.model_name()
+        if not name:
+            self._error(HTTPStatus.NOT_FOUND, "Zu diesem Auftrag gibt es kein Modell.")
+            return
+
+        ctype = (self.headers.get("Content-Type") or "").lower()
+        extra_paths: list[tuple[str, Path]] = []
+        tmp_files: list[Path] = []
+        try:
+            if ctype.startswith("multipart/form-data"):
+                raw_length = self.headers.get("Content-Length")
+                if raw_length is None:
+                    raise RequestError("Content-Length fehlt.", status=411)
+                length = int(raw_length)
+                if length <= 0 or length > self.server.config.max_upload:
+                    raise RequestError("Anfragegroesse ungueltig.", status=413)
+                parts = parse_multipart(self._read_body(length), self.headers.get("Content-Type", ""))
+                payload: dict[str, Any] = {
+                    "mode": _field(parts, "mode", "impact"),
+                    "element": _field(parts, "element", ""),
+                    "start": _field(parts, "start", ""),
+                    "end": _field(parts, "end", ""),
+                    "depth": _field(parts, "depth", "4"),
+                    "only_guid": _field(parts, "only_guid", "0") in ("1", "true", "on", "yes"),
+                    "use_ki": _field(parts, "use_ki", "0") in ("1", "true", "on", "yes"),
+                    "question": _field(parts, "question", ""),
+                    "backend": _field(parts, "backend", ""),
+                    "model": _field(parts, "model", ""),
+                    "base_url": _field(parts, "base_url", ""),
+                    "api_key": _field(parts, "api_key", ""),
+                }
+                for up in parts.get("extra_models", ()):
+                    if not up.filename or not up.data:
+                        continue
+                    fname = sanitize_filename(up.filename, default="zusatz.qea")
+                    sfx = Path(fname).suffix.lower()
+                    if sfx not in (".qea", ".xmi", ".xml", ".json"):
+                        raise RequestError(f"Zusatzmodell: Endung {sfx or '(ohne)'} nicht unterstuetzt.")
+                    with tempfile.NamedTemporaryFile(suffix=sfx, prefix="eam-extra-", delete=False) as tf:
+                        tf.write(up.data)
+                        p = Path(tf.name)
+                    tmp_files.append(p)
+                    extra_paths.append((fname, p))
+            else:
+                payload = self._read_json_body()
+
+            mode = str(payload.get("mode") or "impact").strip().lower()
+            depth = max(1, min(8, int(payload.get("depth") or 4)))
+            only_guid = bool(payload.get("only_guid", False))
+            use_ki = bool(payload.get("use_ki", False))
+            question = str(payload.get("question") or "").strip()
+
+            with job._op_lock:
+                primary_path = job.directory / name
+                sources: list[tuple[str, Path]] = [(name, primary_path), *extra_paths]
+                graph = dependency_analysis.load_unified_graph(
+                    sources, include_name_bridges=not only_guid
+                )
+                if mode == "paths":
+                    s_q = str(payload.get("start") or "").strip()
+                    e_q = str(payload.get("end") or "").strip()
+                    if not s_q or not e_q:
+                        raise RequestError("Bitte Start- und Zielelement angeben.", status=400)
+                    analysis = dependency_analysis.trace_paths(graph, s_q, e_q, max_depth=depth)
+                elif mode == "landscape":
+                    analysis = dependency_analysis.analyze_landscape(graph, max_depth=min(4, depth))
+                else:
+                    el_q = str(payload.get("element") or "").strip()
+                    if not el_q:
+                        analysis = dependency_analysis.analyze_landscape(graph, max_depth=min(4, depth))
+                    else:
+                        analysis = dependency_analysis.analyze_impact(graph, el_q, max_depth=depth)
+
+            backend = (
+                _build_optional_backend(payload, job, max_seconds=self.server.config.max_seconds)
+                if use_ki
+                else None
+            )
+            explanation = dependency_analysis.explain_analysis(
+                analysis, backend=backend, question=question
+            )
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": bool(analysis.get("ok", True)),
+                    "analysis": analysis,
+                    "explanation": explanation,
+                    "markdown": dependency_analysis.format_analysis_markdown(analysis, explanation=explanation),
+                },
+            )
+        except RequestError as exc:
+            self._error(exc.status, str(exc))
+        except Exception as exc:  # noqa: BLE001
+            self._error(HTTPStatus.BAD_REQUEST, f"Abhaengigkeitsanalyse fehlgeschlagen: {exc}")
+        finally:
+            for tfp in tmp_files:
+                tfp.unlink(missing_ok=True)
+
     def do_POST(self) -> None:  # noqa: N802 - Vorgabe von http.server
         path = urlsplit(self.path).path
         if path.startswith("/api/jobs/"):
             rest = [segment for segment in path[len("/api/jobs/") :].split("/") if segment]
-            if len(rest) == 2 and rest[1] in ("chat", "edit", "extend", "repair", "undo", "query"):
+            if len(rest) == 2 and rest[1] in ("chat", "edit", "extend", "repair", "undo", "query", "impact"):
                 token = unquote(rest[0])
                 if rest[1] == "chat":
                     self._job_chat(token)
@@ -2187,6 +2292,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._job_undo(token)
                 elif rest[1] == "query":
                     self._job_query(token)
+                elif rest[1] == "impact":
+                    self._job_impact(token)
                 else:
                     self._job_extend(token)
                 return
@@ -2599,6 +2706,51 @@ aus dem Startpaket. Gleicher Kern wie die Kommandozeile.</p>
   </div>
 
   <div id="post-tools" class="post-grid" hidden>
+    <div class="subcard" style="grid-column:1 / -1;border-left:4px solid #0f766e">
+      <h3>Abh&auml;ngigkeits- &amp; Multi-Architektur-Analyse <span class="badge">deterministische Beweisketten + optionale KI</span></h3>
+      <p class="hint">Ermittelt Upstream-Voraussetzungen, Downstream-Auswirkungen und Pfadnachweise &uuml;ber eine oder mehrere gekoppelte Architekturen. Jede Aussage ist &uuml;ber Kante, Herkunftsmodell, Br&uuml;ckenart und <code>source_ref</code> belegt.</p>
+      <div class="two">
+        <label>Analyseart
+          <select id="imp-mode">
+            <option value="impact" selected>Auswirkungsanalyse (Upstream &amp; Downstream eines Elements)</option>
+            <option value="paths">Pfadnachweis zwischen zwei Elementen</option>
+            <option value="landscape">Landschafts-&Uuml;berblick &amp; Top-Drehkreuze (Risikoknoten)</option>
+          </select>
+        </label>
+        <label>Weitere Architektur(en) koppeln <span class="badge">optional &middot; Multi-Architektur</span>
+          <input type="file" id="imp-extra" accept=".qea,.xmi,.xml,.json" multiple>
+        </label>
+      </div>
+      <div id="imp-row-el" class="two">
+        <label>Ziel-Element (Name oder Suchbegriff)
+          <input type="text" id="imp-el" list="imp-el-list" placeholder="z. B. MASC oder Lagefuehrung">
+        </label>
+        <label>Tiefe (Hops)
+          <select id="imp-depth">
+            <option value="2">2 Hops (direktes Umfeld)</option>
+            <option value="4" selected>4 Hops (Standard)</option>
+            <option value="6">6 Hops (tief)</option>
+          </select>
+        </label>
+      </div>
+      <div id="imp-row-paths" class="two" hidden>
+        <label>Startelement
+          <input type="text" id="imp-start" list="imp-el-list" placeholder="Startelement">
+        </label>
+        <label>Zielelement
+          <input type="text" id="imp-end" list="imp-el-list" placeholder="Zielelement">
+        </label>
+      </div>
+      <datalist id="imp-el-list"></datalist>
+      <div class="sub-actions">
+        <button type="button" id="imp-run">Abh&auml;ngigkeiten analysieren</button>
+        <label class="row" style="margin:0;font-size:0.84rem;color:var(--muted)"><input type="checkbox" id="imp-guid-only"> Nur GUID-/StEKa-Br&uuml;cken (streng)</label>
+        <label class="row" style="margin:0;font-size:0.84rem;color:var(--muted)"><input type="checkbox" id="imp-ki"> KI-Einordnung (nur auf Beweisketten)</label>
+        <span id="imp-status" class="limits"></span>
+      </div>
+      <div id="imp-out" class="out-box" hidden style="max-height:420px"></div>
+    </div>
+
     <div class="subcard">
       <h3>Chat with Data &mdash; Fragen an das Modell</h3>
       <p class="hint">Liest ausschlie&szlig;lich das aktuelle Modell. Ohne API-Schl&uuml;ssel wird der Ausschnitt lokal als Text ausgegeben.</p>
@@ -2831,6 +2983,16 @@ function refreshScopeOptions(info) {
     opt.textContent = item;
     sel.appendChild(opt);
   });
+  const dl = $("imp-el-list");
+  if (dl) {
+    dl.innerHTML = "";
+    ((info && info.elements) || []).forEach((item) => {
+      const opt = document.createElement("option");
+      const short = String(item).includes("::") ? String(item).split("::").pop() : String(item);
+      opt.value = short;
+      dl.appendChild(opt);
+    });
+  }
 }
 
 function loadVirtualView(state, opts) {
@@ -3208,6 +3370,109 @@ document.querySelectorAll(".q-preset").forEach((btn) => {
     $("q-mode").value = btn.dataset.mode || "sql";
     $("q-input").value = btn.dataset.q || "";
   });
+});
+
+function syncImpMode() {
+  const m = $("imp-mode").value;
+  $("imp-row-el").hidden = (m === "paths");
+  $("imp-row-paths").hidden = (m !== "paths");
+}
+$("imp-mode").addEventListener("change", syncImpMode);
+syncImpMode();
+
+$("imp-run").addEventListener("click", async () => {
+  if (!(currentJob && currentJob.links && currentJob.links.impact)) return;
+  const mode = $("imp-mode").value;
+  const extraFiles = $("imp-extra").files || [];
+  $("imp-run").disabled = true;
+  $("imp-status").textContent = "Analysiere Abhaengigkeiten ...";
+  try {
+    const ki = kiPayload(!$("imp-ki").checked);
+    let resp;
+    if (extraFiles.length > 0) {
+      const fd = new FormData();
+      fd.append("mode", mode);
+      fd.append("element", $("imp-el").value.trim());
+      fd.append("start", $("imp-start").value.trim());
+      fd.append("end", $("imp-end").value.trim());
+      fd.append("depth", $("imp-depth").value);
+      fd.append("only_guid", $("imp-guid-only").checked ? "1" : "0");
+      fd.append("use_ki", $("imp-ki").checked ? "1" : "0");
+      fd.append("backend", ki.backend);
+      fd.append("model", ki.model);
+      fd.append("base_url", ki.base_url);
+      fd.append("api_key", ki.api_key);
+      for (let i = 0; i < extraFiles.length; i++) fd.append("extra_models", extraFiles[i]);
+      resp = await fetch(currentJob.links.impact, { method: "POST", body: fd });
+    } else {
+      const body = Object.assign(ki, {
+        mode,
+        element: $("imp-el").value.trim(),
+        start: $("imp-start").value.trim(),
+        end: $("imp-end").value.trim(),
+        depth: Number($("imp-depth").value || 4),
+        only_guid: $("imp-guid-only").checked,
+        use_ki: $("imp-ki").checked
+      });
+      resp = await fetch(currentJob.links.impact, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+    }
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+    const a = data.analysis || {};
+    const ex = data.explanation || {};
+    const out = $("imp-out");
+    out.hidden = false;
+    out.className = "out-box " + (data.ok === false ? "bad" : "ok");
+    const escH = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const htmlParts = [];
+    if (ex.text) {
+      htmlParts.push("<div style='padding:8px 10px;background:#101a30;border-left:3px solid #0f766e;border-radius:6px;margin-bottom:10px'><strong>Einordnung (" + escH(ex.model || "") + "):</strong><br>" + escH(ex.text).replace(/\\n/g, "<br>") + "</div>");
+    }
+    if (a.error) {
+      htmlParts.push("<p style='color:#fca5a5'>" + escH(a.error) + "</p>");
+    }
+    const renderChains = (title, list) => {
+      if (!list || !list.length) return;
+      htmlParts.push("<h4 style='margin:10px 0 6px;color:#93c5fd'>" + escH(title) + " (" + list.length + ")</h4>");
+      list.forEach((it, idx) => {
+        const badge = it.is_cross_architecture ? " <span style='background:#78350f;color:#fde68a;padding:1px 6px;border-radius:8px;font-size:11px'>Modelluebergreifend</span>" : "";
+        htmlParts.push("<div style='padding:6px 8px;margin:4px 0;background:#0f172a;border:1px solid #26324e;border-radius:6px;font-size:12.5px'>" +
+          "<strong>#" + (idx + 1) + "</strong> (" + it.hops + " Hop(s))" + badge + "<br>" +
+          "<code>" + escH(it.chain_text) + "</code><br>" +
+          "<span style='color:#94a3b8;font-size:11.5px'>Ziel-Beleg: " + escH(it.target_source_ref || "ohne Beleg") + "</span></div>");
+      });
+    };
+    renderChains("Downstream (Auswirkungen bei Aenderung)", a.downstream);
+    renderChains("Upstream (Voraussetzungen / Abhaengigkeiten)", a.upstream);
+    renderChains("Belegte Verbindungspfade", a.paths);
+    if (a.top_hubs && a.top_hubs.length) {
+      htmlParts.push("<h4 style='margin:10px 0 6px;color:#93c5fd'>Top-Drehkreuze &amp; Risikoknoten (" + a.top_hubs.length + ")</h4>");
+      htmlParts.push("<table style='width:100%;border-collapse:collapse;font-size:12px'><thead><tr><th style='text-align:left;padding:4px'>Element</th><th style='text-align:left;padding:4px'>Stereotyp</th><th style='text-align:left;padding:4px'>Modelle</th><th>Up</th><th>Down</th><th>Uebergr.</th><th>Beleg</th></tr></thead><tbody>" +
+        a.top_hubs.map((h) => "<tr style='border-top:1px solid #1e293b'><td style='padding:4px'><strong>" + escH(h.name) + "</strong></td><td style='padding:4px'>" + escH(h.stereotype) + "</td><td style='padding:4px'>" + escH((h.models || []).join(", ")) + "</td><td style='text-align:center'>" + h.upstream_reach + "</td><td style='text-align:center'>" + h.downstream_reach + "</td><td style='text-align:center'>" + h.cross_architecture_reach + "</td><td style='text-align:center'>" + (h.has_source_ref ? "ja" : "fehlt") + "</td></tr>").join("") +
+        "</tbody></table>");
+    }
+    if (a.bridges && a.bridges.length) {
+      htmlParts.push("<h4 style='margin:10px 0 6px;color:#fbbf24'>Architektur-Bruecken (" + a.bridges.length + ")</h4>");
+      htmlParts.push("<div style='font-size:12px'>" + a.bridges.slice(0, 25).map((b) => "• <strong>" + escH(b.name) + "</strong> («" + escH(b.stereotype) + "») &mdash; <code>" + escH(b.bridge_type) + "</code> (" + Math.round(b.confidence * 100) + "%, Modelle: " + escH((b.models || []).join(" ⇄ ")) + ")").join("<br>") + "</div>");
+    }
+    out.innerHTML = htmlParts.join("") || escH(data.markdown || "Keine Ergebnisse.");
+    const st = a.stats || {};
+    $("imp-status").textContent = (st.models_count || (a.models || []).length || 1) + " Modell(e) · " +
+      (st.bridges_count || (a.bridges || []).length || 0) + " Bruecke(n)" +
+      (st.total_impacted !== undefined ? (" · " + st.total_impacted + " betroffene Elemente") : "");
+  } catch (err) {
+    const out = $("imp-out");
+    out.hidden = false;
+    out.className = "out-box bad";
+    out.textContent = "Fehler: " + err.message;
+    $("imp-status").textContent = "Fehler";
+  } finally {
+    $("imp-run").disabled = false;
+  }
 });
 
 $("q-run").addEventListener("click", async () => {

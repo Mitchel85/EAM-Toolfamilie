@@ -4,7 +4,7 @@
   "sourceRepo": "Mitchel85/EAM-AI-Suite",
   "sourceCommit": "897058d",
   "sourceNote": "Quellstand; ADMBW_DATA wird beim Bauen aus knowledge/regelwerk.json erzeugt",
-  "sourceTreeSha256": "35d60c4c85f752f3dd04fac4ab8e13637646d883b90b3bbcc5744ddd24a43cfc",
+  "sourceTreeSha256": "02ebdcf2e7a5102834ffbaa60be0dc50359a98eb7c0dd964b911a8b4264e856b",
   "buildScript": "src/build_release.py",
   "sourceOutput": "EAM-AI-Suite.html",
   "sourceAspx": "EAM-AI-Suite.aspx",

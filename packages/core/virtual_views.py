@@ -314,6 +314,7 @@ def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict
             src_ref = str(e.get("source_ref") or (tags.get("source_ref") if isinstance(tags, Mapping) else "") or "")
             els.append({
                 "id": eid,
+                "guid": str(e.get("guid") or "").strip(),
                 "name": name,
                 "stereotype": str(e.get("stereotype") or "").strip(),
                 "ea_type": str(e.get("ea_type") or "Class"),

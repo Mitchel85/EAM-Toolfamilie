@@ -2102,6 +2102,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_graph.add_argument("-o", "--out", type=Path, help="Ergebnis als JSON schreiben")
     p_graph.set_defaults(func=cmd_graph)
 
+    p_impact = sub.add_parser(
+        "impact",
+        help="Nachvollziehbare Abhaengigkeits- & Multi-Architektur-Analyse (1..N Modelle, Beweisketten, optional KI)",
+    )
+    p_impact.add_argument("--in", "-i", dest="modelle", action="append", required=True, type=Path, help="Architektur-Datei (.qea, .xmi, .xml, .json) -- mehrfach angebbar fuer Multi-Architektur-Analyse")
+    p_impact.add_argument("--element", default="", help="Ziel-Element fuer Upstream-/Downstream-Impact")
+    p_impact.add_argument("--von", default="", help="Startelement fuer Pfadnachweis")
+    p_impact.add_argument("--nach", default="", help="Zielelement fuer Pfadnachweis")
+    p_impact.add_argument("--tiefe", type=int, default=4, help="Maximale Suchtiefe in Hops (Default: 4)")
+    p_impact.add_argument("--nur-guid", action="store_true", help="Architekturen nur ueber identische GUID/StEKa koppeln (keine Namensbruecken)")
+    p_impact.add_argument("--ki", action="store_true", help="Optionale KI-Einordnung ausschliesslich auf Basis der deterministischen Beweisketten")
+    p_impact.add_argument("--frage", default="", help="Optionale Fachfrage fuer die KI-Einordnung")
+    p_impact.add_argument("--backend", default="openai", help="KI-Backend fuer --ki (openai oder ollama)")
+    p_impact.add_argument("--model", default=None, help="KI-Modellname fuer --ki")
+    p_impact.add_argument("--base-url", default=None, help="Basis-URL fuer --ki")
+    p_impact.add_argument("--format", "-f", dest="ausgabe_format", choices=("md", "json", "html"), default="md", help="Ausgabeformat (md, json, html)")
+    p_impact.add_argument("-o", "--out", dest="ausgabe", type=Path, default=None, help="Ergebnis in Datei schreiben")
+    p_impact.set_defaults(func=cmd_impact)
+
     p_qs = sub.add_parser(
         "qs",
         help="Gesamte Qualitaetssicherung: MDG, Leitfaden, Geometrie, Waisen, Kanten, NATO-GUIDs",
@@ -2316,6 +2335,59 @@ def cmd_view(args: argparse.Namespace) -> int:
         return 0
     except Exception as exc:  # noqa: BLE001
         print(f"FEHLER Virtuelle Sicht: {exc}", file=sys.stderr)
+        return 1
+
+
+def cmd_impact(args: argparse.Namespace) -> int:
+    import dependency_analysis
+
+    try:
+        graph = dependency_analysis.load_unified_graph(
+            args.modelle,
+            include_name_bridges=not bool(args.nur_guid),
+        )
+        if args.von and args.nach:
+            analysis = dependency_analysis.trace_paths(
+                graph, args.von, args.nach, max_depth=int(args.tiefe or 6)
+            )
+        elif args.element:
+            analysis = dependency_analysis.analyze_impact(
+                graph, args.element, max_depth=int(args.tiefe or 4)
+            )
+        else:
+            analysis = dependency_analysis.analyze_landscape(
+                graph, max_depth=min(4, int(args.tiefe or 3))
+            )
+
+        backend = None
+        if getattr(args, "ki", False):
+            import qea_chat
+
+            backend = qea_chat.make_optional_backend(
+                str(args.backend or "openai"),
+                model=args.model,
+                base_url=args.base_url,
+            )
+        explanation = dependency_analysis.explain_analysis(
+            analysis, backend=backend, question=str(args.frage or "")
+        )
+        fmt = str(args.ausgabe_format or "md").lower()
+        if fmt == "json":
+            out_text = json.dumps({"analysis": analysis, "explanation": explanation}, ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "html":
+            out_text = dependency_analysis.render_analysis_html(analysis, explanation=explanation)
+        else:
+            out_text = dependency_analysis.format_analysis_markdown(analysis, explanation=explanation)
+
+        if args.ausgabe:
+            args.ausgabe.parent.mkdir(parents=True, exist_ok=True)
+            args.ausgabe.write_text(out_text, encoding="utf-8")
+            print(f"Abhaengigkeitsanalyse geschrieben: {args.ausgabe} ({len(args.modelle)} Modell(e))")
+        else:
+            sys.stdout.write(out_text)
+        return 0 if analysis.get("ok", True) else 1
+    except Exception as exc:  # noqa: BLE001
+        print(f"FEHLER Abhaengigkeitsanalyse: {exc}", file=sys.stderr)
         return 1
 
 
