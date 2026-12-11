@@ -290,6 +290,7 @@ def test_strikter_modus_macht_warnungen_zu_fehlern(tmp_path: Path):
 # --------------------------------------------------------------------------
 # 3. Rundlauf
 # --------------------------------------------------------------------------
+@pytest.mark.skipif(not vorhanden(MASC), reason="Fixture Musterarchitektur fehlt")
 def test_rundlauf_masc_ist_byte_identisch(tmp_path: Path):
     """qea -> XML -> IR -> XML: gleiche Bytes, gleiches IR."""
     ir0, _ = read_qea_ex(MASC, with_refs=True, with_owners=True)
@@ -435,6 +436,7 @@ def test_gelesenes_ir_laeuft_durch_den_validator(tmp_path: Path):
     assert validator.validate_model(ir1, rules) == findings
 
 
+@pytest.mark.skipif(not vorhanden(MASC), reason="Fixture Musterarchitektur fehlt")
 def test_lesen_ist_deterministisch(tmp_path: Path):
     ir0, _ = read_qea_ex(MASC, with_refs=True, with_owners=True)
     xml = tmp_path / "masc.xml"

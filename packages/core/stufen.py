@@ -90,6 +90,8 @@ def _katalog_aus_startpaket(pfad: str | Path) -> tuple[catalog_index.Catalog, st
         return catalog_index.Catalog.from_qea(pfad), ""
     except catalog_index.CatalogError as fehler:
         quelle = Path(pfad)
+        if not quelle.is_file():
+            raise StufenFehler(f"Startpaket {quelle}: Datei fehlt") from fehler
         con = sqlite3.connect(str(quelle))
         con.execute("PRAGMA query_only = ON")
         try:

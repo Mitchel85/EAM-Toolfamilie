@@ -32,6 +32,7 @@ def test_sql_readonly_guard_blocks_writes() -> None:
             query_engine.run_sql(MASC, bad)
 
 
+@pytest.mark.skipif(not MASC.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_sql_views_on_masc() -> None:
     res = query_engine.run_sql(
         MASC,
@@ -47,6 +48,7 @@ def test_sql_views_on_masc() -> None:
         assert isinstance(r["columns"], list) and len(r["columns"]) >= 3
 
 
+@pytest.mark.skipif(not MASC.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_cypher_node_edge_multihop_and_orphans() -> None:
     r_nodes = query_engine.run_cypher(
         MASC,
@@ -76,6 +78,7 @@ def test_cypher_node_edge_multihop_and_orphans() -> None:
         query_engine.run_cypher(MASC, "MATCH (n) DELETE n RETURN n")
 
 
+@pytest.mark.skipif(not MASC.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_check_views_leitfaden_on_masc() -> None:
     qs = query_engine.check_views_leitfaden(MASC)
     assert qs["sichten_gesamt"] > 0
@@ -86,6 +89,7 @@ def test_check_views_leitfaden_on_masc() -> None:
     assert isinstance(qs["fehlende_leitfaden_viewpoints"], list)
 
 
+@pytest.mark.skipif(not MASC.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_cli_query_and_mcp_tools(tmp_path: Path) -> None:
     out_json = tmp_path / "res.json"
     rc = eam_ai.main([

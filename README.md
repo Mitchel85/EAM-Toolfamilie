@@ -240,10 +240,11 @@ python3 scripts/verify_graph.py
 
 - Builds sind deterministisch; `tests/test_html_artifacts.py` hält Größe, Titel,
   Funktionsmarker und die Trennung der Werkzeuge fest.
-- Die große Musterarchitektur liegt als öffentliche Test-Fixture versioniert im Repository
-  (`packages/core/fixtures/Musterarchitektur_MASC.qea`, Prüfsumme in
-  `packages/core/ci/fixtures_manifest.json`). `EAM_FIXTURE_STORE` zeigt optional auf einen
-  anderen Fixture-Ordner; die MCP-Tests akzeptieren zusätzlich `MASC_QEA_PATH`.
+- Optionale große Referenzmodelle (z. B. `Musterarchitektur_MASC.qea`, Prüfsumme in
+  `packages/core/ci/fixtures_manifest.json`) liegen nicht im öffentlichen Repository.
+  `EAM_FIXTURE_STORE` bindet bei Bedarf einen lokalen Fixture-Ordner ein; die MCP-Tests
+  akzeptieren zusätzlich `MASC_QEA_PATH`. Ohne Referenzmodell werden davon abhängige Tests
+  automatisch übersprungen.
 - Regelpfad ohne KI im Quellstand: in `packages/core/` `python3 eam_suite.py --no-llm run …`.
 - Der Abhängigkeitsgraph (12 Zellen) wird von `scripts/verify_graph.py` geprüft und in der
   CI erzwungen; jede neue Datei braucht ihre Kante.

@@ -93,6 +93,7 @@ def test_pruefer_erkennt_fehlende_ea_tabellen(tmp_path: Path) -> None:
     assert not ea_check.ist_ea_oeffnungsfaehig(ziel)
 
 
+@pytest.mark.skipif(not EA_QUELLE.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_echte_ea_datei_ist_oeffnungsfaehig() -> None:
     """Gegenprobe: eine Datei, die EA öffnet, darf keinen Öffnungs-FEHLER erzeugen.
 
@@ -118,7 +119,10 @@ def test_fehlende_datei_wird_gemeldet(tmp_path: Path) -> None:
 def test_negative_hoehe_wird_erkannt(tmp_path: Path) -> None:
     """Positive Werte in RectTop/RectBottom kippen die Höhe — EA zeigt nichts."""
     ziel = tmp_path / "gekippt.qea"
-    shutil.copy2(EA_QUELLE, ziel)
+    if EA_QUELLE.is_file():
+        shutil.copy2(EA_QUELLE, ziel)
+    else:
+        qea_writer.write_qea(_ir_mit_sicht(), ziel)
     con = sqlite3.connect(ziel)
     con.execute("UPDATE t_diagramobjects SET RectTop = 40, RectBottom = 120 "
                 "WHERE Object_ID = (SELECT min(Object_ID) FROM t_diagramobjects)")
@@ -130,7 +134,10 @@ def test_negative_hoehe_wird_erkannt(tmp_path: Path) -> None:
 
 def test_ueberlappung_wird_erkannt(tmp_path: Path) -> None:
     ziel = tmp_path / "doppelt.qea"
-    shutil.copy2(EA_QUELLE, ziel)
+    if EA_QUELLE.is_file():
+        shutil.copy2(EA_QUELLE, ziel)
+    else:
+        qea_writer.write_qea(_ir_mit_sicht(), ziel)
     con = sqlite3.connect(ziel)
     did = con.execute("SELECT Diagram_ID FROM t_diagramobjects LIMIT 1").fetchone()[0]
     ids = [r[0] for r in con.execute(
@@ -172,6 +179,7 @@ def test_writer_schreibt_sichtkanten(tmp_path: Path) -> None:
 # Finalisierung für Enterprise Architect
 # --------------------------------------------------------------------------
 
+@pytest.mark.skipif(not EA_QUELLE.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_finalize_liefert_pruefungsfreie_datei(tmp_path: Path) -> None:
     roh = qea_writer.write_qea(_ir_mit_sicht(), tmp_path / "roh.qea")
     fertig = qea_writer.finalize_for_ea(roh, tmp_path / "fertig.qea", vorlage=EA_QUELLE)
@@ -185,6 +193,7 @@ def test_finalize_liefert_pruefungsfreie_datei(tmp_path: Path) -> None:
     con.close()
 
 
+@pytest.mark.skipif(not EA_QUELLE.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_write_qea_mit_vorlage_ist_ea_fertig(tmp_path: Path, monkeypatch) -> None:
     """Der Schalter erreicht alle Erzeuger: eine Vorlage genügt."""
     monkeypatch.setenv("EAM_EA_VORLAGE", str(EA_QUELLE))
@@ -204,6 +213,7 @@ def test_ohne_vorlage_erzeugt_ea_oeffnungsfaehige_qea(tmp_path: Path, monkeypatc
     assert ea_check.ist_ea_oeffnungsfaehig(ziel)
 
 
+@pytest.mark.skipif(not EA_QUELLE.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_finalize_erhaelt_mdg_kennung(tmp_path: Path) -> None:
     roh = qea_writer.write_qea(_ir_mit_sicht(), tmp_path / "roh.qea")
     fertig = qea_writer.finalize_for_ea(roh, tmp_path / "fertig.qea", vorlage=EA_QUELLE)

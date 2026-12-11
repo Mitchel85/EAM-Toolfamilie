@@ -24,13 +24,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sqlite3
 import sys
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parents[1]
-STANDARD_MODELL = WURZEL / "packages/core/fixtures/Musterarchitektur_MASC.qea"
+_STORE = os.environ.get("EAM_FIXTURE_STORE", "").strip()
+STANDARD_MODELL = (
+    Path(_STORE) / "Musterarchitektur_MASC.qea"
+    if _STORE
+    else WURZEL / "packages/core/fixtures/Musterarchitektur_MASC.qea"
+)
 
 #: Woerter, die im Testmodell als Name vorkommen, aber nicht aus ihm stammen:
 #: Begriffe des Metamodells (Stereotypen, Spalten) und allgemeine Fachwoerter.
@@ -123,6 +129,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("modell", nargs="?", type=Path, default=STANDARD_MODELL)
     parser.add_argument("--bericht", type=Path, default=None, help="Treffer als JSON")
     args = parser.parse_args(argv)
+
+    if not args.modell.is_file():
+        if args.modell == STANDARD_MODELL:
+            print(f"SKIP: Standard-Testmodell fehlt ({args.modell}) -- Pruefung uebersprungen")
+            return 0
+        print(f"FEHLER: Modell nicht gefunden: {args.modell}", file=sys.stderr)
+        return 1
 
     autoren = pruefe_autoren(args.modell)
     if autoren:

@@ -81,6 +81,7 @@ def arbeitsordner(tmp_path: Path) -> Path:
     return tmp_path
 
 
+@pytest.mark.skipif(not MASC.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_stufe1_legt_regelwerk_und_startpaket_ab(arbeitsordner: Path) -> None:
     ergebnis = stufen.stufe1(
         mdg=MDG,
@@ -146,6 +147,7 @@ def test_kompakter_prompt_ist_kleiner_als_der_vollprompt(arbeitsordner: Path) ->
     assert len(kompakt) < len(voll)
 
 
+@pytest.mark.skipif(not MASC.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_stufe3_und_4_bauen_ohne_fremde_wurzel(arbeitsordner: Path) -> None:
     work = arbeitsordner / "work"
     stufen.stufe1(
@@ -186,6 +188,7 @@ def test_stufe3_und_4_bauen_ohne_fremde_wurzel(arbeitsordner: Path) -> None:
     assert bericht["zahlen"]["sichten"] == 44
 
 
+@pytest.mark.skipif(not MASC.is_file(), reason="Fixture Musterarchitektur_MASC.qea fehlt")
 def test_stufe3_ohne_sichten_schreibt_keine_diagramme(arbeitsordner: Path) -> None:
     """``--ohne-sichten``: Modell ohne Diagramme, Inhalt bleibt vollstaendig."""
     work = arbeitsordner / "work-ohne-sichten"

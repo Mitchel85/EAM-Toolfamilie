@@ -233,8 +233,29 @@ def test_suite_arbeitet_iterativ_mit_pause_und_fortsetzung(gebaut: dict[str, dic
 def test_editor_issue_writer_schreibt_befunde_in_qea(gebaut: dict[str, dict], tmp_path: Path) -> None:
     """Der Befund-Schreiber (part5b_issue.js) legt Issue-Elemente und betrifft-Kanten an."""
     import os
+    import qea_writer  # type: ignore[import-not-found]
 
     env = dict(os.environ, ISSUE_TEST_OUT_DIR=str(tmp_path))
+    standard_masc = ROOT / "packages" / "core" / "fixtures" / "Musterarchitektur_MASC.qea"
+    if not env.get("MASC_QEA_PATH") and not standard_masc.is_file():
+        mini_qea = qea_writer.write_qea(
+            {
+                "ir_version": 1,
+                "packages": [{"path": "Demo", "name": "Demo"}],
+                "elements": [
+                    {
+                        "package": "Demo",
+                        "name": "BeispielDienst",
+                        "stereotype": "ServiceSpecification",
+                        "ea_type": "Class",
+                    }
+                ],
+                "connectors": [],
+                "diagrams": [],
+            },
+            tmp_path / "mini.qea",
+        )
+        env["MASC_QEA_PATH"] = str(mini_qea)
     ergebnis = subprocess.run(
         ["node", "apps/html-editor/test_issue_writer.js"],
         cwd=ROOT,
