@@ -14,7 +14,7 @@ je eine Karte mit Zweck, Download und Direktlink. Ein Klick lädt die Datei; sie
 sich anschließend im Browser. Viele HTML-Werkzeuge laufen dort auch ohne Herunterladen
 direkt im Browser.
 
-**Ausführliche Dokumentation (HTML & Python):** [docs/EAM-AI-SUITE-DOKUMENTATION.md](docs/EAM-AI-SUITE-DOKUMENTATION.md) · **Kurzanleitung EAM Suite (ohne KI, inkl. Screenshots & SharePoint-ASPX):** [docs/EAM-SUITE-ANLEITUNG.md](docs/EAM-SUITE-ANLEITUNG.md)
+**Ausführliche Dokumentation (HTML & Python):** [docs/EAM-AI-SUITE-DOKUMENTATION.md](docs/EAM-AI-SUITE-DOKUMENTATION.md) · **Kurzanleitung EAM Suite (ohne KI, inkl. Screenshots & SharePoint-ASPX):** [docs/EAM-SUITE-ANLEITUNG.md](docs/EAM-SUITE-ANLEITUNG.md) ([PDF](docs/EAM-SUITE-ANLEITUNG.pdf))
 
 ## Der Ablauf — und welches Werkzeug ihn trägt
 
