@@ -33,10 +33,10 @@ APPS = {
         "product": "EAM Suite",
         "version": "v8.6",
         "title": "EAM Suite — QEA-Architekturen analysieren, erkunden, bearbeiten &amp; exportieren",
-        "bytes": 1_607_426,
+        "bytes": 1_696_750,
         "min_size": 1_000_000,
         "max_size": 2_000_000,
-        "markers": ("var EDIT =", "var MERGE", "var ISSUE =", "var STDIMPORT =", "function openAny(", "function exportXmi("),
+        "markers": ("var EDIT =", "var MERGE", "var ISSUE =", "var STDIMPORT =", "function openAny(", "function exportXmi(", "projectVirtualViewJS", "runJsImpactAnalysis", "openBpmnView"),
         "forbidden": ("window.KI", "var DIAG =", "BPMN.modus", "part7_bpmn", "buildArchitectureWithViews"),
     },
     "html-sichten-archiv": {

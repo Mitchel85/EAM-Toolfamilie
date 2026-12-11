@@ -576,6 +576,11 @@
     .semopt b, .semopt em, .exp-tag { color:var(--ink); }
     header { background:linear-gradient(135deg, #0A1E33 0%, #123A5C 100%); }
   }
+  .mb-more { position:relative; display:inline-block; }
+  .mb-more summary { list-style:none; cursor:pointer; }
+  .mb-more summary::-webkit-details-marker { display:none; }
+  .mb-more-menu { position:absolute; right:0; top:110%; z-index:40; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:6px; box-shadow:0 8px 24px rgba(0,0,0,.15); display:flex; flex-direction:column; gap:5px; min-width:170px; }
+  .mb-more-menu button { text-align:left; width:100%; }
 </style>
 </head>
 <body>
@@ -636,14 +641,19 @@
         <div class="mb-model">Modell: <b id="modellname">—</b> &nbsp;·&nbsp; <span id="stats"></span></div>
         <div class="mb-actions">
           <label class="mmode" id="multilabel" onclick="toggleMultiMode(!MULTI_MODE)" title="Mehrere Architekturdateien gleichzeitig laden und zu einer Landkarte verschmelzen"><input type="checkbox" id="multichk" onchange="toggleMultiMode(this.checked)"> Mehrfach-Modus</label>
-          <button class="btn-sm" onclick="el('file').click()" title="QEA-/EAPX-Datei(en) öffnen">📂 Datei laden</button>
-          <button class="btn-sm" onclick="exportXmi()" title="Geladenes Modell als XMI 2.1 exportieren (UML + EA-Erweiterungen)">⤓ XMI</button>
-          <button class="btn-sm" onclick="exportJson()" title="Geladenes Modell als JSON-Batch exportieren (Knoten/Kanten)">⤓ JSON</button>
-          <button class="btn-sm" onclick="exportArchimate()" title="Geladenes Modell als ArchiMate 3.2 Exchange XML exportieren (NAFv4/UAF-Projektion gemäß NAFv4.1-ArchiMate-Guide; volle Matrixprüfung via eam-ai archimate)">⤓ ArchiMate</button>
-          <button class="btn-sm" onclick="openQsModal()" title="Qualitätssicherung: MDG-Konformität, ArchiMate-3.2-Matrixprüfung, Textabdeckung, Waisen &amp; regelbasierte Auto-Reparatur">⚡ QS-Prüfung</button>
-          <button class="btn-sm" onclick="openDiffModal()" title="Architektur-Diff: Vorher/Nachher oder Vergleich gegen eine zweite Modelldatei (.qea/.xmi/.xml/.json)">🔀 Modell-Diff</button>
+          <button class="btn-sm" onclick="el('file').click()" title="Architekturdatei (.qea, .xmi, .json) öffnen">📂 Öffnen</button>
+          <button class="btn-sm" onclick="openQsModal()" title="Qualitätssicherung: MDG-Konformität, ArchiMate-Prüfung, Waisen &amp; Auto-Reparatur">⚡ QS-Prüfung</button>
           <button class="btn-sm" id="undobtn" style="display:none" onclick="EDIT.undoLive()" title="Letzte Direktänderung rückgängig machen">↩️ Undo</button>
           <button class="btn-sm amber" id="editbtn" onclick="EDIT.openPanel()" title="Änderungen vormerken &amp; als neue QEA-Datei speichern">✏️ Bearbeiten <span id="editcnt">0</span></button>
+          <details class="mb-more">
+            <summary class="btn-sm">⤓ Export &amp; Diff ▾</summary>
+            <div class="mb-more-menu">
+              <button class="btn-sm" onclick="openDiffModal();this.closest('details').open=false" title="Vorher/Nachher oder Vergleich gegen eine zweite Modelldatei">🔀 Modell-Diff</button>
+              <button class="btn-sm" onclick="exportXmi();this.closest('details').open=false" title="Geladenes Modell als XMI 2.1 exportieren">⤓ XMI 2.1</button>
+              <button class="btn-sm" onclick="exportJson();this.closest('details').open=false" title="Geladenes Modell als JSON-Batch exportieren">⤓ JSON</button>
+              <button class="btn-sm" onclick="exportArchimate();this.closest('details').open=false" title="Geladenes Modell als ArchiMate 3.2 Exchange XML exportieren">⤓ ArchiMate 3.2</button>
+            </div>
+          </details>
           <input type="file" id="diff-file-in" accept=".qea,.qeax,.eapx,.sqlite,.xmi,.xml,.archimate,.json" style="display:none" onchange="onDiffFileChosen(this)">
           <input type="file" id="cov-file-in" accept=".txt,.md" style="display:none" onchange="onCoverageFileChosen(this)">
         </div>
@@ -666,7 +676,7 @@
         <div id="gsres"></div>
       </div>
 
-      <div class="quick-bar" id="quickbar"></div>
+      <details class="quick-bar" id="quickbar"></details>
     </div>
 
     <div id="mergebar" style="display:none"></div>
@@ -675,10 +685,10 @@
     <!-- Haupt-Navigationsreiter -->
     <div class="main-tabs" id="maintabs">
       <button class="mtab on" id="tab-explorer" onclick="showView('explorer')">🧭 Erkunden <span class="cnt" id="cnt-pkg">0</span></button>
-      <button class="mtab" id="tab-diags" onclick="showView('diags')">🖼️ Sichten <span class="cnt" id="cnt-diag">0</span></button>
+      <button class="mtab" id="tab-grid" onclick="showView('grid')">✨ Virtuelle Sichten <span class="cnt" id="cnt-grid">52</span></button>
+      <button class="mtab" id="tab-path" onclick="showView('path')">🎯 Abhängigkeiten <span class="cnt" id="cnt-path">0</span></button>
       <button class="mtab" id="tab-graphhub" onclick="openGlobalGraph()">🕸️ Graph</button>
-      <button class="mtab" id="tab-path" onclick="showView('path')">🔗 Verbindungen <span class="cnt" id="cnt-path">0</span></button>
-      <button class="mtab" id="tab-grid" onclick="showView('grid')">📐 Referenz-Grid <span class="cnt" id="cnt-grid">52</span></button>
+      <button class="mtab" id="tab-diags" onclick="showView('diags')">🖼️ Modell-Sichten <span class="cnt" id="cnt-diag">0</span></button>
       <button class="mtab" id="tab-edit" onclick="showView('edit')">✏️ Bearbeiten</button>
     </div>
 
@@ -719,6 +729,28 @@
         <label style="font-size:12.5px;color:var(--bw-blue);font-weight:600;cursor:pointer">
           <input type="checkbox" id="gridonlyfilled" onchange="renderGrid()"> Nur befüllte Sichten aktiv hervorheben
         </label>
+      </div>
+      <div class="card" style="margin:10px 0 12px;border-left:4px solid var(--bw-blue)">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+          <div>
+            <b>✨ Virtuelle ADMBw-Sicht on-demand</b>
+            <span class="dim" style="font-size:12px"> — direkt aus der Datenbasis (rein lesend, ohne das Modell zu ändern, 100 % ohne KI)</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            <button type="button" class="btn-sm" style="background:#C8D300;color:#223000;border-color:#8A9400;font-weight:700" onclick="openVP('C1')">C1</button>
+            <button type="button" class="btn-sm" style="background:#C8D300;color:#223000;border-color:#8A9400;font-weight:700" onclick="openVP('C3')">C3</button>
+            <button type="button" class="btn-sm" style="background:#CE8ABB;color:#3B0A2E;border-color:#9C5388;font-weight:700" onclick="openVP('S1')">S1</button>
+            <button type="button" class="btn-sm" style="background:#66B2E4;color:#082F49;border-color:#2B7CB3;font-weight:700" onclick="openVP('L2')">L2</button>
+            <button type="button" class="btn-sm" style="background:#EF7D00;color:#2B1400;border-color:#B55D00;font-weight:700" onclick="openVP('P2')">P2</button>
+            <button type="button" class="btn-sm" style="background:#C8C8C8;color:#1E293B;border-color:#7F7F7F;font-weight:700" onclick="openVP('R7')">R7</button>
+            <button type="button" class="btn-sm" style="background:#FFD618;color:#2E2400;border-color:#B89600;font-weight:700" onclick="openVP('A8')">A8</button>
+            <button type="button" class="btn-sm" style="background:#0EA5E9;color:#FFFFFF;border-color:#0284C7;font-weight:700" onclick="openBpmnView()" title="BPMN 2.0 Swimlanes aus der .qea oder externer .bpmn-Datei anzeigen und Lanes auf OperationalArchitecture/Performer mappen">BPMN</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
+          <input type="text" id="grid-vv-input" class="eh-q" style="flex:1;min-width:240px" placeholder="Stichwort oder Sicht, z. B. „C3 rund um MASC ohne Waisen“, „P2“ oder „BPMN“ …" onkeydown="if(event.key==='Enter'){event.preventDefault();openVirtualViewFromInput('grid-vv-input');}">
+          <button type="button" class="btn-sm pri" onclick="openVirtualViewFromInput('grid-vv-input')">✨ Sicht anzeigen</button>
+        </div>
       </div>
       <div id="overview" style="display:none"></div>
       <div id="legend"></div>

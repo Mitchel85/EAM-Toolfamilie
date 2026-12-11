@@ -1,4 +1,4 @@
-/* ADMBw QEA Analyzer v4.0 — Teil 2: Globale Suche, Viewpoints, Steckbrief, Interaktives Diagramm & Prägnanter Graph */
+/* EAM Suite v8.6 — Teil 2: Globale Suche, Viewpoints, Steckbrief, Interaktives Diagramm & Prägnanter Graph */
 
 /* ---------- Statistik pro ADMBw-Viewpoint ---------- */
 function computeStats() {
@@ -92,8 +92,1355 @@ function renderOverview() {
   ov.style.display = 'block';
 }
 
+/* ---------- Virtuelle ADMBw-Sichten on-demand (exakte ADMBw-MDG-/Leitfaden-Farben, rein lesend) ---------- */
+var VV_PERSP_COLORS = {
+  'Concepts': ['#C8D300', '#8A9400', '#223000'],
+  'Service Specifications': ['#CE8ABB', '#9C5388', '#3B0A2E'],
+  'Logical Specifications': ['#66B2E4', '#2B7CB3', '#082F49'],
+  'Physical Resource Specifications': ['#EF7D00', '#B55D00', '#2B1400'],
+  'Requirements': ['#C8C8C8', '#7F7F7F', '#1E293B'],
+  'Architecture Foundation': ['#FFD618', '#B89600', '#2E2400']
+};
+
+var VV_STEREO_COLORS = {
+  'OperationalRole': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'OperationalActivityAction': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'OperationalPort': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'InformationRole': ['#C8E1FA', '#2B7CB3', '#082F49'],
+  'ResourceRole': ['#FF9B37', '#B55D00', '#2B1400'],
+  'ResourcePort': ['#FF9B37', '#B55D00', '#2B1400'],
+  'PostRole': ['#FF9B37', '#B55D00', '#2B1400'],
+  'DataRole': ['#FF9B37', '#B55D00', '#2B1400'],
+  'ServiceSpecificationRole': ['#F0DCE6', '#9C5388', '#3B0A2E'],
+  'ServicePort': ['#F0DCE6', '#9C5388', '#3B0A2E'],
+  'ServiceFunctionAction': ['#F0DCE6', '#9C5388', '#3B0A2E'],
+  'CapabilityRole': ['#DCDC78', '#8A9400', '#223000'],
+  'ProtocolLayer': ['#FFE664', '#B89600', '#2E2400'],
+  'DocumentReference': ['#FFFFFF', '#64748B', '#334155'],
+  'SMEReference': ['#FFFFFF', '#64748B', '#334155'],
+  'Reference': ['#FFFFFF', '#64748B', '#334155'],
+  'Classification': ['#FFFFFF', '#64748B', '#334155'],
+  'Measurement': ['#FFFFFF', '#64748B', '#334155'],
+  'MeasurementType': ['#FFFFFF', '#64748B', '#334155'],
+  'Change': ['#FFFDE0', '#94A3B8', '#334155'],
+  'SecurityConstraint': ['#9370DB', '#6D28D9', '#FFFFFF'],
+  'SecurityEnclave': ['#9370DB', '#6D28D9', '#FFFFFF'],
+  'SecurityProcess': ['#9370DB', '#6D28D9', '#FFFFFF']
+};
+
+function vvPerspectiveFor(st) {
+  var s = String(st || '');
+  if (/Requirement|FitCriterion|FulfilmentCriterion/.test(s)) return 'Requirements';
+  if (/^(CapabilityConfiguration|ActualOrganization|ActualPost|ActualPerson|ActualResource|Resource|System|Software|Hardware|Organization|PostRole|Function|DataElement|DataModel|DataRole|Physical)/.test(s)) return 'Physical Resource Specifications';
+  if (/^(Capability|Enterprise|WholeLife|ActualEnterprise|Strategic|EnduringTask|ActualEnduringTask)/.test(s)) return 'Concepts';
+  if (/^Service/.test(s)) return 'Service Specifications';
+  if (/^(Operational|HighLevelOperational|Information|Location|ActualLocation|Environment|ActualEnvironment|Condition|ActualCondition|ActualProject|Project|Logical|Node)/.test(s)) return 'Logical Specifications';
+  return 'Architecture Foundation';
+}
+
+function vvColorsFor(st, persp) {
+  var s = String(st || '');
+  if (VV_STEREO_COLORS[s]) return VV_STEREO_COLORS[s];
+  return VV_PERSP_COLORS[persp || vvPerspectiveFor(s)] || VV_PERSP_COLORS['Architecture Foundation'];
+}
+
+function vvPerspectiveForCode(vpCode) {
+  var c = String(vpCode || '').toUpperCase();
+  if (c === 'C1-S1' || c.charAt(0) === 'S') return 'Service Specifications';
+  if (c.charAt(0) === 'C') return 'Concepts';
+  if (c.charAt(0) === 'L') return 'Logical Specifications';
+  if (c.charAt(0) === 'P') return 'Physical Resource Specifications';
+  if (c.charAt(0) === 'R') return 'Requirements';
+  return 'Architecture Foundation';
+}
+
+function vvLayoutFor(vp) {
+  if (/^(C1|L1|P1|S1)$/.test(vp)) return 'tree';
+  if (/^(C2|L7|P7|A2|A8|R2)$/.test(vp)) return 'columns';
+  return 'flow';
+}
+
+function parseVirtualViewRequest(text) {
+  var raw = String(text || '').trim();
+  var lower = raw.toLowerCase();
+  var includeOrphans = !/\bohne\s+waisen\b|\bverbunden\b|\bconnected\b/.test(lower);
+  var vp = '';
+  var m = raw.match(/\b([CLPSRA][1-8r]|Cr|Lr|Pr|Sr|Rr|Ar)\b/i);
+  if (m) {
+    vp = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+    if (/^[CLPSRA]\d$/.test(m[1].toUpperCase())) vp = m[1].toUpperCase();
+  }
+  if (!vp) {
+    var kw = [
+      ['C3', /fähigkeitsabhäng|faehigkeitsabhaeng|abhängigkeit|abhaengigkeit/],
+      ['C1', /fähigkeit|faehigkeit|taxonomie/],
+      ['L2', /logisch|operativ|informationsfluss|szenario/],
+      ['L4', /aktivität|aktivitaet|prozess/],
+      ['P2', /systemstruktur|schnittstelle|ressource|physisch|system/],
+      ['S1', /dienst|service/],
+      ['R7', /anforderung|requirement|trace/],
+      ['A8', /standard|protokoll|norm/]
+    ];
+    for (var i = 0; i < kw.length; i++) {
+      if (kw[i][1].test(lower)) { vp = kw[i][0]; break; }
+    }
+  }
+  if (!vp) vp = 'C3';
+  var focus = '';
+  var fm = raw.match(/(?:rund\s+um|fuer|für|fokus|focus|um|zu)\s+["„']?([A-Za-z0-9ÄÖÜäöüß_\-. ]{2,48})["“']?/i);
+  if (fm) {
+    focus = fm[1].replace(/\b(?:ohne\s+waisen|mit\s+waisen|anzeigen|zeigen|darstellen|bitte)\b/gi, '').replace(/[.,;:!? ]+$/, '').trim();
+  }
+  return { vp: vp, focus: focus, includeOrphans: includeOrphans };
+}
+
+function openVirtualViewFromInput(inputId) {
+  var inp = el(inputId);
+  var raw = inp ? String(inp.value || '') : '';
+  if (/\b(bpmn|swimlanes?|gesch(?:ae|ä)ftsprozess(?:e)?|prozessdiagramm|business\s+process)\b/i.test(raw)) {
+    var fm = raw.match(/(?:rund\s+um|f(?:ue|ü)r|zu|fokus)\s+([A-Za-z0-9ÄÖÜäöüß._ -]{2,40})/i);
+    openBpmnView({ focus: fm ? fm[1].trim() : '' });
+    return;
+  }
+  var req = parseVirtualViewRequest(raw);
+  openVP(req.vp, { focus: req.focus, includeOrphans: req.includeOrphans });
+}
+
+/* ==========================================================================
+   BPMN 2.0 SWIMLANE-ANSICHT & LANE-MAPPING AUF OPERATIONALARCHITECTURE
+   ========================================================================== */
+var BPMN_STATE = { externalXml: null, externalName: '', manualMap: {}, focus: '' };
+
+var BPMN_LANE_TARGET_ORDER = [
+  'OperationalArchitecture', 'OperationalPerformer', 'OperationalRole',
+  'Organization', 'ActualOrganization', 'System', 'CapabilityConfiguration'
+];
+
+function bpmnCollectArchCandidatesJS() {
+  var prio = {}, i, k, out = [];
+  for (i = 0; i < BPMN_LANE_TARGET_ORDER.length; i++) prio[BPMN_LANE_TARGET_ORDER[i]] = i;
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    var ob = OBJS[k];
+    if (!ob || !ob.name) continue;
+    if (/modellelementekatalog/i.test(String(ob.pkg || '')) && ob.st && String(ob.name).toLowerCase() === String(ob.st).toLowerCase()) continue;
+    if (prio.hasOwnProperty(ob.st)) {
+      out.push({ id: String(ob.id), guid: String(ob.guid || ''), name: ob.name, st: ob.st, prio: prio[ob.st] });
+    }
+  }
+  out.sort(function (a, b) {
+    if (a.prio !== b.prio) return a.prio - b.prio;
+    return String(a.name).localeCompare(String(b.name), 'de');
+  });
+  return out;
+}
+
+function bpmnParseXmlJS(xmlText) {
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(xmlText, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('Ungültiges BPMN-2.0-XML');
+  var els = [], conns = [], procToPool = {}, nodeToLane = {};
+
+  function byLocal(parent, localName) {
+    var all = parent.getElementsByTagName('*'), res = [];
+    for (var i = 0; i < all.length; i++) {
+      var ln = all[i].localName || all[i].nodeName.split(':').pop();
+      if (ln === localName) res.push(all[i]);
+    }
+    return res;
+  }
+  function directChildren(parent) {
+    var res = [];
+    for (var c = parent.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) res.push(c);
+    return res;
+  }
+
+  var parts = byLocal(doc, 'participant');
+  var i, j;
+  for (i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    var pid = p.getAttribute('id') || ('pool-' + (i + 1));
+    var pname = (p.getAttribute('name') || pid).trim();
+    var pref = p.getAttribute('processRef') || '';
+    if (pref) procToPool[pref] = pid;
+    els.push({ id: pid, guid: pid, name: pname, st: 'Pool', type: 'ActivityPartition', parentId: '', classifier: '', tags: { bpmn_id: pid } });
+  }
+  var mfs = byLocal(doc, 'messageFlow');
+  for (i = 0; i < mfs.length; i++) {
+    var mf = mfs[i], ms = mf.getAttribute('sourceRef') || '', mt = mf.getAttribute('targetRef') || '';
+    if (ms && mt) conns.push({ source: ms, target: mt, st: 'OperationalMessageFlow', name: (mf.getAttribute('name') || '').trim() });
+  }
+
+  var procs = byLocal(doc, 'process');
+  for (i = 0; i < procs.length; i++) {
+    var pr = procs[i];
+    var prid = pr.getAttribute('id') || ('proc-' + (i + 1));
+    var poolId = procToPool[prid] || '';
+    if (!poolId) {
+      poolId = 'pool-' + prid;
+      els.push({ id: poolId, guid: poolId, name: (pr.getAttribute('name') || 'Geschäftsprozess').trim(), st: 'Pool', type: 'ActivityPartition', parentId: '', classifier: '', tags: { bpmn_id: prid } });
+    }
+    var lanes = byLocal(pr, 'lane');
+    for (j = 0; j < lanes.length; j++) {
+      var ln = lanes[j];
+      var lid = ln.getAttribute('id') || ('lane-' + (j + 1));
+      var lname = (ln.getAttribute('name') || lid).trim();
+      var ltags = { bpmn_id: lid };
+      var refs = byLocal(ln, 'flowNodeRef');
+      for (var r = 0; r < refs.length; r++) {
+        var rtxt = (refs[r].textContent || '').trim();
+        if (rtxt) nodeToLane[rtxt] = lid;
+      }
+      var exts = byLocal(ln, 'extensionElements');
+      for (var ex = 0; ex < exts.length; ex++) {
+        var subAll = exts[ex].getElementsByTagName('*');
+        for (var sa = 0; sa < subAll.length; sa++) {
+          var attrs = subAll[sa].attributes;
+          for (var ai = 0; ai < attrs.length; ai++) ltags[attrs[ai].localName || attrs[ai].name] = attrs[ai].value;
+        }
+      }
+      els.push({ id: lid, guid: lid, name: lname, st: 'Lane', type: 'ActivityPartition', parentId: poolId, classifier: '', tags: ltags });
+    }
+    var chs = directChildren(pr);
+    for (j = 0; j < chs.length; j++) {
+      var ch = chs[j], lt = ch.localName || ch.nodeName.split(':').pop();
+      var cid = ch.getAttribute('id') || '';
+      var cname = (ch.getAttribute('name') || '').trim();
+      if (lt === 'sequenceFlow') {
+        var sref = ch.getAttribute('sourceRef') || '', tref = ch.getAttribute('targetRef') || '';
+        if (sref && tref) conns.push({ source: sref, target: tref, st: 'OperationalControlFlow', name: cname });
+        continue;
+      }
+      var st = '', tp = 'Action';
+      if (lt === 'startEvent') { st = 'StartEvent'; tp = 'Event'; }
+      else if (lt === 'intermediateCatchEvent' || lt === 'intermediateThrowEvent' || lt === 'boundaryEvent') { st = 'IntermediateEvent'; tp = 'Event'; }
+      else if (lt === 'endEvent') { st = 'EndEvent'; tp = 'Event'; }
+      else if (/Gateway$/.test(lt)) { st = 'Gateway'; tp = 'Decision'; }
+      else if (/^(task|userTask|serviceTask|scriptTask|manualTask|sendTask|receiveTask|businessRuleTask|subProcess|callActivity)$/.test(lt)) { st = 'OperationalActivityAction'; tp = 'Action'; }
+      else continue;
+      els.push({ id: cid || ('fn-' + j), guid: cid, name: cname || lt, st: st, type: tp, parentId: nodeToLane[cid] || poolId, classifier: '', tags: { bpmn_type: lt, bpmn_id: cid } });
+    }
+  }
+  return { els: els, conns: conns };
+}
+
+function resolveBpmnLaneTargetJS(lane, cands, candById, candByGuid, candByName) {
+  var lid = String(lane.id);
+  if (BPMN_STATE.manualMap.hasOwnProperty(lid)) {
+    var mid = BPMN_STATE.manualMap[lid];
+    if (!mid) return null;
+    var mc = candById[mid];
+    if (mc) return { id: mc.id, guid: mc.guid, name: mc.name, st: mc.st, match: 'MANUAL' };
+  }
+  if (lane.classifier && candById[String(lane.classifier)]) {
+    var cc = candById[String(lane.classifier)];
+    return { id: cc.id, guid: cc.guid, name: cc.name, st: cc.st, match: 'CLASSIFIER' };
+  }
+  var tagList = (typeof TAGS !== 'undefined' && TAGS[lid]) ? TAGS[lid] : [];
+  var tagMap = Object.assign({}, lane.tags || {});
+  var i;
+  for (i = 0; i < tagList.length; i++) if (tagList[i].p) tagMap[String(tagList[i].p)] = String(tagList[i].v || '');
+  var keys = ['admbw_target_guid', 'operational_architecture', 'mapped_architecture', 'admbw_target', 'ea_guid_ref'];
+  for (i = 0; i < keys.length; i++) {
+    var tv = String(tagMap[keys[i]] || '').trim();
+    if (!tv) continue;
+    var th = candByGuid[tv.toLowerCase()] || candById[tv] || candByName[tv.toLowerCase()];
+    if (th) return { id: th.id, guid: th.guid, name: th.name, st: th.st, match: 'TAG' };
+  }
+  for (i = 0; i < CONS.length; i++) {
+    var ca = String(CONS[i].a), cb = String(CONS[i].b);
+    if (ca === lid && candById[cb]) { var h1 = candById[cb]; return { id: h1.id, guid: h1.guid, name: h1.name, st: h1.st, match: 'CONNECTOR' }; }
+    if (cb === lid && candById[ca]) { var h2 = candById[ca]; return { id: h2.id, guid: h2.guid, name: h2.name, st: h2.st, match: 'CONNECTOR' }; }
+  }
+  var ln = String(lane.name || '').trim().toLowerCase();
+  if (ln && candByName[ln]) {
+    var nh = candByName[ln];
+    return { id: nh.id, guid: nh.guid, name: nh.name, st: nh.st, match: 'NAME' };
+  }
+  return null;
+}
+
+function buildBpmnModelJS(focus) {
+  var cands = bpmnCollectArchCandidatesJS();
+  var candById = {}, candByGuid = {}, candByName = {}, i, k;
+  for (i = 0; i < cands.length; i++) {
+    candById[cands[i].id] = cands[i];
+    if (cands[i].guid) candByGuid[cands[i].guid.toLowerCase()] = cands[i];
+    var nl = cands[i].name.toLowerCase();
+    if (!candByName[nl]) candByName[nl] = cands[i];
+  }
+
+  var srcEls = [], srcConns = [], isExt = false;
+  if (BPMN_STATE.externalXml) {
+    var parsed = bpmnParseXmlJS(BPMN_STATE.externalXml);
+    srcEls = parsed.els;
+    srcConns = parsed.conns;
+    isExt = true;
+  } else {
+    for (k in OBJS) {
+      if (!OBJS.hasOwnProperty(k)) continue;
+      var ob = OBJS[k];
+      if (!ob || ob.type === 'Package' || ob.type === 'Note' || ob.type === 'Text' || ob.type === 'Boundary') continue;
+      if (/modellelementekatalog/i.test(String(ob.pkg || '')) && ob.st && String(ob.name).toLowerCase() === String(ob.st).toLowerCase()) continue;
+      srcEls.push({
+        id: String(ob.id), guid: String(ob.guid || ''), name: ob.name || '',
+        st: ob.st || '', type: ob.type || '', parentId: String(ob.parentId || ''),
+        classifier: String(ob.classifier || ''), tags: {}
+      });
+    }
+    for (i = 0; i < CONS.length; i++) {
+      srcConns.push({ source: String(CONS[i].a), target: String(CONS[i].b), st: CONS[i].st || CONS[i].type || '', name: CONS[i].name || '' });
+    }
+  }
+
+  var elById = {}, pinOwner = {}, poolsRaw = [], lanesRaw = [], poolIds = {}, laneIds = {};
+  for (i = 0; i < srcEls.length; i++) elById[srcEls[i].id] = srcEls[i];
+  for (i = 0; i < srcEls.length; i++) {
+    var e0 = srcEls[i];
+    if (e0.type === 'ActionPin' && e0.parentId && elById[e0.parentId]) pinOwner[e0.id] = e0.parentId;
+    if (e0.st === 'Pool') { poolsRaw.push(e0); poolIds[e0.id] = 1; }
+    else if (e0.st === 'Lane' || e0.type === 'ActivityPartition') { lanesRaw.push(e0); laneIds[e0.id] = 1; }
+  }
+
+  var flowSt = { StartEvent: 1, IntermediateEvent: 1, EndEvent: 1, Gateway: 1, OperationalActivityAction: 1, FunctionAction: 1, OperationalActivity: 1, Task: 1 };
+  var flowTp = { Event: 1, Decision: 1, MergeNode: 1, Action: 1, StateNode: 1 };
+  var flowRaw = [], flowIdSet = {};
+  for (i = 0; i < srcEls.length; i++) {
+    var ef = srcEls[i];
+    if (poolIds[ef.id] || laneIds[ef.id] || ef.type === 'ActionPin') continue;
+    if (flowSt[ef.st] || (flowTp[ef.type] && (laneIds[ef.parentId] || poolIds[ef.parentId]))) {
+      flowRaw.push(ef);
+      flowIdSet[ef.id] = 1;
+    }
+  }
+
+  var flowEdges = [], seenEk = {}, connFlow = {};
+  for (i = 0; i < srcConns.length; i++) {
+    var ce = srcConns[i];
+    var sid = pinOwner[ce.source] || ce.source, tid = pinOwner[ce.target] || ce.target;
+    if (sid === tid) continue;
+    if (!(flowIdSet[sid] || poolIds[sid] || laneIds[sid]) || !(flowIdSet[tid] || poolIds[tid] || laneIds[tid])) continue;
+    if (/Flow|Exchange/i.test(ce.st)) {
+      var ek = sid + '|' + tid + '|' + ce.st;
+      if (seenEk[ek]) continue;
+      seenEk[ek] = 1;
+      flowEdges.push({ source: sid, target: tid, st: ce.st, name: ce.name || '' });
+      connFlow[sid] = 1; connFlow[tid] = 1;
+    }
+  }
+
+  var keptFlow = [];
+  for (i = 0; i < flowRaw.length; i++) {
+    var kf = flowRaw[i];
+    if (laneIds[kf.parentId] || poolIds[kf.parentId] || connFlow[kf.id]) keptFlow.push(kf);
+  }
+
+  var poolMap = {}, laneMap = {};
+  for (i = 0; i < poolsRaw.length; i++) {
+    var pr0 = poolsRaw[i];
+    poolMap[pr0.id] = { id: pr0.id, name: pr0.name || 'Pool', guid: pr0.guid, mapped: resolveBpmnLaneTargetJS(pr0, cands, candById, candByGuid, candByName), lanes: [], directNodes: [] };
+  }
+  for (i = 0; i < lanesRaw.length; i++) {
+    var lr0 = lanesRaw[i];
+    var pid0 = poolMap[lr0.parentId] ? lr0.parentId : '';
+    var le0 = { id: lr0.id, name: lr0.name || 'Lane', guid: lr0.guid, poolId: pid0, mapped: resolveBpmnLaneTargetJS(lr0, cands, candById, candByGuid, candByName), nodes: [] };
+    laneMap[lr0.id] = le0;
+    if (pid0) poolMap[pid0].lanes.push(le0);
+  }
+  var orphanLanes = [];
+  for (k in laneMap) if (laneMap.hasOwnProperty(k) && !laneMap[k].poolId) orphanLanes.push(laneMap[k]);
+  if (orphanLanes.length) poolMap['_def_pool'] = { id: '_def_pool', name: 'Prozessbereich', guid: '', mapped: null, lanes: orphanLanes, directNodes: [] };
+
+  var unassigned = [];
+  for (i = 0; i < keptFlow.length; i++) {
+    var kn = keptFlow[i];
+    if (laneMap[kn.parentId]) laneMap[kn.parentId].nodes.push(kn);
+    else if (poolMap[kn.parentId]) poolMap[kn.parentId].directNodes.push(kn);
+    else unassigned.push(kn);
+  }
+  if (unassigned.length) {
+    var byAct = {};
+    for (i = 0; i < unassigned.length; i++) {
+      var parEl = elById[unassigned[i].parentId];
+      var albl = (parEl && parEl.name) ? parEl.name : 'Prozessfluss';
+      if (!byAct[albl]) byAct[albl] = [];
+      byAct[albl].push(unassigned[i]);
+    }
+    if (!poolMap['_auto_pool']) poolMap['_auto_pool'] = { id: '_auto_pool', name: 'Prozessaktivitäten (L4 / BPMN)', guid: '', mapped: null, lanes: [], directNodes: [] };
+    var aKeys = Object.keys(byAct).sort();
+    for (i = 0; i < aKeys.length; i++) {
+      var alid = '_lane_auto_' + i;
+      var fLane = { id: alid, name: aKeys[i], guid: '', classifier: '', tags: {} };
+      var lObj = { id: alid, name: aKeys[i], guid: '', poolId: '_auto_pool', mapped: resolveBpmnLaneTargetJS(fLane, cands, candById, candByGuid, candByName), nodes: byAct[aKeys[i]] };
+      laneMap[alid] = lObj;
+      poolMap['_auto_pool'].lanes.push(lObj);
+    }
+  }
+
+  var poolsOrdered = [];
+  for (k in poolMap) {
+    if (!poolMap.hasOwnProperty(k)) continue;
+    var pm0 = poolMap[k];
+    if (pm0.directNodes.length) {
+      pm0.lanes.unshift({ id: pm0.id + '_main', name: pm0.name, guid: pm0.guid, poolId: pm0.id, mapped: pm0.mapped, nodes: pm0.directNodes });
+    }
+    var hasC = false;
+    for (i = 0; i < pm0.lanes.length; i++) if (pm0.lanes[i].nodes.length) hasC = true;
+    for (i = 0; i < flowEdges.length; i++) if (flowEdges[i].source === pm0.id || flowEdges[i].target === pm0.id) hasC = true;
+    if (hasC) poolsOrdered.push(pm0);
+  }
+
+  if (focus && String(focus).trim()) {
+    var fq = String(focus).trim().toLowerCase();
+    var filteredPools = [];
+    for (i = 0; i < poolsOrdered.length; i++) {
+      var fp = poolsOrdered[i];
+      var hit = fp.name.toLowerCase().indexOf(fq) >= 0;
+      for (var li0 = 0; li0 < fp.lanes.length; li0++) {
+        if (fp.lanes[li0].name.toLowerCase().indexOf(fq) >= 0) hit = true;
+        for (var ni0 = 0; ni0 < fp.lanes[li0].nodes.length; ni0++) {
+          if (fp.lanes[li0].nodes[ni0].name.toLowerCase().indexOf(fq) >= 0) hit = true;
+        }
+      }
+      if (hit) filteredPools.push(fp);
+    }
+    if (filteredPools.length) poolsOrdered = filteredPools;
+  }
+
+  // Topologische Spalten (links -> rechts)
+  var placed = [], placedMap = {}, adj = {}, indeg = {};
+  for (i = 0; i < poolsOrdered.length; i++) {
+    for (var li = 0; li < poolsOrdered[i].lanes.length; li++) {
+      for (var ni = 0; ni < poolsOrdered[i].lanes[li].nodes.length; ni++) {
+        var pn = poolsOrdered[i].lanes[li].nodes[ni];
+        placed.push(pn); placedMap[pn.id] = pn; adj[pn.id] = []; indeg[pn.id] = 0;
+      }
+    }
+  }
+  for (i = 0; i < flowEdges.length; i++) {
+    var fe = flowEdges[i];
+    if (placedMap[fe.source] && placedMap[fe.target] && fe.source !== fe.target) {
+      adj[fe.source].push(fe.target);
+      indeg[fe.target]++;
+    }
+  }
+  var colOf = {}, q = [];
+  for (i = 0; i < placed.length; i++) {
+    if (indeg[placed[i].id] === 0) { colOf[placed[i].id] = 0; q.push(placed[i].id); }
+  }
+  var qh = 0;
+  while (qh < q.length) {
+    var u = q[qh++], nxt = adj[u] || [];
+    for (i = 0; i < nxt.length; i++) {
+      var v = nxt[i], cand = (colOf[u] || 0) + 1;
+      if ((colOf[v] == null || cand > colOf[v]) && cand <= 14) colOf[v] = cand;
+      indeg[v]--;
+      if (indeg[v] === 0) q.push(v);
+    }
+  }
+  for (i = 0; i < placed.length; i++) if (colOf[placed[i].id] == null) colOf[placed[i].id] = 0;
+
+  // Swimlane-Geometrie
+  var POOL_HDR_W = 42, LANE_HDR_W = 210, CONTENT_X0 = 36 + POOL_HDR_W + LANE_HDR_W + 34, COL_STEP = 232, ROW_STEP = 94;
+  var curY = 74, maxX = 1120, laidNodes = [], laneSummaries = [];
+  for (i = 0; i < poolsOrdered.length; i++) {
+    var po = poolsOrdered[i];
+    po.x = 36; po.y = curY;
+    if (!po.lanes.length) {
+      po.h = 84; po.w = 1040;
+      laidNodes.push({ id: po.id, name: po.name, st: 'Pool', x: po.x + POOL_HDR_W, y: po.y, w: po.w - POOL_HDR_W, h: po.h, shape: 'pool_blackbox' });
+      laneSummaries.push({ id: po.id, pool: po.name, name: po.name + ' (Pool)', nodesCount: 0, mapped: po.mapped });
+      curY += po.h + 26;
+      continue;
+    }
+    var ly = curY;
+    for (var lix = 0; lix < po.lanes.length; lix++) {
+      var la = po.lanes[lix], byCol = {}, maxR = 1;
+      for (var nix = 0; nix < la.nodes.length; nix++) {
+        var colI = colOf[la.nodes[nix].id] || 0;
+        if (!byCol[colI]) byCol[colI] = [];
+        byCol[colI].push(la.nodes[nix]);
+        if (byCol[colI].length > maxR) maxR = byCol[colI].length;
+      }
+      var lh = Math.max(122, maxR * ROW_STEP + 34);
+      la.x = po.x + POOL_HDR_W; la.y = ly; la.h = lh;
+      var colKeys = Object.keys(byCol).map(Number).sort(function (a, b) { return a - b; });
+      for (var cki = 0; cki < colKeys.length; cki++) {
+        var cList = byCol[colKeys[cki]];
+        for (var rix = 0; rix < cList.length; rix++) {
+          var nd = cList[rix], nw = 176, nh = 64, shape = 'Task';
+          if (nd.st === 'StartEvent' || nd.st === 'IntermediateEvent' || nd.st === 'EndEvent') { nw = 44; nh = 44; shape = nd.st; }
+          else if (nd.st === 'Gateway' || nd.type === 'Decision' || nd.type === 'MergeNode') { nw = 48; nh = 48; shape = 'Gateway'; }
+          var cx = CONTENT_X0 + colKeys[cki] * COL_STEP;
+          var cy = ly + 22 + rix * ROW_STEP + (64 - nh) / 2;
+          if (cx + nw + 70 > maxX) maxX = Math.round(cx + nw + 70);
+          laidNodes.push(Object.assign({}, nd, { x: cx, y: cy, w: nw, h: nh, shape: shape }));
+        }
+      }
+      laneSummaries.push({ id: la.id, pool: po.name, name: la.name, nodesCount: la.nodes.length, mapped: la.mapped });
+      ly += lh;
+    }
+    po.h = ly - curY;
+    curY = ly + 26;
+  }
+
+  var totalW = Math.max(1120, maxX);
+  for (i = 0; i < poolsOrdered.length; i++) {
+    poolsOrdered[i].w = totalW - 72;
+    for (var l2 = 0; l2 < poolsOrdered[i].lanes.length; l2++) poolsOrdered[i].lanes[l2].w = poolsOrdered[i].w - POOL_HDR_W;
+  }
+  var validIds = {};
+  for (i = 0; i < laidNodes.length; i++) {
+    if (laidNodes[i].shape === 'pool_blackbox') laidNodes[i].w = totalW - 72 - POOL_HDR_W;
+    validIds[laidNodes[i].id] = 1;
+  }
+  var keptEdges = [];
+  for (i = 0; i < flowEdges.length; i++) if (validIds[flowEdges[i].source] && validIds[flowEdges[i].target]) keptEdges.push(flowEdges[i]);
+  var mappedCnt = 0;
+  for (i = 0; i < laneSummaries.length; i++) if (laneSummaries[i].mapped) mappedCnt++;
+
+  return {
+    isExternal: isExt, sourceName: isExt ? BPMN_STATE.externalName : (MODELLNAME || 'Aktuelles Modell'),
+    width: totalW, height: Math.max(400, curY + 26),
+    pools: poolsOrdered, lanes: laneSummaries, candidates: cands,
+    nodes: laidNodes, edges: keptEdges,
+    stats: { pools: poolsOrdered.length, lanes: laneSummaries.length, mappedLanes: mappedCnt, nodes: laidNodes.length, edges: keptEdges.length }
+  };
+}
+
+function renderBpmnSwimlaneSVG(model) {
+  var w = model.width, h = model.height, pools = model.pools, nodes = model.nodes, edges = model.edges;
+  var nm = {}, i;
+  for (i = 0; i < nodes.length; i++) nm[nodes[i].id] = nodes[i];
+  var s = [];
+  s.push('<svg xmlns="http://www.w3.org/2000/svg" id="vv-svg-el" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" style="font-family:Segoe UI,system-ui,sans-serif;background:#FFFFFF;max-width:100%;height:auto;border:1px solid #CBD5E1;border-radius:8px">');
+  s.push('<defs>' +
+    '<marker id="bpmn-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker>' +
+    '<marker id="bpmn-msg-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.4"/></marker>' +
+    '<marker id="bpmn-msg-s" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="3.5" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.5"/></marker>' +
+    '</defs>');
+  s.push('<rect x="0" y="0" width="' + w + '" height="54" fill="#1E293B"/>');
+  s.push('<rect x="16" y="12" width="68" height="30" rx="5" fill="#0EA5E9" stroke="#0284C7" stroke-width="1.5"/>');
+  s.push('<text x="50" y="32" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="800">BPMN</text>');
+  s.push('<text x="96" y="28" fill="#F8FAFC" font-size="15" font-weight="700">Business Process &amp; Swimlanes — ' + esc(model.sourceName) + '</text>');
+  s.push('<text x="96" y="45" fill="#CBD5E1" font-size="11">' + model.stats.pools + ' Pools · ' + model.stats.lanes + ' Lanes (' + model.stats.mappedLanes + ' auf ADMBw-Architektur/Performer gemappt) · ' + model.stats.nodes + ' Schritte · ' + model.stats.edges + ' Flüsse</text>');
+
+  for (i = 0; i < pools.length; i++) {
+    var p = pools[i];
+    s.push('<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="6" fill="#F8FAFC" stroke="#475569" stroke-width="1.8"/>');
+    s.push('<rect x="' + p.x + '" y="' + p.y + '" width="42" height="' + p.h + '" rx="4" fill="#1E3A5F" stroke="#475569" stroke-width="1.2"/>');
+    s.push('<text x="' + (p.x + 26) + '" y="' + (p.y + p.h / 2).toFixed(1) + '" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="700" transform="rotate(-90 ' + (p.x + 26) + ' ' + (p.y + p.h / 2).toFixed(1) + ')">' + esc(String(p.name).slice(0, 26)) + '</text>');
+    if (!p.lanes.length) {
+      var bTxt = p.mapped ? ('→ «' + p.mapped.st + '» ' + p.mapped.name) : 'Externer Pool (Nachrichtenaustausch)';
+      s.push('<text x="' + (p.x + 64) + '" y="' + (p.y + 36) + '" fill="#0F172A" font-size="14" font-weight="700">' + esc(p.name) + '</text>');
+      if (p.mapped) {
+        s.push('<text x="' + (p.x + 64) + '" y="' + (p.y + 58) + '" fill="#0284C7" font-size="11.5" font-weight="700" style="cursor:pointer" onclick="openElement(\'' + esc(p.mapped.id) + '\')">' + esc(bTxt) + ' ↗</text>');
+      } else {
+        s.push('<text x="' + (p.x + 64) + '" y="' + (p.y + 58) + '" fill="#64748B" font-size="11.5">' + esc(bTxt) + '</text>');
+      }
+      continue;
+    }
+    for (var li = 0; li < p.lanes.length; li++) {
+      var l = p.lanes[li];
+      s.push('<rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" fill="' + (li % 2 === 0 ? '#F0F7FD' : '#FFFFFF') + '" stroke="#94A3B8" stroke-width="1.2"/>');
+      s.push('<rect x="' + l.x + '" y="' + l.y + '" width="210" height="' + l.h + '" fill="#E2EEF8" stroke="#94A3B8" stroke-width="1.2"/>');
+      s.push('<text x="' + (l.x + 12) + '" y="' + (l.y + 28) + '" fill="#0F172A" font-size="12.5" font-weight="700">' + esc(String(l.name).slice(0, 26)) + '</text>');
+      if (l.mapped) {
+        var mc = vvColorsFor(l.mapped.st);
+        var mNm = l.mapped.name.length > 24 ? (l.mapped.name.slice(0, 23) + '…') : l.mapped.name;
+        s.push('<g style="cursor:pointer" onclick="openElement(\'' + esc(l.mapped.id) + '\')">' +
+          '<title>ADMBw-Mapping (' + esc(l.mapped.match) + '): «' + esc(l.mapped.st) + '» ' + esc(l.mapped.name) + ' — Klick öffnet Steckbrief</title>' +
+          '<rect x="' + (l.x + 10) + '" y="' + (l.y + 40) + '" width="190" height="48" rx="5" fill="' + mc[0] + '" stroke="' + mc[1] + '" stroke-width="1.4"/>' +
+          '<text x="' + (l.x + 18) + '" y="' + (l.y + 57) + '" fill="' + mc[2] + '" font-size="9.5" font-weight="700">«' + esc(l.mapped.st) + '»</text>' +
+          '<text x="' + (l.x + 18) + '" y="' + (l.y + 76) + '" fill="#0F172A" font-size="11" font-weight="700">' + esc(mNm) + '</text></g>');
+      } else {
+        s.push('<text x="' + (l.x + 12) + '" y="' + (l.y + 54) + '" fill="#64748B" font-size="10.5" font-style="italic">Oben auf Architektur mappen</text>');
+      }
+    }
+  }
+
+  for (i = 0; i < edges.length; i++) {
+    var e = edges[i], src = nm[e.source], tgt = nm[e.target];
+    if (!src || !tgt) continue;
+    var isMsg = /Message/i.test(e.st), isData = /Object|Exchange/i.test(e.st), pts, stAttr;
+    if (isMsg) {
+      var sxM = src.shape !== 'pool_blackbox' ? (src.x + src.w / 2) : (tgt.x + tgt.w / 2);
+      var txM = tgt.shape !== 'pool_blackbox' ? (tgt.x + tgt.w / 2) : (src.x + src.w / 2);
+      var syM = src.y < tgt.y ? (src.y + src.h) : src.y;
+      var tyM = src.y < tgt.y ? tgt.y : (tgt.y + tgt.h);
+      pts = [[sxM, syM], [sxM, (syM + tyM) / 2], [txM, (syM + tyM) / 2], [txM, tyM]];
+      stAttr = 'stroke="#0284C7" stroke-width="1.6" stroke-dasharray="6,4" marker-start="url(#bpmn-msg-s)" marker-end="url(#bpmn-msg-arr)"';
+    } else {
+      var dxC = (tgt.x + tgt.w / 2) - (src.x + src.w / 2);
+      var sx = dxC >= -10 ? (src.x + src.w) : src.x, sy = src.y + src.h / 2;
+      var tx = dxC >= -10 ? tgt.x : (tgt.x + tgt.w), ty = tgt.y + tgt.h / 2;
+      var mx = (sx + tx) / 2;
+      pts = Math.abs(sy - ty) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
+      stAttr = isData ? 'stroke="#64748B" stroke-width="1.3" stroke-dasharray="3,3" marker-end="url(#bpmn-arr)"' : 'stroke="#334155" stroke-width="1.7" marker-end="url(#bpmn-arr)"';
+    }
+    s.push('<path class="vv-edge" data-idx="' + i + '" data-src="' + esc(e.source) + '" data-tgt="' + esc(e.target) + '" d="' + vvOrthoPath(pts, 8) + '" fill="none" ' + stAttr + '><title>' + esc(src.name + ' —«' + e.st + '»→ ' + tgt.name) + '</title></path>');
+  }
+
+  for (i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    if (n.shape === 'pool_blackbox') continue;
+    var sn = n.name.length > 22 ? (n.name.slice(0, 21) + '…') : n.name;
+    var gO = '<g class="vv-node" data-id="' + esc(n.id) + '" data-x="' + n.x.toFixed(1) + '" data-y="' + n.y.toFixed(1) + '" data-w="' + n.w + '" data-h="' + n.h + '" transform="translate(' + n.x.toFixed(1) + ',' + n.y.toFixed(1) + ')" style="cursor:grab;user-select:none">' +
+      '<title>' + esc(n.name + ' («' + (n.st || n.shape) + '») — Ziehen: Verschieben · Klick: Steckbrief') + '</title>';
+    if (n.shape === 'StartEvent') {
+      s.push(gO + '<circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 2) + '" fill="#DCFCE7" stroke="#16A34A" stroke-width="2.4"/><text x="' + (n.w / 2) + '" y="' + (n.h + 15) + '" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else if (n.shape === 'IntermediateEvent') {
+      s.push(gO + '<circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 2) + '" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/><circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 6) + '" fill="none" stroke="#D97706" stroke-width="1.5"/><text x="' + (n.w / 2) + '" y="' + (n.h + 15) + '" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else if (n.shape === 'EndEvent') {
+      s.push(gO + '<circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 2) + '" fill="#FEE2E2" stroke="#DC2626" stroke-width="4"/><text x="' + (n.w / 2) + '" y="' + (n.h + 15) + '" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else if (n.shape === 'Gateway') {
+      var sym = /und|parallel/i.test(n.name + ' ' + ((n.tags && n.tags.bpmn_type) || '')) ? '+' : '×';
+      var cx = n.w / 2, cy = n.h / 2;
+      s.push(gO + '<polygon points="' + cx + ',2 ' + (n.w - 2) + ',' + cy + ' ' + cx + ',' + (n.h - 2) + ' 2,' + cy + '" fill="#FEF9C3" stroke="#CA8A04" stroke-width="2.2"/><text x="' + cx + '" y="' + (cy + 6) + '" text-anchor="middle" fill="#854D0E" font-size="18" font-weight="800" style="pointer-events:none">' + sym + '</text><text x="' + cx + '" y="' + (n.h + 14) + '" text-anchor="middle" fill="#475569" font-size="10" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else {
+      s.push(gO + '<rect x="0" y="0" width="' + n.w + '" height="' + n.h + '" rx="10" fill="#66B2E4" stroke="#2B7CB3" stroke-width="1.8"/><text x="10" y="18" fill="#082F49" font-size="9.5" font-weight="700" style="pointer-events:none">«' + esc(n.st || 'Task') + '»</text><text x="10" y="42" fill="#0F172A" font-size="12" font-weight="700" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    }
+  }
+  if (!nodes.length && !pools.length) {
+    s.push('<text x="' + Math.round(w / 2) + '" y="' + Math.round(h / 2) + '" text-anchor="middle" fill="#64748B" font-size="14">Keine BPMN-Prozesse in diesem Modell — über „📥 .bpmn laden“ können Sie jede BPMN-2.0-Datei direkt anzeigen und Lanes auf das Modell mappen.</text>');
+  }
+  s.push('</svg>');
+  return s.join('');
+}
+
+function setBpmnLaneMapping(laneId, targetId) {
+  BPMN_STATE.manualMap[String(laneId)] = String(targetId || '');
+  openBpmnView({ focus: BPMN_STATE.focus });
+}
+
+function jumpFromBpmnLaneToImpact(targetName) {
+  showView('path');
+  setTimeout(function () {
+    var inp = el('imp-js-query');
+    if (inp) inp.value = targetName || '';
+    if (typeof runJsImpactAnalysis === 'function') runJsImpactAnalysis('impact');
+  }, 60);
+}
+
+function loadExternalBpmnFile(input) {
+  var f = input && input.files && input.files[0];
+  if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function () {
+    BPMN_STATE.externalXml = String(rd.result || '');
+    BPMN_STATE.externalName = f.name;
+    openBpmnView({ focus: '' });
+  };
+  rd.readAsText(f, 'utf-8');
+}
+
+function clearExternalBpmnFile() {
+  BPMN_STATE.externalXml = null;
+  BPMN_STATE.externalName = '';
+  openBpmnView({ focus: '' });
+}
+
+function openBpmnView(opts) {
+  var o = opts || {};
+  if (o.focus !== undefined) BPMN_STATE.focus = String(o.focus || '');
+  var model = buildBpmnModelJS(BPMN_STATE.focus);
+  var h = [];
+  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'grid\')">✨ Virtuelle Sichten</a> &nbsp;▸&nbsp; <b>BPMN</b></div>');
+  h.push('<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:6px 0 10px">');
+  h.push('<div><h2 style="margin:0">🔄 BPMN 2.0 Swimlanes &amp; OperationalArchitecture-Mapping</h2><span class="dim" style="font-size:12px">Zeigt BPMN-/L4-Prozesse aus dem Modell oder externen .bpmn-Dateien und verknüpft einzelne Lanes direkt mit OperationalArchitecture / OperationalPerformer</span></div>');
+  h.push('<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
+    '<input type="text" id="bpmn-focus" class="eh-q" style="width:170px;padding:4px 8px;font-size:12px" placeholder="Fokus (z. B. Raumschiff)" value="' + esc(BPMN_STATE.focus) + '" onkeydown="if(event.key===\'Enter\')openBpmnView({focus:this.value})">' +
+    '<label class="btn-sm" style="cursor:pointer">📥 .bpmn laden<input type="file" id="bpmn-file-in" accept=".bpmn,.xml" style="display:none" onchange="loadExternalBpmnFile(this)"></label>' +
+    (model.isExternal ? '<button type="button" class="btn-sm" onclick="clearExternalBpmnFile()">↩ Modell-Prozesse</button>' : '') +
+    '<button type="button" class="btn-sm" onclick="openBpmnView({focus:BPMN_STATE.focus})">↺ Layout zurücksetzen</button>' +
+    '<button type="button" class="btn-sm pri" onclick="downloadVirtualViewSVG(\'BPMN\')">⤓ SVG laden</button>' +
+  '</div></div>');
+
+  // Interaktive Lane -> OperationalArchitecture / Performer Mapping-Leiste
+  if (model.lanes.length) {
+    h.push('<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#F0F7FD;border-left:4px solid #0EA5E9">');
+    h.push('<div style="font-size:12.5px;font-weight:700;margin-bottom:6px;color:#0F172A">🔗 Lane-Mapping auf ADMBw-Architektur (OperationalArchitecture / Performer / Role):</div>');
+    h.push('<div style="display:flex;flex-wrap:wrap;gap:8px">');
+    for (var i = 0; i < model.lanes.length; i++) {
+      var la = model.lanes[i];
+      var curId = la.mapped ? la.mapped.id : '';
+      var optsHtml = '<option value="">— nicht gemappt —</option>';
+      for (var ci = 0; ci < model.candidates.length; ci++) {
+        var cd = model.candidates[ci];
+        optsHtml += '<option value="' + esc(cd.id) + '"' + (cd.id === curId ? ' selected' : '') + '>«' + esc(cd.st) + '» ' + esc(cd.name) + '</option>';
+      }
+      h.push('<div style="display:inline-flex;align-items:center;gap:6px;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;padding:5px 8px;font-size:12px">' +
+        '<b>' + esc(la.name) + '</b> → ' +
+        '<select style="font-size:12px;border:1px solid #CBD5E1;border-radius:5px;padding:2px 6px;max-width:250px" onchange="setBpmnLaneMapping(\'' + esc(la.id) + '\', this.value)">' + optsHtml + '</select>' +
+        (la.mapped ? ('<button type="button" class="btn-sm" style="padding:2px 6px;font-size:11px" onclick="openElement(\'' + esc(la.mapped.id) + '\')" title="Steckbrief öffnen">🔎</button>' +
+          '<button type="button" class="btn-sm" style="padding:2px 6px;font-size:11px" onclick="jumpFromBpmnLaneToImpact(\'' + esc(la.mapped.name) + '\')" title="Abhängigkeits-Impact dieser Architektur prüfen">🎯 Impact</button>') : '') +
+      '</div>');
+    }
+    h.push('</div></div>');
+  }
+
+  h.push('<div id="bpmn-canvas" style="overflow:auto">' + renderBpmnSwimlaneSVG(model) + '</div>');
+  h.push('<div class="dim" style="font-size:11.5px;margin-top:6px">Tipp: Prozessschritte per <b>Ziehen</b> frei verschieben zum Entzerren · <b>Klick</b> auf einen Schritt oder ein Lane-Badge öffnet den Steckbrief · <b>🎯 Impact</b> springt direkt in die Abhängigkeitsanalyse der gemappten Architektur.</div>');
+
+  el('vpbox').innerHTML = h.join('');
+  showView('vp', 'grid');
+  initVirtualViewDrag(el('vv-svg-el'));
+}
+
+function vvSourceRef(oid) {
+  var t = (typeof TAGS !== 'undefined' && TAGS[oid]) ? TAGS[oid] : [];
+  for (var i = 0; i < t.length; i++) {
+    if (String(t[i].p || '').toLowerCase() === 'source_ref' && t[i].v) return String(t[i].v);
+  }
+  return '';
+}
+
+function projectVirtualViewJS(vpCode, opts) {
+  var o = opts || {};
+  var vp = ADMBW_DATA.vp[vpCode] || { n: vpCode, els: [] };
+  var want = {};
+  var i, k;
+  for (i = 0; i < (vp.els || []).length; i++) want[vp.els[i]] = 1;
+  var rules = (ADMBW_DATA.topo && ADMBW_DATA.topo[vpCode]) || [];
+  var wantRel = {};
+  for (i = 0; i < rules.length; i++) wantRel[rules[i].rel] = 1;
+
+  var globalConn = {};
+  for (i = 0; i < CONS.length; i++) {
+    globalConn[String(CONS[i].a)] = 1;
+    globalConn[String(CONS[i].b)] = 1;
+  }
+
+  var selected = {}, allById = {};
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    var ob = OBJS[k];
+    if (!ob || !ob.name) continue;
+    if (ob.type === 'Package' || ob.type === 'Note' || ob.type === 'Boundary' || ob.type === 'Text') continue;
+    if (/modellelementekatalog/i.test(String(ob.pkg || '')) && ob.st && String(ob.name).toLowerCase() === String(ob.st).toLowerCase()) continue;
+    allById[String(k)] = ob;
+    if (want[ob.st]) selected[String(k)] = 1;
+  }
+
+  // Zugehoerige Nachbarn ueber erlaubte Viewpoint-Kanten mit aufnehmen
+  var extra = {};
+  for (i = 0; i < CONS.length; i++) {
+    var c = CONS[i], ca = String(c.a), cb = String(c.b);
+    if (!allById[ca] || !allById[cb]) continue;
+    if (wantRel[c.st] && (selected[ca] || selected[cb])) {
+      extra[ca] = 1;
+      extra[cb] = 1;
+    }
+  }
+  for (k in extra) if (extra.hasOwnProperty(k)) selected[k] = 1;
+
+  // Fokus-Filter (1-Hop Nachbarschaft)
+  var focus = String(o.focus || '').trim();
+  if (focus) {
+    var fl = focus.toLowerCase(), seeds = {}, hasSeed = false;
+    for (k in allById) {
+      if (!allById.hasOwnProperty(k)) continue;
+      if ((allById[k].name + ' ' + (allById[k].st || '') + ' ' + (allById[k].pkg || '')).toLowerCase().indexOf(fl) >= 0) {
+        seeds[k] = 1; hasSeed = true;
+      }
+    }
+    if (hasSeed) {
+      var neigh = {};
+      for (k in seeds) if (seeds.hasOwnProperty(k)) neigh[k] = 1;
+      for (i = 0; i < CONS.length; i++) {
+        var sa = String(CONS[i].a), sb = String(CONS[i].b);
+        if (seeds[sa] && allById[sb]) neigh[sb] = 1;
+        if (seeds[sb] && allById[sa]) neigh[sa] = 1;
+      }
+      var filt = {}, filtCount = 0;
+      for (k in selected) if (selected.hasOwnProperty(k) && neigh[k]) { filt[k] = 1; filtCount++; }
+      selected = filtCount ? filt : neigh;
+    }
+  }
+
+  var includeOrphans = (o.includeOrphans !== false);
+  if (!includeOrphans) {
+    for (k in selected) if (selected.hasOwnProperty(k) && !globalConn[k]) delete selected[k];
+  }
+
+  var deg = {};
+  for (i = 0; i < CONS.length; i++) {
+    var ea = String(CONS[i].a), eb = String(CONS[i].b);
+    if (selected[ea] && selected[eb]) {
+      deg[ea] = (deg[ea] || 0) + 1;
+      deg[eb] = (deg[eb] || 0) + 1;
+    }
+  }
+
+  var list = [];
+  for (k in selected) if (selected.hasOwnProperty(k) && allById[k]) list.push(allById[k]);
+  list.sort(function (a, b) {
+    var ca = want[a.st] ? 0 : 1, cb = want[b.st] ? 0 : 1;
+    if (ca !== cb) return ca - cb;
+    var da = deg[String(a.id)] || 0, db = deg[String(b.id)] || 0;
+    if (da !== db) return db - da;
+    return String(a.name).localeCompare(String(b.name), 'de');
+  });
+
+  var maxNodes = o.maxNodes || 30;
+  var truncated = Math.max(0, list.length - maxNodes);
+  var kept = list.slice(0, maxNodes);
+  var keptMap = {};
+  for (i = 0; i < kept.length; i++) keptMap[String(kept[i].id)] = 1;
+
+  var edges = [], inViewConn = {}, seenEdge = {};
+  for (i = 0; i < CONS.length; i++) {
+    var ce = CONS[i], cea = String(ce.a), ceb = String(ce.b);
+    if (keptMap[cea] && keptMap[ceb] && cea !== ceb) {
+      var ek = cea + '|' + ceb + '|' + (ce.st || '');
+      if (seenEdge[ek]) continue;
+      seenEdge[ek] = 1;
+      edges.push({ source: cea, target: ceb, st: ce.st || '' });
+      inViewConn[cea] = 1;
+      inViewConn[ceb] = 1;
+    }
+  }
+
+  var nodes = [];
+  for (i = 0; i < kept.length; i++) {
+    var elObj = kept[i], sid = String(elObj.id);
+    var sref = vvSourceRef(sid);
+    var hasNotes = !!String(elObj.note || '').trim();
+    nodes.push({
+      id: sid,
+      name: elObj.name,
+      st: elObj.st || elObj.type || '',
+      pkg: elObj.pkg || '',
+      persp: vvPerspectiveFor(elObj.st),
+      isOrphan: !globalConn[sid],
+      viewOrphan: !inViewConn[sid],
+      sourceRef: sref,
+      hasRef: !!sref,
+      hasNotes: hasNotes,
+      x: 0, y: 0, w: 232, h: 76
+    });
+  }
+
+  // 2-Pass Barycenter-Sortierung reduziert Kantenkreuzungen zwischen Nachbarspalten
+  function barycenterSortCols(colLists) {
+    if (colLists.length < 2) return;
+    var nb = {}, bi, bj, ci;
+    for (bi = 0; bi < edges.length; bi++) {
+      var e0 = edges[bi];
+      if (!nb[e0.source]) nb[e0.source] = [];
+      if (!nb[e0.target]) nb[e0.target] = [];
+      nb[e0.source].push(e0.target);
+      nb[e0.target].push(e0.source);
+    }
+    function avgPos(id, posMap) {
+      var arr = nb[id] || [], sum = 0, cnt = 0;
+      for (var k0 = 0; k0 < arr.length; k0++) {
+        if (posMap.hasOwnProperty(arr[k0])) { sum += posMap[arr[k0]]; cnt++; }
+      }
+      return cnt ? (sum / cnt) : 999;
+    }
+    for (var pass = 0; pass < 2; pass++) {
+      for (ci = 1; ci < colLists.length; ci++) {
+        var prevMap = {};
+        for (bj = 0; bj < colLists[ci - 1].length; bj++) prevMap[colLists[ci - 1][bj].id] = bj;
+        colLists[ci].sort(function (a, b) {
+          var da = avgPos(a.id, prevMap), db = avgPos(b.id, prevMap);
+          return da !== db ? da - db : String(a.name).localeCompare(String(b.name), 'de');
+        });
+      }
+      for (ci = colLists.length - 2; ci >= 0; ci--) {
+        var nextMap = {};
+        for (bj = 0; bj < colLists[ci + 1].length; bj++) nextMap[colLists[ci + 1][bj].id] = bj;
+        colLists[ci].sort(function (a, b) {
+          var da = avgPos(a.id, nextMap), db = avgPos(b.id, nextMap);
+          return da !== db ? da - db : String(a.name).localeCompare(String(b.name), 'de');
+        });
+      }
+    }
+  }
+
+  // Layout mit grosszuegigen Konnektor-Gassen (strikt ueberlappungsfrei)
+  var NW = 232, NH = 76, GX = 144, GY = 50, MX = 36, TOP = 82;
+  var layout = vvLayoutFor(vpCode);
+  var width = 1040, height = 380;
+  var maxX = 980, maxY = 280;
+
+  if (layout === 'columns') {
+    var groups = {}, gKeys = [];
+    for (i = 0; i < nodes.length; i++) {
+      var gk = nodes[i].st || 'Element';
+      if (!groups[gk]) { groups[gk] = []; gKeys.push(gk); }
+      groups[gk].push(nodes[i]);
+    }
+    gKeys.sort();
+    var colArr = gKeys.map(function (gk0) { return groups[gk0]; });
+    barycenterSortCols(colArr);
+    for (var ci = 0; ci < colArr.length; ci++) {
+      var col = colArr[ci];
+      for (var ri = 0; ri < col.length; ri++) {
+        col[ri].x = MX + ci * (NW + GX);
+        col[ri].y = TOP + ri * (NH + GY);
+        if (col[ri].x + NW > maxX) maxX = col[ri].x + NW;
+        if (col[ri].y + NH > maxY) maxY = col[ri].y + NH;
+      }
+    }
+  } else {
+    var connNodes = [], isoNodes = [];
+    for (i = 0; i < nodes.length; i++) {
+      if (inViewConn[nodes[i].id]) connNodes.push(nodes[i]);
+      else isoNodes.push(nodes[i]);
+    }
+    var outAdj = {}, inDeg = {};
+    for (i = 0; i < connNodes.length; i++) { outAdj[connNodes[i].id] = []; inDeg[connNodes[i].id] = 0; }
+    for (i = 0; i < edges.length; i++) {
+      if (outAdj[edges[i].source] && inDeg.hasOwnProperty(edges[i].target)) {
+        outAdj[edges[i].source].push(edges[i].target);
+        inDeg[edges[i].target]++;
+      }
+    }
+    var layer = {}, q = [];
+    for (i = 0; i < connNodes.length; i++) {
+      if (inDeg[connNodes[i].id] === 0) { layer[connNodes[i].id] = 0; q.push(connNodes[i].id); }
+    }
+    var head = 0;
+    while (head < q.length) {
+      var u = q[head++], nxt = outAdj[u] || [];
+      for (i = 0; i < nxt.length; i++) {
+        var v = nxt[i];
+        var cand = (layer[u] || 0) + 1;
+        if (layer[v] == null || cand > layer[v]) {
+          layer[v] = Math.min(cand, 6);
+          q.push(v);
+        }
+      }
+    }
+    var cols = {};
+    for (i = 0; i < connNodes.length; i++) {
+      var ly = layer[connNodes[i].id] || 0;
+      if (!cols[ly]) cols[ly] = [];
+      cols[ly].push(connNodes[i]);
+    }
+    var cIdx = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; });
+    var orderedCols = cIdx.map(function (k0) { return cols[k0]; });
+    barycenterSortCols(orderedCols);
+    for (var lx = 0; lx < orderedCols.length; lx++) {
+      var cList = orderedCols[lx];
+      for (var lyi = 0; lyi < cList.length; lyi++) {
+        cList[lyi].x = MX + lx * (NW + GX);
+        cList[lyi].y = TOP + lyi * (NH + GY);
+        if (cList[lyi].x + NW > maxX) maxX = cList[lyi].x + NW;
+        if (cList[lyi].y + NH > maxY) maxY = cList[lyi].y + NH;
+      }
+    }
+    var startY = connNodes.length ? (maxY + 56) : TOP;
+    var isoCols = 4;
+    for (i = 0; i < isoNodes.length; i++) {
+      var colI = i % isoCols, rowI = Math.floor(i / isoCols);
+      isoNodes[i].x = MX + colI * (NW + 44);
+      isoNodes[i].y = startY + rowI * (NH + 34);
+      if (isoNodes[i].x + NW > maxX) maxX = isoNodes[i].x + NW;
+      if (isoNodes[i].y + NH > maxY) maxY = isoNodes[i].y + NH;
+    }
+  }
+  width = Math.max(1040, maxX + 64);
+  height = Math.max(320, maxY + 52);
+
+  var orphanCnt = 0, noRefCnt = 0, noNotesCnt = 0;
+  for (i = 0; i < nodes.length; i++) {
+    if (nodes[i].isOrphan) orphanCnt++;
+    if (!nodes[i].hasRef) noRefCnt++;
+    if (!nodes[i].hasNotes && !/Role$/.test(nodes[i].st)) noNotesCnt++;
+  }
+  return {
+    vp: vpCode, title: vp.n || vpCode, layout: layout, focus: focus,
+    includeOrphans: includeOrphans, width: width, height: height,
+    nodes: nodes, edges: edges,
+    stats: { nodes: nodes.length, edges: edges.length, orphans: orphanCnt, noRef: noRefCnt, noNotes: noNotesCnt, truncated: truncated }
+  };
+}
+
+function vvOrthoPath(pts, radius) {
+  var r0 = radius || 8;
+  var clean = [pts[0]], i;
+  for (i = 1; i < pts.length; i++) {
+    if (Math.abs(pts[i][0] - clean[clean.length - 1][0]) > 0.5 || Math.abs(pts[i][1] - clean[clean.length - 1][1]) > 0.5) {
+      clean.push(pts[i]);
+    }
+  }
+  if (clean.length <= 2) {
+    return 'M ' + clean[0][0].toFixed(1) + ' ' + clean[0][1].toFixed(1) + ' L ' + clean[clean.length - 1][0].toFixed(1) + ' ' + clean[clean.length - 1][1].toFixed(1);
+  }
+  var d = ['M ' + clean[0][0].toFixed(1) + ' ' + clean[0][1].toFixed(1)];
+  for (i = 1; i < clean.length - 1; i++) {
+    var p0 = clean[i - 1], p1 = clean[i], p2 = clean[i + 1];
+    var v1x = p1[0] - p0[0], v1y = p1[1] - p0[1];
+    var v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+    var l1 = Math.sqrt(v1x * v1x + v1y * v1y), l2 = Math.sqrt(v2x * v2x + v2y * v2y);
+    if (l1 < 1 || l2 < 1) { d.push('L ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1)); continue; }
+    var r = Math.min(r0, l1 * 0.45, l2 * 0.45);
+    var ax = p1[0] - (v1x / l1) * r, ay = p1[1] - (v1y / l1) * r;
+    var bx = p1[0] + (v2x / l2) * r, by = p1[1] + (v2y / l2) * r;
+    d.push('L ' + ax.toFixed(1) + ' ' + ay.toFixed(1) + ' Q ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' ' + bx.toFixed(1) + ' ' + by.toFixed(1));
+  }
+  d.push('L ' + clean[clean.length - 1][0].toFixed(1) + ' ' + clean[clean.length - 1][1].toFixed(1));
+  return d.join(' ');
+}
+
+function vvRectsOverlap(a, b) {
+  return !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
+}
+
+function renderVirtualViewSVG(view) {
+  var w = view.width, h = view.height, nodes = view.nodes, edges = view.edges;
+  var nm = {}, i;
+  for (i = 0; i < nodes.length; i++) nm[nodes[i].id] = nodes[i];
+  var vpCol = VV_PERSP_COLORS[vvPerspectiveForCode(view.vp)] || VV_PERSP_COLORS['Architecture Foundation'];
+  var bw = String(view.vp || '').length > 3 ? 68 : 54;
+  var s = [];
+  s.push('<svg xmlns="http://www.w3.org/2000/svg" id="vv-svg-el" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" style="font-family:Segoe UI,system-ui,sans-serif;background:#FFFFFF;max-width:100%;height:auto;border:1px solid #CBD5E1;border-radius:8px">');
+  s.push('<defs>' +
+    '<marker id="vv-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569"/></marker>' +
+    '<marker id="vv-arr-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#94A3B8"/></marker>' +
+    '</defs>');
+  s.push('<rect x="0" y="0" width="' + w + '" height="50" fill="#1E293B"/>');
+  s.push('<rect x="14" y="10" width="' + bw + '" height="30" rx="5" fill="' + vpCol[0] + '" stroke="' + vpCol[1] + '" stroke-width="1.5"/>');
+  s.push('<text x="' + (14 + Math.round(bw / 2)) + '" y="30" text-anchor="middle" fill="' + vpCol[2] + '" font-size="13.5" font-weight="800">' + esc(view.vp) + '</text>');
+  s.push('<text x="' + (26 + bw) + '" y="26" fill="#F8FAFC" font-size="14.5" font-weight="700">' + esc(view.title) + (view.focus ? ' · Fokus: ' + esc(view.focus) : '') + '</text>');
+  s.push('<text x="' + (26 + bw) + '" y="42" fill="#CBD5E1" font-size="11">ADMBw-Farbschema (Leitfaden · rein lesend) · ' + view.stats.nodes + ' Elemente · ' + view.stats.edges + ' Beziehungen · ' + view.stats.orphans + ' Waisen · ' + view.stats.noNotes + ' ohne Notes (VÜ-MK01)</text>');
+
+  // --- Ueberlappungsarmes Konnektor-Routing mit verteilten Ports & Gassen ---
+  var validEdges = [];
+  for (i = 0; i < edges.length; i++) {
+    if (nm[edges[i].source] && nm[edges[i].target]) validEdges.push(edges[i]);
+  }
+  var xsMap = {}, distinctXs = [];
+  for (i = 0; i < nodes.length; i++) {
+    var rx = Math.round(nodes[i].x);
+    if (!xsMap[rx]) { xsMap[rx] = 1; distinctXs.push(rx); }
+  }
+  distinctXs.sort(function (a, b) { return a - b; });
+  var xToCol = {};
+  for (i = 0; i < distinctXs.length; i++) xToCol[distinctXs[i]] = i;
+
+  var outPorts = {}, inPorts = {}, edgeKind = [], gutterGrp = {}, sameColGrp = {}, skipGrp = {};
+  function addMapList(m, key, val) { if (!m[key]) m[key] = []; m[key].push(val); }
+
+  for (i = 0; i < validEdges.length; i++) {
+    var ve = validEdges[i], src = nm[ve.source], tgt = nm[ve.target];
+    var sc = xToCol[Math.round(src.x)] || 0, tc = xToCol[Math.round(tgt.x)] || 0;
+    if (sc === tc) {
+      var yLo = Math.min(src.y, tgt.y), yHi = Math.max(src.y, tgt.y), blocked = false;
+      for (var ni = 0; ni < nodes.length; ni++) {
+        var nn = nodes[ni];
+        if (nn.id !== src.id && nn.id !== tgt.id && Math.abs(nn.x - src.x) < 24 && nn.y > yLo && nn.y < yHi) { blocked = true; break; }
+      }
+      if (!blocked && tgt.y > src.y) {
+        edgeKind.push('v_direct');
+        addMapList(outPorts, src.id + '|bottom', i);
+        addMapList(inPorts, tgt.id + '|top', i);
+      } else {
+        edgeKind.push('same_col_loop');
+        addMapList(outPorts, src.id + '|right', i);
+        addMapList(inPorts, tgt.id + '|right', i);
+        addMapList(sameColGrp, sc, i);
+      }
+    } else if (tc === sc + 1) {
+      edgeKind.push('adj_fwd');
+      addMapList(outPorts, src.id + '|right', i);
+      addMapList(inPorts, tgt.id + '|left', i);
+      addMapList(gutterGrp, sc, i);
+    } else {
+      edgeKind.push('long_span');
+      addMapList(outPorts, src.id + '|' + (tc > sc ? 'right' : 'left'), i);
+      addMapList(inPorts, tgt.id + '|' + (tc > sc ? 'left' : 'right'), i);
+      addMapList(skipGrp, Math.round(Math.min(src.y, tgt.y) / 110), i);
+    }
+  }
+
+  var outPos = {}, inPos = {}, pk, pArr, rank, frac, pParts, pNode, pSide, xPt;
+  for (pk in outPorts) {
+    if (!outPorts.hasOwnProperty(pk)) continue;
+    pParts = pk.split('|'); pNode = nm[pParts[0]]; pSide = pParts[1]; pArr = outPorts[pk];
+    if (pSide === 'right' || pSide === 'left') {
+      pArr.sort(function (a, b) { return nm[validEdges[a].target].y - nm[validEdges[b].target].y; });
+      xPt = pSide === 'right' ? (pNode.x + pNode.w) : pNode.x;
+      for (rank = 0; rank < pArr.length; rank++) {
+        frac = pArr.length === 1 ? 0.5 : (0.20 + 0.60 * rank / (pArr.length - 1));
+        outPos[pArr[rank]] = [xPt, pNode.y + pNode.h * frac];
+      }
+    } else {
+      pArr.sort(function (a, b) { return nm[validEdges[a].target].x - nm[validEdges[b].target].x; });
+      for (rank = 0; rank < pArr.length; rank++) {
+        frac = pArr.length === 1 ? 0.5 : (0.30 + 0.40 * rank / (pArr.length - 1));
+        outPos[pArr[rank]] = [pNode.x + pNode.w * frac, pNode.y + pNode.h];
+      }
+    }
+  }
+  for (pk in inPorts) {
+    if (!inPorts.hasOwnProperty(pk)) continue;
+    pParts = pk.split('|'); pNode = nm[pParts[0]]; pSide = pParts[1]; pArr = inPorts[pk];
+    if (pSide === 'right' || pSide === 'left') {
+      pArr.sort(function (a, b) { return nm[validEdges[a].source].y - nm[validEdges[b].source].y; });
+      xPt = pSide === 'right' ? (pNode.x + pNode.w) : pNode.x;
+      for (rank = 0; rank < pArr.length; rank++) {
+        frac = pArr.length === 1 ? 0.5 : (0.20 + 0.60 * rank / (pArr.length - 1));
+        inPos[pArr[rank]] = [xPt, pNode.y + pNode.h * frac];
+      }
+    } else {
+      pArr.sort(function (a, b) { return nm[validEdges[a].source].x - nm[validEdges[b].source].x; });
+      for (rank = 0; rank < pArr.length; rank++) {
+        frac = pArr.length === 1 ? 0.5 : (0.30 + 0.40 * rank / (pArr.length - 1));
+        inPos[pArr[rank]] = [pNode.x + pNode.w * frac, pNode.y];
+      }
+    }
+  }
+
+  var gutterLaneX = {}, sameLaneX = {}, skipOff = {};
+  for (pk in gutterGrp) {
+    if (!gutterGrp.hasOwnProperty(pk)) continue;
+    var gSc = Number(pk); pArr = gutterGrp[pk];
+    pArr.sort(function (a, b) { return (outPos[a][1] + inPos[a][1]) - (outPos[b][1] + inPos[b][1]); });
+    var xl = distinctXs[gSc] + 232 + 22;
+    var xr = (gSc + 1 < distinctXs.length) ? (distinctXs[gSc + 1] - 22) : (xl + 80);
+    var sp = Math.max(12, xr - xl);
+    for (rank = 0; rank < pArr.length; rank++) gutterLaneX[pArr[rank]] = xl + (sp * (rank + 1) / (pArr.length + 1));
+  }
+  for (pk in sameColGrp) {
+    if (!sameColGrp.hasOwnProperty(pk)) continue;
+    var sBase = distinctXs[Number(pk)] + 232 + 14;
+    pArr = sameColGrp[pk];
+    for (rank = 0; rank < pArr.length; rank++) sameLaneX[pArr[rank]] = sBase + Math.min(rank, 6) * 8.5;
+  }
+  for (pk in skipGrp) {
+    if (!skipGrp.hasOwnProperty(pk)) continue;
+    pArr = skipGrp[pk];
+    for (rank = 0; rank < pArr.length; rank++) skipOff[pArr[rank]] = -18 - (rank % 4) * 7.5;
+  }
+
+  var nodeBoxes = nodes.map(function (n0) { return [n0.x - 6, n0.y - 6, n0.x + n0.w + 6, n0.y + n0.h + 6]; });
+  var placedLabels = [], labelParts = [], drawOrder = [];
+  for (i = 0; i < validEdges.length; i++) if (edgeKind[i] === 'long_span') drawOrder.push(i);
+  for (i = 0; i < validEdges.length; i++) if (edgeKind[i] !== 'long_span') drawOrder.push(i);
+
+  for (var di = 0; di < drawOrder.length; di++) {
+    var ei = drawOrder[di], e = validEdges[ei], srcE = nm[e.source], tgtE = nm[e.target], kind = edgeKind[ei];
+    var op = outPos[ei], ip = inPos[ei], sx = op[0], sy = op[1], tx = ip[0], ty = ip[1];
+    var pts, lx, ly, scCol = '#475569', dashAttr = '', mk = 'url(#vv-arr)', sw = '1.5';
+    if (kind === 'v_direct') {
+      pts = [[sx, sy], [sx, (sy + ty) / 2], [tx, (sy + ty) / 2], [tx, ty]];
+      lx = (sx + tx) / 2; ly = (sy + ty) / 2;
+    } else if (kind === 'adj_fwd') {
+      var lnx = gutterLaneX[ei];
+      if (Math.abs(sy - ty) < 4) { pts = [[sx, sy], [tx, ty]]; lx = (sx + tx) / 2; ly = sy - 9; }
+      else { pts = [[sx, sy], [lnx, sy], [lnx, ty], [tx, ty]]; lx = lnx; ly = (sy + ty) / 2; }
+    } else if (kind === 'same_col_loop') {
+      var slx = sameLaneX[ei];
+      pts = [[sx, sy], [slx, sy], [slx, ty], [tx, ty]];
+      lx = slx + 4; ly = (sy + ty) / 2; scCol = '#64748B'; sw = '1.35';
+    } else {
+      var cy = Math.min(srcE.y, tgtE.y) + (skipOff[ei] || -20);
+      if (cy < 60) cy = Math.max(srcE.y + srcE.h, tgtE.y + tgtE.h) + 18;
+      var dxO = tx >= sx ? 16 : -16, dxI = tx >= sx ? -16 : 16;
+      pts = [[sx, sy], [sx + dxO, sy], [sx + dxO, cy], [tx + dxI, cy], [tx + dxI, ty], [tx, ty]];
+      lx = (sx + tx) / 2; ly = cy; scCol = '#94A3B8'; dashAttr = ' stroke-dasharray="5,3"'; mk = 'url(#vv-arr-m)'; sw = '1.25';
+    }
+    var tip = esc(srcE.name + ' —«' + e.st + '»→ ' + tgtE.name);
+    s.push('<path class="vv-edge" data-idx="' + ei + '" data-src="' + esc(e.source) + '" data-tgt="' + esc(e.target) + '" d="' + vvOrthoPath(pts, 8) + '" fill="none" stroke="' + scCol + '" stroke-width="' + sw + '"' + dashAttr + ' marker-end="' + mk + '" opacity="0.92"><title>' + tip + '</title></path>');
+
+    if (kind !== 'long_span' && e.st) {
+      var rawLbl = '«' + e.st + '»';
+      var shortLbl = rawLbl.length <= 24 ? rawLbl : (rawLbl.slice(0, 22) + '…»');
+      var lw = shortLbl.length * 5.6 + 10, lh = 15;
+      var candBox = [lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2];
+      var collides = false, ci0;
+      for (ci0 = 0; ci0 < nodeBoxes.length; ci0++) if (vvRectsOverlap(candBox, nodeBoxes[ci0])) { collides = true; break; }
+      if (!collides) for (ci0 = 0; ci0 < placedLabels.length; ci0++) if (vvRectsOverlap(candBox, placedLabels[ci0])) { collides = true; break; }
+      if (!collides) {
+        placedLabels.push(candBox);
+        labelParts.push(
+          '<g class="vv-elbl" data-idx="' + ei + '" data-src="' + esc(e.source) + '" data-tgt="' + esc(e.target) + '" transform="translate(' + lx.toFixed(1) + ',' + ly.toFixed(1) + ')" style="pointer-events:none">' +
+          '<rect x="' + (-lw / 2).toFixed(1) + '" y="' + (-lh / 2).toFixed(1) + '" width="' + lw.toFixed(1) + '" height="' + lh.toFixed(1) + '" rx="3" fill="#FFFFFF" fill-opacity="0.94" stroke="#E2E8F0" stroke-width="0.8"/>' +
+          '<text x="0" y="3.2" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">' + esc(shortLbl) + '</text>' +
+          '</g>'
+        );
+      }
+    }
+  }
+  for (i = 0; i < labelParts.length; i++) s.push(labelParts[i]);
+
+  for (i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    var col = vvColorsFor(n.st, n.persp);
+    var dash = n.isOrphan ? ' stroke-dasharray="6,3"' : '';
+    var strokeCol = n.isOrphan ? '#B91C1C' : col[1];
+    var strokeW = n.isOrphan ? '2.4' : '1.8';
+    var shortName = n.name.length > 29 ? (n.name.slice(0, 28) + '…') : n.name;
+    var refTxt = n.sourceRef || 'ohne Beleg';
+    var flags = [];
+    if (n.isOrphan) flags.push('WAISE');
+    if (!n.hasNotes && !/Role$/.test(n.st)) flags.push('ohne Notes');
+    var flagTxt = flags.length ? (' · ' + flags.join(' · ')) : '';
+    var titleCol = (col[0] === '#9370DB') ? '#FFFFFF' : '#111827';
+    var subCol = (col[0] === '#9370DB') ? '#F1F5F9' : '#1F2937';
+    s.push('<g class="vv-node" data-id="' + esc(n.id) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-w="' + n.w + '" data-h="' + n.h + '" transform="translate(' + n.x + ',' + n.y + ')" style="cursor:grab;user-select:none">' +
+      '<title>' + esc(n.name + ' («' + n.st + '»)\nPaket: ' + n.pkg + '\nBeleg: ' + refTxt + '\nZiehen: Verschieben · Klick: Steckbrief') + '</title>' +
+      '<rect x="0" y="0" width="' + n.w + '" height="' + n.h + '" rx="4" fill="' + col[0] + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '"' + dash + '/>' +
+      '<text x="10" y="18" fill="' + col[2] + '" font-size="10.5" font-weight="700" style="pointer-events:none">«' + esc(n.st) + '»' + esc(flagTxt) + '</text>' +
+      '<text x="10" y="41" fill="' + titleCol + '" font-size="13" font-weight="700" style="pointer-events:none">' + esc(shortName) + '</text>' +
+      '<text x="10" y="62" fill="' + subCol + '" font-size="10" opacity="0.82" style="pointer-events:none">Beleg: ' + esc(refTxt.slice(0, 32)) + '</text>' +
+      '</g>');
+  }
+  if (!nodes.length) {
+    s.push('<text x="' + Math.round(w / 2) + '" y="' + Math.round(h / 2) + '" text-anchor="middle" fill="#64748B" font-size="14">Keine passenden Elemente für Sicht ' + esc(view.vp) + ' in der Datenbasis.</text>');
+  }
+  s.push('</svg>');
+  return s.join('');
+}
+
+function initVirtualViewDrag(svgEl) {
+  if (!svgEl) return;
+  var nodeState = {};
+  var gNodes = svgEl.querySelectorAll('g.vv-node');
+  var i;
+  for (i = 0; i < gNodes.length; i++) {
+    var gn = gNodes[i];
+    nodeState[gn.getAttribute('data-id')] = {
+      el: gn,
+      x: parseFloat(gn.getAttribute('data-x')) || 0,
+      y: parseFloat(gn.getAttribute('data-y')) || 0,
+      w: parseFloat(gn.getAttribute('data-w')) || 232,
+      h: parseFloat(gn.getAttribute('data-h')) || 76
+    };
+  }
+  var pathEls = svgEl.querySelectorAll('path.vv-edge');
+  var lblByIdx = {};
+  var lblEls = svgEl.querySelectorAll('g.vv-elbl');
+  for (i = 0; i < lblEls.length; i++) lblByIdx[lblEls[i].getAttribute('data-idx')] = lblEls[i];
+
+  function rerouteEdgesFor(nid) {
+    for (var ei = 0; ei < pathEls.length; ei++) {
+      var p = pathEls[ei];
+      var sid = p.getAttribute('data-src'), tid = p.getAttribute('data-tgt');
+      if (sid !== nid && tid !== nid) continue;
+      var a = nodeState[sid], b = nodeState[tid];
+      if (!a || !b) continue;
+      var sx, sy, tx, ty, pts, lx, ly;
+      var dxC = (b.x + b.w / 2) - (a.x + a.w / 2);
+      var dyC = (b.y + b.h / 2) - (a.y + a.h / 2);
+      if (Math.abs(dxC) >= Math.abs(dyC) * 0.75) {
+        if (dxC >= 0) {
+          sx = a.x + a.w; sy = a.y + a.h / 2;
+          tx = b.x; ty = b.y + b.h / 2;
+        } else {
+          sx = a.x; sy = a.y + a.h / 2;
+          tx = b.x + b.w; ty = b.y + b.h / 2;
+        }
+        var mx = (sx + tx) / 2;
+        pts = Math.abs(sy - ty) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
+        lx = mx; ly = (sy + ty) / 2;
+      } else {
+        if (dyC >= 0) {
+          sx = a.x + a.w / 2; sy = a.y + a.h;
+          tx = b.x + b.w / 2; ty = b.y;
+        } else {
+          sx = a.x + a.w / 2; sy = a.y;
+          tx = b.x + b.w / 2; ty = b.y + b.h;
+        }
+        var my = (sy + ty) / 2;
+        pts = Math.abs(sx - tx) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [sx, my], [tx, my], [tx, ty]];
+        lx = (sx + tx) / 2; ly = my;
+      }
+      p.setAttribute('d', vvOrthoPath(pts, 8));
+      var lbl = lblByIdx[p.getAttribute('data-idx')];
+      if (lbl) lbl.setAttribute('transform', 'translate(' + lx.toFixed(1) + ',' + ly.toFixed(1) + ')');
+    }
+  }
+
+  function svgPoint(ev) {
+    var pt = svgEl.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    var ctm = svgEl.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: ev.clientX, y: ev.clientY };
+  }
+
+  var active = null;
+  svgEl.addEventListener('pointerdown', function (ev) {
+    var g = ev.target && ev.target.closest ? ev.target.closest('g.vv-node') : null;
+    if (!g) return;
+    ev.preventDefault();
+    var id = g.getAttribute('data-id'), st = nodeState[id];
+    if (!st) return;
+    var p0 = svgPoint(ev);
+    active = { id: id, st: st, sx: p0.x, sy: p0.y, ox: st.x, oy: st.y, moved: false };
+    g.style.cursor = 'grabbing';
+    svgEl.appendChild(g); // gezogenes Element in den Vordergrund holen
+    if (svgEl.setPointerCapture) { try { svgEl.setPointerCapture(ev.pointerId); } catch (_) {} }
+  });
+
+  svgEl.addEventListener('pointermove', function (ev) {
+    if (!active) return;
+    var p1 = svgPoint(ev);
+    var dx = p1.x - active.sx, dy = p1.y - active.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 4) active.moved = true;
+    var nx = Math.max(8, active.ox + dx);
+    var ny = Math.max(58, active.oy + dy);
+    active.st.x = nx; active.st.y = ny;
+    active.st.el.setAttribute('transform', 'translate(' + nx.toFixed(1) + ',' + ny.toFixed(1) + ')');
+    active.st.el.setAttribute('data-x', nx.toFixed(1));
+    active.st.el.setAttribute('data-y', ny.toFixed(1));
+    rerouteEdgesFor(active.id);
+  });
+
+  function finishDrag(ev) {
+    if (!active) return;
+    var cur = active;
+    active = null;
+    cur.st.el.style.cursor = 'grab';
+    if (svgEl.releasePointerCapture && ev && ev.pointerId != null) {
+      try { svgEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+    }
+    if (!cur.moved) {
+      openElement(cur.id);
+    }
+  }
+  svgEl.addEventListener('pointerup', finishDrag);
+  svgEl.addEventListener('pointercancel', finishDrag);
+}
+
+function downloadVirtualViewSVG(vpCode) {
+  var svgEl = el('vv-svg-el');
+  if (!svgEl) return;
+  var blob = new Blob([svgEl.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Virtuelle_Sicht_' + (vpCode || 'ADMBw') + '.svg';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+}
+
+function refreshVirtualViewInVP(vpCode) {
+  var focusInp = el('vp-vv-focus');
+  var orphChk = el('vp-vv-orphans');
+  var host = el('vp-vv-canvas');
+  var info = el('vp-vv-info');
+  if (!host) return;
+  var view = projectVirtualViewJS(vpCode, {
+    focus: focusInp ? focusInp.value : '',
+    includeOrphans: orphChk ? orphChk.checked : true
+  });
+  host.innerHTML = renderVirtualViewSVG(view);
+  initVirtualViewDrag(el('vv-svg-el'));
+  if (info) {
+    info.innerHTML = '<b>' + view.stats.nodes + '</b> Elemente · <b>' + view.stats.edges + '</b> Beziehungen · ' +
+      '<span style="color:#B45309"><b>' + view.stats.orphans + '</b> Waisen (gestrichelt)</span> · ' +
+      '<span><b>' + view.stats.noRef + '</b> ohne Beleg</span>' +
+      (view.stats.truncated ? ' · <i>+' + view.stats.truncated + ' weitere über Fokus filterbar</i>' : '') +
+      ' — <i>Elemente lassen sich per Ziehen verschieben · Klick öffnet den Steckbrief</i>';
+  }
+}
+
 /* ---------- ADMBw-Viewpoint öffnen ---------- */
-function openVP(id) {
+function openVP(id, vvOpts) {
   CURVP = id;
   var vp = ADMBW_DATA.vp[id];
   if (!vp) return;
@@ -109,16 +1456,33 @@ function openVP(id) {
   if (vp.desc) h.push('<div class="purpose"><b>Zweck (ADMBw-Dokumentation):</b> ' + esc(vp.desc) + '</div>');
 
   h.push('<div class="vp-actions">');
-  h.push('<span class="vswitch">Ansicht: <button id="btn-mode-list" class="on" onclick="setVPMode(\'list\')">☰ Diagramme &amp; Tabellen</button><button id="btn-mode-graph" onclick="setVPMode(\'graph\')">◉ Zusammenhänge (Graph)</button></span>');
+  h.push('<span class="vswitch">Ansicht: <button id="btn-mode-list" class="on" onclick="setVPMode(\'list\')">☰ Virtuelle Sicht &amp; Details</button><button id="btn-mode-graph" onclick="setVPMode(\'graph\')">◉ Zusammenhänge (Graph)</button></span>');
   h.push('<span class="vexport">' +
-    '<button class="exp-png" onclick="exportCurrentPNG()" title="Schaubild oder Graph dieser Sicht als PNG exportieren">📸 PNG</button>' +
-    '<button class="exp-xls" onclick="exportCurrentXLSX()" title="Elemente &amp; Beziehungen dieser Sicht als Excel (.xlsx) exportieren">📊 Excel (.xlsx)</button>' +
+    '<button class="exp-png" onclick="exportCurrentPNG()" title="Schaubild oder Graph dieser Sicht als PNG exportieren">📸 Als PNG exportieren</button>' +
+    '<button class="exp-xls" onclick="exportCurrentXLSX()" title="Elemente &amp; Beziehungen dieser Sicht als Excel (.xlsx) exportieren">📊 Als Excel (.xlsx) exportieren</button>' +
     '<button onclick="exportElementsCSV()">⤓ Elemente (CSV)</button>' +
     '<button onclick="exportRelsCSV()">⤓ Beziehungen (CSV)</button>' +
     '<button onclick="exportPDF()">🖨 PDF</button></span>');
   h.push('</div>');
 
   h.push('<div class="vp-list" id="vp-list">');
+
+  // Virtuelle On-Demand-Sicht direkt aus der Datenbasis (rein lesend)
+  var vInitFocus = (vvOpts && vvOpts.focus) ? String(vvOpts.focus) : '';
+  var vInitOrph = (vvOpts && vvOpts.includeOrphans === false) ? '' : ' checked';
+  h.push('<div class="diagbox" style="border-left:4px solid #0F766E;margin-bottom:14px">' +
+    '<div class="diagbox-hdr">' +
+      '<div><span class="diagtitle">✨ Virtuelle Sicht ' + esc(id) + ' on-demand</span> <span class="diagsub">(aus Datenbasis generiert · ändert das Modell nicht)</span></div>' +
+      '<div class="diagtools" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+        '<input type="text" id="vp-vv-focus" class="eh-q" style="width:180px;padding:4px 7px;font-size:12px" placeholder="Fokus-Filter (z. B. MASC)" value="' + esc(vInitFocus) + '" oninput="refreshVirtualViewInVP(\'' + esc(id) + '\')">' +
+        '<label style="font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="vp-vv-orphans"' + vInitOrph + ' onchange="refreshVirtualViewInVP(\'' + esc(id) + '\')"> Waisen zeigen</label>' +
+        '<button type="button" class="btn-sm" onclick="refreshVirtualViewInVP(\'' + esc(id) + '\')" title="Manuell verschobene Elemente wieder anordnen">↺ Layout zurücksetzen</button>' +
+        '<button type="button" class="btn-sm pri" onclick="downloadVirtualViewSVG(\'' + esc(id) + '\')">⤓ SVG laden</button>' +
+      '</div>' +
+    '</div>' +
+    '<div id="vp-vv-info" class="dim" style="font-size:12px;padding:6px 12px 4px"></div>' +
+    '<div id="vp-vv-canvas" style="padding:8px 12px 12px;overflow:auto"></div>' +
+    '</div>');
 
   var diags = [], i;
   for (i = 0; i < DIAGS.length; i++) if (DIAGS[i].prefix === id) diags.push(DIAGS[i]);
@@ -205,6 +1569,7 @@ function openVP(id) {
   el('vpbox').innerHTML = h.join('');
   showView('vp');
 
+  refreshVirtualViewInVP(id);
   for (i = 0; i < diags.length; i++) renderDiagram(diags[i], el('diag-' + diags[i].id));
 }
 
@@ -288,7 +1653,7 @@ function globalSearch() {
 
   var h = [], i;
   h.push('<div class="gs-hdr">' +
-    '<span>Treffer für „' + esc(q) + '“: ' + diagN(res.diags.length) + ' · ' + (res.pkgs.length === 1 ? '1 Paket' : fmt(res.pkgs.length) + ' Pakete') + ' · ' + elN(res.els.length) + '</span>' +
+    '<span>Treffer für „' + esc(q) + '“: ' + res.diags.length + ' Sichten · ' + res.pkgs.length + ' Pakete · ' + res.els.length + ' Elemente</span>' +
     '<button class="gs-btn" onclick="openSearchResultsView()">🔎 Alle als Sicht öffnen &amp; exportieren</button>' +
   '</div>');
 
@@ -380,8 +1745,8 @@ function openSearchResultsView() {
     '<button id="btn-mode-graph" onclick="setVPMode(\'graph\')">◉ Gefundene Elemente im Graph visualisieren</button>' +
   '</span>');
   h.push('<span class="vexport">' +
-    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Excel (.xlsx)</button>' +
-    '<button class="exp-png" onclick="exportCurrentPNG()">📸 PNG</button>' +
+    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Treffer als Excel (.xlsx) exportieren</button>' +
+    '<button class="exp-png" onclick="exportCurrentPNG()">📸 Graph als PNG exportieren</button>' +
     '<button onclick="exportElementsCSV()">⤓ CSV</button>' +
     '<button onclick="exportPDF()">🖨 PDF</button>' +
   '</span>');
@@ -538,8 +1903,8 @@ function openElement(oid, mode, focusModel) {
       '<button class="delbtn" onclick="EDIT.elDel(\'' + oid + '\')">🗑 Löschen</button>';
   h.push('<span class="vedit">✏️ ' + veditBtns + '</span>');
   h.push('<span class="vexport">' +
-    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Excel (.xlsx)</button>' +
-    '<button class="exp-png" onclick="exportCurrentPNG()">📸 PNG</button>' +
+    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Umfeld als Excel (.xlsx)</button>' +
+    '<button class="exp-png" onclick="exportCurrentPNG()">📸 Graph als PNG</button>' +
     '<button onclick="exportElementsCSV()">⤓ Elemente (CSV)</button>' +
     '<button onclick="exportRelsCSV()">⤓ Beziehungen (CSV)</button>' +
     '<button onclick="exportPDF()">🖨 PDF</button>' +
@@ -1604,14 +2969,14 @@ function drawGraph(final) {
   for (i = 0; i < links.length; i++) {
     var l = links[i];
     var hi = G.fset && G.fset[l.a] && G.fset[l.b];
-    parts.push('<line class="gk' + (hi ? ' hi' : '') + '" x1="' + l.na.x.toFixed(1) + '" y1="' + l.na.y.toFixed(1) + '" x2="' + l.nb.x.toFixed(1) + '" y2="' + l.nb.y.toFixed(1) + '" marker-end="' + (hi ? 'url(#garrH)' : 'url(#garr)') + '"/>');
+    parts.push('<line class="gk' + (hi ? ' hi' : '') + '" data-a="' + l.a + '" data-b="' + l.b + '" x1="' + l.na.x.toFixed(1) + '" y1="' + l.na.y.toFixed(1) + '" x2="' + l.nb.x.toFixed(1) + '" y2="' + l.nb.y.toFixed(1) + '" marker-end="' + (hi ? 'url(#garrH)' : 'url(#garr)') + '"/>');
     if ((G.showEdgeLbl || hi) && l.st) {
       var mx = (l.na.x + l.nb.x) / 2, my = (l.na.y + l.nb.y) / 2;
-      parts.push('<text class="gk-lbl" x="' + mx.toFixed(1) + '" y="' + (my - 3).toFixed(1) + '" text-anchor="middle">' + esc(shortLabel(l.st, 22)) + '</text>');
+      parts.push('<text class="gk-lbl" data-a="' + l.a + '" data-b="' + l.b + '" x="' + mx.toFixed(1) + '" y="' + (my - 3).toFixed(1) + '" text-anchor="middle">' + esc(shortLabel(l.st, 22)) + '</text>');
     }
   }
 
-  /* Knoten (prägnant, mit Halo, Farb-Dot und Verbindungszahl) */
+  /* Knoten (prägnant, mit Halo, Farb-Dot und Verbindungszahl — frei verschiebbar per Drag & Drop) */
   for (i = 0; i < nodes.length; i++) {
     var nd = nodes[i];
     var degVal = nd.vdeg != null ? nd.vdeg : nd.deg;
@@ -1621,7 +2986,7 @@ function drawGraph(final) {
     var col = stColor(nd.st), fl = stFill(nd.st);
     var showLbl = showAll || degVal >= degMin || sel || (G.fset && G.fset[nd.id]);
     var lbl = showLbl ? shortLabel(nd.name || '(ohne Name)', 28) : '';
-    parts.push('<g class="gn' + (dim ? ' fdim' : '') + (sel ? ' fsel' : '') + '" data-oid="' + nd.id + '" transform="translate(' + nd.x.toFixed(1) + ',' + nd.y.toFixed(1) + ')">');
+    parts.push('<g class="gn' + (dim ? ' fdim' : '') + (sel ? ' fsel' : '') + '" data-oid="' + nd.id + '" transform="translate(' + nd.x.toFixed(1) + ',' + nd.y.toFixed(1) + ')" style="cursor:grab;user-select:none">');
     if (sel) parts.push('<circle r="' + (r + 7).toFixed(1) + '" fill="none" stroke="#B45309" stroke-width="2.5" stroke-dasharray="4 2"/>');
     parts.push('<circle class="nshape" r="' + r.toFixed(1) + '" fill="' + fl + '" stroke="' + col + '"/>');
     if (degVal >= 1) {
@@ -1633,7 +2998,7 @@ function drawGraph(final) {
         parts.push('<text class="nst" y="' + (r + 12).toFixed(1) + '" text-anchor="middle">«' + esc(shortLabel(nd.st, 22)) + '»</text>');
       }
     }
-    parts.push('<title>' + esc(nd.name + (nd.st ? '  «' + nd.st + '»' : '') + ' (' + degVal + ' Verbindungen) — Klick: Fokus, Doppelklick: Nachbarschaft isolieren') + '</title>');
+    parts.push('<title>' + esc(nd.name + (nd.st ? '  «' + nd.st + '»' : '') + ' (' + degVal + ' Verbindungen) — Ziehen: Verschieben · Klick: Fokus · Doppelklick: Nachbarschaft isolieren') + '</title>');
     parts.push('</g>');
   }
   parts.push('</svg>');
@@ -1657,18 +3022,75 @@ function drawGraph(final) {
   if (final) renderGraphInfo();
 }
 
-var _pan = null, _panned = false;
+var _pan = null, _panned = false, _dragNode = null;
 function graphPanStart(e) {
   var svg = el('gsvg');
   if (!svg || !G.vb) return;
   var rect = svg.getBoundingClientRect();
   if (!rect.width) return;
   _panned = false;
-  _pan = { sx: e.clientX, sy: e.clientY, vx: G.vb.x, vy: G.vb.y, kx: G.vb.w / rect.width, ky: G.vb.h / rect.height };
+  var kx = G.vb.w / rect.width, ky = G.vb.h / rect.height;
+  var g = findUp(e.target, 'gn');
+  if (g && G.viewNodes) {
+    var oid = g.getAttribute('data-oid');
+    var nd = null;
+    for (var i = 0; i < G.viewNodes.length; i++) {
+      if (String(G.viewNodes[i].id) === String(oid)) { nd = G.viewNodes[i]; break; }
+    }
+    if (nd) {
+      e.preventDefault();
+      var conLines = [], conLbls = [];
+      var lines = svg.querySelectorAll('line.gk');
+      for (var li = 0; li < lines.length; li++) {
+        var ln = lines[li];
+        var a = ln.getAttribute('data-a'), b = ln.getAttribute('data-b');
+        if (a === String(oid) || b === String(oid)) conLines.push({ el: ln, isA: a === String(oid), isB: b === String(oid) });
+      }
+      var lbls = svg.querySelectorAll('text.gk-lbl');
+      for (var ti = 0; ti < lbls.length; ti++) {
+        var tl = lbls[ti];
+        var la = tl.getAttribute('data-a'), lb = tl.getAttribute('data-b');
+        if (la === String(oid) || lb === String(oid)) conLbls.push({ el: tl, a: la, b: lb });
+      }
+      g.style.cursor = 'grabbing';
+      svg.appendChild(g);
+      _dragNode = { g: g, nd: nd, oid: String(oid), sx: e.clientX, sy: e.clientY, ox: nd.x, oy: nd.y, kx: kx, ky: ky, lines: conLines, lbls: conLbls };
+      window.addEventListener('mousemove', graphPanMove);
+      window.addEventListener('mouseup', graphPanEnd);
+      return;
+    }
+  }
+  _pan = { sx: e.clientX, sy: e.clientY, vx: G.vb.x, vy: G.vb.y, kx: kx, ky: ky };
   window.addEventListener('mousemove', graphPanMove);
   window.addEventListener('mouseup', graphPanEnd);
 }
 function graphPanMove(e) {
+  if (_dragNode) {
+    var d = _dragNode;
+    var dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 5) _panned = true;
+    d.nd.x = d.ox + dx * d.kx;
+    d.nd.y = d.oy + dy * d.ky;
+    d.g.setAttribute('transform', 'translate(' + d.nd.x.toFixed(1) + ',' + d.nd.y.toFixed(1) + ')');
+    var i;
+    for (i = 0; i < d.lines.length; i++) {
+      var item = d.lines[i];
+      if (item.isA) { item.el.setAttribute('x1', d.nd.x.toFixed(1)); item.el.setAttribute('y1', d.nd.y.toFixed(1)); }
+      if (item.isB) { item.el.setAttribute('x2', d.nd.x.toFixed(1)); item.el.setAttribute('y2', d.nd.y.toFixed(1)); }
+    }
+    if (d.lbls.length && G.viewNodes) {
+      var byId = {};
+      for (i = 0; i < G.viewNodes.length; i++) byId[String(G.viewNodes[i].id)] = G.viewNodes[i];
+      for (i = 0; i < d.lbls.length; i++) {
+        var lb = d.lbls[i], na = byId[lb.a], nb = byId[lb.b];
+        if (na && nb) {
+          lb.el.setAttribute('x', ((na.x + nb.x) / 2).toFixed(1));
+          lb.el.setAttribute('y', (((na.y + nb.y) / 2) - 3).toFixed(1));
+        }
+      }
+    }
+    return;
+  }
   if (!_pan || !G.vb) return;
   if (Math.abs(e.clientX - _pan.sx) + Math.abs(e.clientY - _pan.sy) > 5) _panned = true;
   G.vb.x = _pan.vx - (e.clientX - _pan.sx) * _pan.kx;
@@ -1676,6 +3098,10 @@ function graphPanMove(e) {
   applyViewBox(el('gsvg'));
 }
 function graphPanEnd() {
+  if (_dragNode) {
+    _dragNode.g.style.cursor = 'grab';
+    _dragNode = null;
+  }
   _pan = null;
   window.removeEventListener('mousemove', graphPanMove);
   window.removeEventListener('mouseup', graphPanEnd);
@@ -1787,17 +3213,16 @@ function showView(v, activeTabOverride) {
     if (tb) tb.className = 'mtab' + (tabs[i] === tabKey ? ' on' : '');
   }
   if (v === 'edit' && window.EDIT && EDIT.hubRender) { try { EDIT.hubRender(); } catch (e) { } }
+  if (v === 'qa' && window.QA && QA.render) { try { QA.render(); } catch (e2) { } }
   updatePrintMeta();
 }
 
 /* ---------- Zusammenführungs-Kriterien: Bedienung ---------- */
 function setSemMode(on) {
   SEM_MODE = !!on;
-  /* Kriterien-Kästen nur optisch sperren, NICHT im Startbildschirm öffnen */
   var w = document.querySelector('.semwrap');
+  /* Kriterien nur optisch sperren, Startbildschirm bleibt stehen */
   if (w) w.className = SEM_MODE ? 'semwrap' : 'semwrap off';
-  var chk = el('semchk');
-  if (chk) chk.checked = SEM_MODE;
   updateSemNote();
   if (MULTI_MODE && MODEL_FILES.length > 1) rebuildMergeCands();
 }
@@ -1819,14 +3244,19 @@ function setMatchPrinciple(which, on) {
 function updateSemNote() {
   var n = el('semnote');
   if (!n) return;
+  if (!SEM_MODE) {
+    n.className = 'semnote';
+    n.innerHTML = 'Die Architekturen werden nur <b>gegenübergestellt</b>: keine Elemente werden zusammengelegt, auch nicht bei identischem Namen. Verbindungen über die Architekturgrenze bleiben dadurch unsichtbar.';
+    return;
+  }
   var P = MATCH_PRINCIPLE;
   var aktiv = [];
   if (P.guid) aktiv.push('GUID');
   if (P.name) aktiv.push('Name');
   if (P.alias) aktiv.push('Alias');
   if (!aktiv.length) {
-    n.className = 'semnote warn';
-    n.innerHTML = '⚠ Kein Kriterium aktiv — es wird nichts zusammengelegt.';
+    n.className = 'semnote';
+    n.innerHTML = 'Kein Kriterium aktiv — es wird nichts zusammengelegt.';
     return;
   }
   /* Warnung: GUID ist empfohlen, alle anderen gelten als experimentell */
