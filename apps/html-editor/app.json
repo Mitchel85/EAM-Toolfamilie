@@ -4,7 +4,7 @@
   "sourceRepo": "Mitchel85/EAM-Suite",
   "sourceCommit": "3407bc0",
   "sourceNote": "Titel/H1 ohne Altvermerk EXPERIMENTELL; Befunde (Stereotyp Issue) und Referenzdaten aus dem Regelwerk",
-  "sourceTreeSha256": "9238daf3c28e9830d45908b2f6dfaaa30931bda90855a497cb59d6673d8ee69e",
+  "sourceTreeSha256": "8623e299b96327e1159b609bbb704d9c84615aadadc5dae87caed2206511e560",
   "buildScript": "src/build_release.py",
   "sourceOutput": "EAM_Suite.html",
   "sourceAspx": "EAM_Suite.aspx",

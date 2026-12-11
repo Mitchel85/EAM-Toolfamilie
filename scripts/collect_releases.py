@@ -58,7 +58,7 @@ AUSLIEFERUNGEN = [
         "apps/html-suite/dist/EAM-AI-Suite.html",
         "EAM-AI-Suite.html",
         "EAM AI Suite v9.1 — eine HTML-Datei",
-        "Prosa oder Handbuch hinein, `.qea` (inkl. EA-Systemtabellen) heraus: live prüfen (Sichten-/Leitfaden-QS, ArchiMate-Matrix, Diff, Auto-Repair & Textabdeckung), per Chat with Data & SQL/Cypher befragen, per Sprache weiterbauen.",
+        "Prosa oder Handbuch hinein, `.qea` (inkl. EA-Systemtabellen) heraus: virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (inkl. OA-Mapping & Drag & Drop), automatischer StEKa-Filter, live prüfen (Sichten-/Leitfaden-QS, ArchiMate-Matrix, Diff, Auto-Repair & Textabdeckung), per Chat with Data & SQL/Cypher befragen, per Sprache weiterbauen.",
     ),
     (
         "apps/html-suite/dist/EAM-AI-Suite.aspx",
@@ -70,13 +70,13 @@ AUSLIEFERUNGEN = [
         "apps/html-editor/dist/EAM-Suite.html",
         "EAM-Suite.html",
         "EAM Suite v8.6 — eine HTML-Datei",
-        "Mehrere Modelle laden, verschmelzen, vergleichen (Diff & Undo), regelbasiert reparieren, bearbeiten und zurückschreiben; ohne KI.",
+        "Bewusst einfache, 100 % KI-freie Browser-Suite: Modelle laden, ungenutzte StEKa-Standardelemente automatisch ausblenden, virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (mit Drag & Drop) anzeigen, Abhängigkeiten nachweisen, verschmelzen, vergleichen, bearbeiten und als neue `.qea` speichern.",
     ),
     (
         "apps/html-editor/dist/EAM-Suite.aspx",
         "EAM-Suite.aspx",
         "EAM Suite v8.6 — SharePoint-Fassung",
-        "Dieselbe Bearbeiten-App als ASPX mit BOM für SharePoint/IIS; ohne KI.",
+        "Dieselbe KI-freie EAM Suite als ASPX mit UTF-8-BOM für SharePoint/IIS.",
     ),
     (
         "apps/html-editor/dist/EAM-Suite-en.html",
@@ -740,7 +740,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
     karten = [
         _karte(
             "EAM AI Suite", "KI · Browser",
-            "Aus Prosa, DOCX, PDF, CSV/TSV oder Bild iterativ (auch 4k–16k) EA-öffnungsfähige, MDG-geprüfte Modelle bauen, live prüfen (Sichten-/Leitfaden-QS, ArchiMate-Matrix, Diff, Undo, Auto-Repair), per Chat & SQL/Cypher befragen und per Sprache weiterbauen.",
+            "Aus Prosa, DOCX, PDF, CSV/TSV oder Bild iterativ EA-öffnungsfähige, MDG-geprüfte Modelle bauen; virtuelle ADMBw-Sichten & BPMN-Swimlanes mit Drag & Drop, automatischer StEKa-Filter, Abhängigkeits-Beweisketten, Chat & SQL/Cypher.",
             "EAM-AI-Suite.html", "HTML herunterladen",
             groesse=groesse("EAM-AI-Suite.html"),
             slug="ai-suite",
@@ -748,7 +748,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
         ),
         _karte(
             "EAM Suite", "Offline · Ohne KI",
-            "Vorhandene Modelle (.qea, .xmi, .json, ArchiMate-.xml) laden, verschmelzen, vergleichen (Diff & Undo), regelbasiert reparieren und gegen MDG bzw. ArchiMate-3.2-Matrix prüfen.",
+            "Schlanke, 100 % KI-freie Oberfläche: bestehende Modelle (.qea, .xmi, .json, ArchiMate, .bpmn) erkunden, ungenutzte StEKa-Elemente automatisch ausblenden, virtuelle ADMBw-Sichten & BPMN-Swimlanes (mit Drag & Drop), Abhängigkeiten, QS & Bearbeiten.",
             "EAM-Suite.html", "HTML herunterladen",
             groesse=groesse("EAM-Suite.html"),
             slug="suite",

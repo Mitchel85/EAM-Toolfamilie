@@ -36,7 +36,10 @@ Entscheidungen:
 | `repair_loop.py` | Regelbasierte MDG-Reparatur mit Vorschau (`eam-ai repair`) | fertig |
 | `mcp_stdio.py` | Abhängigkeitsfreier 4-Format-MCP-Server über stdio (`eam-ai mcp`, stdlib) | fertig |
 | `qea_chat.py` | Chat with Data: lesende Fragen über Modell, Paket oder Element inkl. Quellen | fertig |
-| `webui.py` | Webdienst (`eam-ai serve`): Bau, Live-Viewer, Chat, NL-Edit, Diff, Auto-Repair & Undo | fertig |
+| `viewer_html.py` | Selbsttragender HTML-Viewer (inkl. Herkunft) | fertig |
+| `virtual_views.py` | Virtuelle ADMBw-Sichten in Leitfaden-Farben, BPMN-2.0-Swimlanes + OA-Mapping, Drag & Drop & automatischer StEKa-Filter | fertig |
+| `dependency_analysis.py` | Multi-Architektur-Abhängigkeits- & Impact-Beweisketten (inkl. StEKa-Filter) | fertig |
+| `webui.py` | Webdienst (`eam-ai serve`): Bau, Live-Viewer, Virtuelle Sichten & BPMN, Chat, NL-Edit, Diff, Auto-Repair & Undo | fertig |
 | `eam_ai.py` / `eam-ai` | Gesamtlauf mit KI: MDG + Text → `.qea`/`.xmi`/`.xml`/`.json` | fertig |
 | `eam_suite.py` | Regelpfad-CLI: Import, Prüfung, Export (`--no-llm`) | fertig |
 | `build_backend.py` / `tools/build_bundle.py` | deterministisches Wheel + Offline-Bundle | fertig |

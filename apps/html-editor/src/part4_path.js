@@ -183,7 +183,7 @@ function pathRenderTab() {
   var h = [];
   h.push('<div class="qa-card" style="border-left:4px solid #0F766E;margin-bottom:16px">' +
     '<h2 style="margin-top:0">🎯 Abhängigkeits- &amp; Auswirkungsanalyse <span class="dim" style="font-size:12.5px;font-weight:400">(deterministische Beweisketten · Multi-Architektur-fähig)</span></h2>' +
-    '<p class="ki-intro" style="margin-bottom:8px">Wählen Sie ein Element für eine vollständige <b>Upstream-/Downstream-Auswirkungsanalyse</b> (wovon hängt es ab, was bricht bei Änderung?) oder ermitteln Sie die <b>Top-Drehkreuze (Risikoknoten)</b>. Jede Abhängigkeit wird mit exakter <b>Beweiskette</b>, Beziehungstyp, Herkunftsmodell und <code>source_ref</code>-Beleg nachgewiesen.</p>' +
+    '<p class="ki-intro" style="margin-bottom:8px">Wählen Sie ein Element für eine vollständige <b>Upstream-/Downstream-Auswirkungsanalyse</b> (wovon hängt es ab, was bricht bei Änderung?) oder ermitteln Sie die <b>Top-Drehkreuze (Risikoknoten)</b>. Jede Abhängigkeit wird mit exakter <b>Beweiskette</b>, Beziehungstyp und Herkunftsmodell nachgewiesen.</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
       '<input type="text" id="imp-js-query" class="eh-q" style="flex:1;min-width:220px" placeholder="Elementname suchen (z. B. MASC, Lageführung) …" onkeydown="if(event.key===\'Enter\'){event.preventDefault();runJsImpactAnalysis(\'impact\');}">' +
       '<select id="imp-js-depth" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">' +
@@ -856,7 +856,7 @@ function runJsImpactAnalysis(mode) {
       hubs.push({
         id: k, name: ob.name, st: ob.st || '', models: ms,
         up: up.length, down: dn.length, total: up.length + dn.length,
-        cross: crossCnt, ref: impSourceRef(k)
+        cross: crossCnt, pkg: ob.pkg || '—'
       });
     }
     hubs.sort(function (a, b) {
@@ -868,13 +868,13 @@ function runJsImpactAnalysis(mode) {
     LAST_JS_IMPACT = { mode: 'landscape', hubs: topHubs, bridges: bridges };
     var html = [];
     html.push('<div class="eh-stat"><span><b>' + topHubs.length + '</b> Top-Drehkreuze</span><span><b>' + bridges.length + '</b> Modell-Brücken</span><span>Tiefe: <b>' + Math.min(3, depth) + ' Hops</b></span></div>');
-    html.push('<table class="data"><thead><tr><th>Element (Klick = Impact)</th><th>Stereotyp</th><th>Upstream</th><th>Downstream</th><th>Übergreifend</th><th>Quellbeleg</th></tr></thead><tbody>');
+    html.push('<table class="data"><thead><tr><th>Element (Klick = Impact)</th><th>Stereotyp</th><th>Upstream</th><th>Downstream</th><th>Übergreifend</th><th>Paket</th></tr></thead><tbody>');
     for (i = 0; i < topHubs.length; i++) {
       var hb = topHubs[i];
       html.push('<tr class="clickable" onclick="el(\'imp-js-query\').value=\'' + esc(hb.name).replace(/'/g, '\\\'') + '\';runJsImpactAnalysis(\'impact\')">' +
         '<td><b>' + esc(hb.name) + '</b></td><td><code>' + esc(hb.st) + '</code></td>' +
         '<td>' + hb.up + '</td><td>' + hb.down + '</td><td>' + hb.cross + '</td>' +
-        '<td class="dim">' + esc(hb.ref) + '</td></tr>');
+        '<td class="dim">' + esc(hb.pkg) + '</td></tr>');
     }
     html.push('</tbody></table>');
     if (bridges.length) {
@@ -884,7 +884,6 @@ function runJsImpactAnalysis(mode) {
       }
       html.push('</div>');
     }
-    html.push('<div id="imp-js-ki-out" style="margin-top:8px"></div>');
     out.innerHTML = html.join('');
     return;
   }
@@ -926,7 +925,7 @@ function runJsImpactAnalysis(mode) {
       r.push('<div class="clickable" onclick="openElement(\'' + esc(it.id) + '\')" style="padding:7px 10px;margin:4px 0;background:#F8FAFC;border:1px solid var(--border);border-left:3px solid #0F766E;border-radius:7px;font-size:12.5px">' +
         '<b>#' + (j + 1) + '</b> (' + it.hops + ' Hop' + (it.hops > 1 ? 's' : '') + ')' + bdg + '<br>' +
         '<code>' + esc(it.chainText) + '</code><br>' +
-        '<span class="dim" style="font-size:11px">Ziel-Beleg: ' + esc(it.sourceRef) + ' · Klick öffnet Element-Steckbrief</span></div>');
+        '<span class="dim" style="font-size:11px">Klick öffnet Element-Steckbrief</span></div>');
     }
     return r.join('');
   }
@@ -936,11 +935,9 @@ function runJsImpactAnalysis(mode) {
     '<span>Fokus: <b>' + esc(focus.name) + '</b> (<code>' + esc(focus.st || '') + '</code>)</span>' +
     '<span>Upstream: <b>' + upstream.length + '</b></span>' +
     '<span>Downstream: <b>' + downstream.length + '</b></span>' +
-    '<span>Beleg Fokus: <b>' + esc(impSourceRef(foundId)) + '</b></span>' +
     '</div>');
   resHtml.push(renderChainList('Downstream — Betroffene Elemente bei Änderung (Beweisketten)', downstream));
   resHtml.push(renderChainList('Upstream — Voraussetzungen & Abhängigkeiten (Beweisketten)', upstream));
-  resHtml.push('<div id="imp-js-ki-out" style="margin-top:8px"></div>');
   out.innerHTML = resHtml.join('');
 }
 
@@ -950,26 +947,26 @@ function buildJsImpactMarkdown(d) {
   if (d.mode === 'landscape') {
     lines.push('# Abhängigkeits-Überblick & Top-Drehkreuze (' + (MODELLNAME || 'Modell') + ')');
     lines.push('');
-    lines.push('| Element | Stereotyp | Upstream | Downstream | Übergreifend | Beleg |');
+    lines.push('| Element | Stereotyp | Upstream | Downstream | Übergreifend | Paket |');
     lines.push('| --- | --- | ---: | ---: | ---: | --- |');
     for (var i = 0; i < d.hubs.length; i++) {
       var h = d.hubs[i];
-      lines.push('| ' + h.name + ' | ' + h.st + ' | ' + h.up + ' | ' + h.down + ' | ' + h.cross + ' | ' + h.ref + ' |');
+      lines.push('| ' + h.name + ' | ' + h.st + ' | ' + h.up + ' | ' + h.down + ' | ' + h.cross + ' | ' + (h.pkg || '—') + ' |');
     }
     return lines.join('\n') + '\n';
   }
   lines.push('# Abhängigkeitsanalyse: ' + d.focus.name + ' («' + (d.focus.st || '') + '»)');
   lines.push('');
-  lines.push('Fokus-Beleg: ' + d.focusRef + ' | Upstream: ' + d.upstream.length + ' | Downstream: ' + d.downstream.length);
+  lines.push('Paket: ' + (d.focus.pkg || '—') + ' | Upstream: ' + d.upstream.length + ' | Downstream: ' + d.downstream.length);
   lines.push('');
   lines.push('## Downstream (Auswirkungen bei Änderung)');
   for (var j = 0; j < d.downstream.length; j++) {
-    lines.push('- **[D' + (j + 1) + ']** (' + d.downstream[j].hops + ' Hop): ' + d.downstream[j].chainText + ' _(Beleg: ' + d.downstream[j].sourceRef + ')_');
+    lines.push('- **[D' + (j + 1) + ']** (' + d.downstream[j].hops + ' Hop): ' + d.downstream[j].chainText);
   }
   lines.push('');
   lines.push('## Upstream (Voraussetzungen)');
   for (var u = 0; u < d.upstream.length; u++) {
-    lines.push('- **[U' + (u + 1) + ']** (' + d.upstream[u].hops + ' Hop): ' + d.upstream[u].chainText + ' _(Beleg: ' + d.upstream[u].sourceRef + ')_');
+    lines.push('- **[U' + (u + 1) + ']** (' + d.upstream[u].hops + ' Hop): ' + d.upstream[u].chainText);
   }
   return lines.join('\n') + '\n';
 }

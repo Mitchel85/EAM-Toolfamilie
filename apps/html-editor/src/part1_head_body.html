@@ -581,6 +581,7 @@
   .mb-more summary::-webkit-details-marker { display:none; }
   .mb-more-menu { position:absolute; right:0; top:110%; z-index:40; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:6px; box-shadow:0 8px 24px rgba(0,0,0,.15); display:flex; flex-direction:column; gap:5px; min-width:170px; }
   .mb-more-menu button { text-align:left; width:100%; }
+  .helpbox:empty { display:none; }
 </style>
 </head>
 <body>
@@ -601,9 +602,9 @@
     <div class="drop" id="dropzone">
       <div class="big">📂 Architekturdatei(en) hier ablegen oder klicken</div>
       <div class="small">
-        <b>Erkunden · analysieren · bearbeiten.</b> Pakete &amp; Sichten navigieren, Zusammenhänge im Graph verstehen, Verbindungen nachweisen — und Änderungen als <b>neue</b> .qea speichern.<br>
-        <span style="color:#004471;font-weight:600">100 % Offline — keine Daten verlassen Ihren Rechner.</span><br>
-        <span style="font-size:12px;opacity:.85">Metamodell: NAF 4 / UAF (MDG) nativ in .qea, .xmi &amp; .json · ArchiMate 3.2 (.xml) als Ansicht &amp; Export-Projektion ohne MDG-Fehlalarme (volle Matrix-QS via <code>eam-ai archimate-check</code>).</span>
+        <b>Erkunden · Sichten prüfen · Abhängigkeiten nachweisen · sicher bearbeiten.</b><br>
+        Unterstützt <b>.qea</b>, <b>.xmi</b>, <b>.json</b> und <b>ArchiMate 3.2 (.xml)</b> — Änderungen werden immer als <b>neue</b> .qea gespeichert.<br>
+        <span style="color:#004471;font-weight:600">100 % lokal im Browser — keine KI, keine Installation, keine Datenübertragung.</span>
       </div>
       <div class="up-actions">
         <button type="button" class="upbtn one" onclick="pickFiles(false)">📄 Eine Architektur laden</button>
@@ -640,14 +641,14 @@
       <div class="mb-top">
         <div class="mb-model">Modell: <b id="modellname">—</b> &nbsp;·&nbsp; <span id="stats"></span></div>
         <div class="mb-actions">
-          <label class="mmode" id="multilabel" onclick="toggleMultiMode(!MULTI_MODE)" title="Mehrere Architekturdateien gleichzeitig laden und zu einer Landkarte verschmelzen"><input type="checkbox" id="multichk" onchange="toggleMultiMode(this.checked)"> Mehrfach-Modus</label>
           <button class="btn-sm" onclick="el('file').click()" title="Architekturdatei (.qea, .xmi, .json) öffnen">📂 Öffnen</button>
-          <button class="btn-sm" onclick="openQsModal()" title="Qualitätssicherung: MDG-Konformität, ArchiMate-Prüfung, Waisen &amp; Auto-Reparatur">⚡ QS-Prüfung</button>
+          <button class="btn-sm" onclick="openQsModal()" title="Qualitätssicherung: Regelprüfung &amp; Waisen">⚡ QS-Prüfung</button>
           <button class="btn-sm" id="undobtn" style="display:none" onclick="EDIT.undoLive()" title="Letzte Direktänderung rückgängig machen">↩️ Undo</button>
-          <button class="btn-sm amber" id="editbtn" onclick="EDIT.openPanel()" title="Änderungen vormerken &amp; als neue QEA-Datei speichern">✏️ Bearbeiten <span id="editcnt">0</span></button>
+          <button class="btn-sm amber" id="editbtn" onclick="EDIT.openPanel()" title="Vorgemerkte Änderungen anzeigen &amp; als neue .qea speichern">💾 Änderungen <span id="editcnt">0</span></button>
           <details class="mb-more">
-            <summary class="btn-sm">⤓ Export &amp; Diff ▾</summary>
+            <summary class="btn-sm">⤓ Export &amp; Mehr ▾</summary>
             <div class="mb-more-menu">
+              <label class="mmode" id="multilabel" style="justify-content:flex-start;padding:5px 8px" onclick="toggleMultiMode(!MULTI_MODE)" title="Mehrere Architekturdateien gleichzeitig laden und zu einer Landkarte verschmelzen"><input type="checkbox" id="multichk" onchange="toggleMultiMode(this.checked)"> Mehrfach-Modus</label>
               <button class="btn-sm" onclick="openDiffModal();this.closest('details').open=false" title="Vorher/Nachher oder Vergleich gegen eine zweite Modelldatei">🔀 Modell-Diff</button>
               <button class="btn-sm" onclick="exportXmi();this.closest('details').open=false" title="Geladenes Modell als XMI 2.1 exportieren">⤓ XMI 2.1</button>
               <button class="btn-sm" onclick="exportJson();this.closest('details').open=false" title="Geladenes Modell als JSON-Batch exportieren">⤓ JSON</button>
@@ -655,7 +656,6 @@
             </div>
           </details>
           <input type="file" id="diff-file-in" accept=".qea,.qeax,.eapx,.sqlite,.xmi,.xml,.archimate,.json" style="display:none" onchange="onDiffFileChosen(this)">
-          <input type="file" id="cov-file-in" accept=".txt,.md" style="display:none" onchange="onCoverageFileChosen(this)">
         </div>
       </div>
 
@@ -722,19 +722,13 @@
       <div id="pathbox"></div>
     </div>
 
-    <!-- ANSICHT 3: ADMBw-REFERENZ-GRID -->
+    <!-- ANSICHT 3: VIRTUELLE SICHTEN & ADMBw-REFERENZ-GRID -->
     <div id="grid" style="display:none">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
-        <h2>ADMBw-Referenz-Grid — 52 Standard-Viewpoints</h2>
-        <label style="font-size:12.5px;color:var(--bw-blue);font-weight:600;cursor:pointer">
-          <input type="checkbox" id="gridonlyfilled" onchange="renderGrid()"> Nur befüllte Sichten aktiv hervorheben
-        </label>
-      </div>
-      <div class="card" style="margin:10px 0 12px;border-left:4px solid var(--bw-blue)">
+      <div class="card" style="margin:6px 0 14px;border-left:4px solid var(--bw-blue)">
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
           <div>
-            <b>✨ Virtuelle ADMBw-Sicht on-demand</b>
-            <span class="dim" style="font-size:12px"> — direkt aus der Datenbasis (rein lesend, ohne das Modell zu ändern, 100 % ohne KI)</span>
+            <b>✨ Virtuelle Sichten (ADMBw &amp; BPMN)</b>
+            <span class="dim" style="font-size:12px"> — direkt aus der Datenbasis erzeugt, rein lesend, frei verschiebbar</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px">
             <button type="button" class="btn-sm" style="background:#C8D300;color:#223000;border-color:#8A9400;font-weight:700" onclick="openVP('C1')">C1</button>
@@ -748,14 +742,24 @@
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
-          <input type="text" id="grid-vv-input" class="eh-q" style="flex:1;min-width:240px" placeholder="Stichwort oder Sicht, z. B. „C3 rund um MASC ohne Waisen“, „P2“ oder „BPMN“ …" onkeydown="if(event.key==='Enter'){event.preventDefault();openVirtualViewFromInput('grid-vv-input');}">
+          <input type="text" id="grid-vv-input" class="eh-q" style="flex:1;min-width:240px" placeholder="Stichwort oder Sicht, z. B. „C3 ohne Waisen“, „P2“ oder „BPMN“ …" onkeydown="if(event.key==='Enter'){event.preventDefault();openVirtualViewFromInput('grid-vv-input');}">
           <button type="button" class="btn-sm pri" onclick="openVirtualViewFromInput('grid-vv-input')">✨ Sicht anzeigen</button>
         </div>
       </div>
-      <div id="overview" style="display:none"></div>
-      <div id="legend"></div>
-      <div id="gridbox"></div>
-      <div class="footnote">Hinweis: Das ADMBw-Referenz-Grid ordnet Elemente nach NAFv4/ADMBw-Stereotypen zu. Frei benannte Diagramme und projektspezifische Ordnerstrukturen finden Sie vollständig unter <b>„🧭 Erkunden“</b> sowie <b>„🖼️ Sichten“</b>.</div>
+      <details class="card" open>
+        <summary style="cursor:pointer;font-weight:700;color:var(--bw-blue);font-size:13.5px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;list-style:none">
+          <span>📋 Alle 52 ADMBw-Standard-Viewpoints (Referenz-Matrix)</span>
+          <label style="font-size:12px;color:var(--bw-blue);font-weight:600;cursor:pointer" onclick="event.stopPropagation()">
+            <input type="checkbox" id="gridonlyfilled" checked onchange="renderGrid()"> Nur befüllte Sichten hervorheben
+          </label>
+        </summary>
+        <div style="margin-top:10px">
+          <div id="overview" style="display:none"></div>
+          <div id="legend"></div>
+          <div id="gridbox"></div>
+          <div class="footnote">Hinweis: Das ADMBw-Referenz-Grid ordnet Elemente nach NAFv4/ADMBw-Stereotypen zu. Frei benannte Diagramme finden Sie unter <b>„🧭 Erkunden“</b> und <b>„🖼️ Modell-Sichten“</b>.</div>
+        </div>
+      </details>
     </div>
 
     <!-- ANSICHT 5: BEARBEITEN IM HAUPTSTAND (Hub auf die vorhandene Edit-Edition + Standardelemente) -->
@@ -763,7 +767,7 @@
       <div class="qa-wrap">
         <div class="qa-card">
           <h2>✏️ Bearbeiten <span class="dim" style="font-weight:400;font-size:12px">— Änderungen vormerken, als neue .qea speichern</span></h2>
-          <p class="ki-intro">Dies ist die Bedienoberfläche der vorhandenen Bearbeitung: Änderungen werden nur <b>vorgemerkt</b> und beim Speichern in eine <b>neue .qea</b> geschrieben. Die geladene Datei bleibt unverändert. Die eigentlichen Formulare liegen unverändert im Bearbeiten-Modul.</p>
+          <p class="ki-intro">Änderungen werden sicher <b>vorgemerkt</b> und erst beim Speichern in eine <b>neue .qea-Datei</b> geschrieben — Ihre geladene Originaldatei bleibt unverändert.</p>
 
           <div class="eh-stat" id="eh-stat"></div>
           <div class="qa-row">
@@ -772,7 +776,7 @@
             <button class="btn-sm" onclick="EDIT.exportCSV()" title="Vormerkungen als CSV-Protokoll">⤓ Protokoll (CSV)</button>
             <button class="btn-sm amber" onclick="EDIT.clearAllConfirm()" title="Alle Vormerkungen verwerfen">🗑 Verwerfen</button>
           </div>
-          <div class="eh-note">Tipp: Dieselben Bearbeiten-Buttons stehen auch direkt an Elementen, Paketen, Sichten und Beziehungen in den Ansichten „Erkunden“, „Graph“ und „Verbindungen“.</div>
+          <div class="eh-note">Tipp: Elemente, Pakete und Beziehungen können Sie auch direkt aus „Erkunden“ und „Graph“ heraus bearbeiten.</div>
         </div>
 
         <div class="eh-grid">
@@ -788,10 +792,10 @@
           </div>
         </div>
 
-        <!-- Standardelemente-Katalog aus zweiter .qea (Teil 8) -->
-        <div class="eh-card" id="eh-std-card" style="margin-top:14px">
-          <h3>📚 Standardelemente <span class="dim" style="font-weight:400;font-size:11.5px">— Katalog aus zweiter .qea übernehmen, ea_guid bleibt wörtlich erhalten</span></h3>
-          <p class="eh-note">Die gewählten Katalogpakete (samt Unterpaketen) werden unter dem Dachpaket eingehängt. Vorhandene GUIDs werden nie überschrieben — ein zweiter Import derselben Auswahl ist dadurch wirkungslos. „Nur prüfen“ zeigt den Bericht ohne zu schreiben; „Übernehmen“ gibt eine neue .qea aus und lädt sie hier.</p>
+        <!-- Standardelemente-Katalog aus zweiter .qea (Teil 8 — eingeklappt für ruhigere Oberfläche) -->
+        <details class="eh-card" id="eh-std-card" style="margin-top:14px">
+          <summary style="cursor:pointer;font-weight:700;font-size:13.5px;color:var(--bw-blue)">📚 Erweitert: Standardelemente aus zweiter .qea übernehmen (Original-GUID bleibt erhalten)</summary>
+          <p class="eh-note" style="margin-top:8px">Die gewählten Katalogpakete werden unter dem Dachpaket eingehängt; vorhandene GUIDs werden nie überschrieben. „Nur prüfen“ zeigt den Bericht ohne zu schreiben.</p>
           <div class="eh-std-row">
             <input type="file" id="eh-std-file" accept=".qea,.eapx,.qeax,.sqlite" style="display:none" onchange="STDIMPORT.pickFile(this)">
             <button class="btn-sm" onclick="el('eh-std-file').click()" title="Katalog-.qea auswählen">📂 Katalog-.qea wählen</button>
@@ -803,7 +807,7 @@
           </div>
           <div class="eh-list" id="eh-std-pkgs"><div class="eh-note">Noch kein Katalog geladen — bitte eine zweite .qea wählen.</div></div>
           <div id="eh-std-report" class="eh-rep"></div>
-        </div>
+        </details>
 
       </div>
     </div>

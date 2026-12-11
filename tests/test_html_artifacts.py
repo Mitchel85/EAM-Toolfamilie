@@ -23,21 +23,21 @@ APPS = {
         "product": "KI-Modellierung & Analyse-Unterstützung",
         "version": "v9.1",
         "title": "KI-Modellierung &amp; Analyse-Unterstützung (NAFv4 / ADMBw)",
-        "bytes": 3_985_243,
+        "bytes": 3_993_588,
         "min_size": 3_000_000,
         "max_size": 4_200_000,
-        "markers": ("window.KI", "var EDIT =", "var MERGE", "var STDIMPORT =", "function openAny(", "function exportXmi(", "syncToApp", "applyLive", "testApi", "projectVirtualViewJS", "runJsImpactAnalysis", "openBpmnView"),
+        "markers": ("window.KI", "var EDIT =", "var MERGE", "var STDIMPORT =", "function openAny(", "function exportXmi(", "syncToApp", "applyLive", "testApi", "projectVirtualViewJS", "runJsImpactAnalysis", "openBpmnView", "applyStekaFilter"),
         "forbidden": (),
     },
     "html-editor": {
         "product": "EAM Suite",
         "version": "v8.6",
         "title": "EAM Suite — QEA-Architekturen analysieren, erkunden, bearbeiten &amp; exportieren",
-        "bytes": 1_696_750,
+        "bytes": 1_700_836,
         "min_size": 1_000_000,
         "max_size": 2_000_000,
-        "markers": ("var EDIT =", "var MERGE", "var ISSUE =", "var STDIMPORT =", "function openAny(", "function exportXmi(", "projectVirtualViewJS", "runJsImpactAnalysis", "openBpmnView"),
-        "forbidden": ("window.KI", "var DIAG =", "BPMN.modus", "part7_bpmn", "buildArchitectureWithViews"),
+        "markers": ("var EDIT =", "var MERGE", "var ISSUE =", "var STDIMPORT =", "function openAny(", "function exportXmi(", "projectVirtualViewJS", "runJsImpactAnalysis", "openBpmnView", "applyStekaFilter"),
+        "forbidden": ("window.KI", "var DIAG =", "BPMN.modus", "part7_bpmn", "buildArchitectureWithViews", "Textabdeckung prüfen", "onCoverageFileChosen", "openSourceRefModal", "missingSourceRef"),
     },
     "html-sichten-archiv": {
         "product": "Sichten-Archiv",
@@ -277,20 +277,22 @@ def test_suite_chat_live_sync_und_nl_ausbau(gebaut: dict[str, dict]) -> None:
 
 
 def test_browser_archimate_matrix_diff_undo_repair_und_coverage(gebaut: dict[str, dict]) -> None:
-    """Beide Browser-Suiten enthalten ArchiMate-3.2-Matrix, Auto-Repair, Diff, Undo & Provenance-Sprung."""
+    """Beide Browser-Suiten enthalten ArchiMate-3.2-Matrix, Auto-Repair, Diff & Undo; Textabdeckung/Quellbeleg nur in KI-Suite."""
     for app in ("html-suite", "html-editor"):
         html = gebaut[app]["html"].read_text(encoding="utf-8")
         for marker in (
             "function validateArchimate(",
             "function proposeRepairs(",
             "function diffModels(",
-            "function evaluateCoverage(",
             "function openDiffModal(",
             "function openRepairPreviewModal(",
             "function undoLive(",
-            "openSourceRefModal",
+            "function applyStekaFilter(",
         ):
             assert marker in html, f"{app}: Browser-Optimierungsmarker fehlt: {marker}"
+    suite_html = gebaut["html-suite"]["html"].read_text(encoding="utf-8")
+    for ki_marker in ("function evaluateCoverage(", "openSourceRefModal"):
+        assert ki_marker in suite_html, f"html-suite: KI-Marker fehlt: {ki_marker}"
 
 
 

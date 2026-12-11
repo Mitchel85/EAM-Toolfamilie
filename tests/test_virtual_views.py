@@ -216,3 +216,47 @@ def test_webui_open_and_virtual_view_endpoint(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.stop()
+
+
+def test_steka_filter_hides_unused_and_internal_clusters_keeps_model_linked() -> None:
+    """StEKa-Waisen & rein StEKa-interne Verbunde verschwinden; im Modell vernetzte StEKa bleiben."""
+    ir = {
+        "elements": [
+            {"id": "m1", "name": "Projekt-System", "stereotype": "System", "package": "Projekt/Physical Resource Specifications"},
+            {"id": "m2", "name": "Projekt-Aktion", "stereotype": "OperationalActivityAction", "package": "Projekt/Logical Specifications", "classifier": "s_clf"},
+            # StEKa: 1) direkt mit Modell verbunden -> SICHTBAR
+            {"id": "s_used", "name": "StEKa-Genutzte-Faehigkeit", "stereotype": "Capability", "package": "StEKa/Concepts"},
+            # StEKa: 2) als Classifier eines Modellelements referenziert -> SICHTBAR
+            {"id": "s_clf", "name": "StEKa-Classifier-Aktivitaet", "stereotype": "OperationalActivity", "package": "StEKa/Logical"},
+            # StEKa: 3) reine Waise -> AUSGEBLENDET
+            {"id": "s_orphan", "name": "StEKa-Waise", "stereotype": "Capability", "package": "StEKa/Concepts"},
+            # StEKa: 4) untereinander verbunden, aber KEINE Verbindung zum Modell -> BEIDE AUSGEBLENDET
+            {"id": "s_cluster_a", "name": "StEKa-Cluster-A", "stereotype": "Capability", "package": "StEKa/Concepts"},
+            {"id": "s_cluster_b", "name": "StEKa-Cluster-B", "stereotype": "Capability", "package": "StEKa/Concepts"},
+            # StEKa: 5) nur an s_used innerhalb StEKa angehaengt, nicht ans Modell -> AUSGEBLENDET
+            {"id": "s_tail", "name": "StEKa-Unbenutzter-Nachbar", "stereotype": "Capability", "package": "StEKa/Concepts"},
+        ],
+        "connectors": [
+            {"source": "m1", "target": "s_used", "stereotype": "Exhibits"},
+            {"source": "s_cluster_a", "target": "s_cluster_b", "stereotype": "CapabilityDependency"},
+            {"source": "s_used", "target": "s_tail", "stereotype": "CapabilityDependency"},
+        ],
+    }
+    els, conns = virtual_views._load_model_graph(ir)
+    ids = {e["id"] for e in els}
+    assert ids == {"m1", "m2", "s_used", "s_clf"}
+    assert len(conns) == 1
+    assert conns[0]["source"] == "m1" and conns[0]["target"] == "s_used"
+
+    # Sonderfall: reine StEKa-Katalogdatei (0 Elemente ausserhalb StEKa) -> nichts ausblenden
+    steka_only = {
+        "elements": [
+            {"id": "s1", "name": "Std-A", "stereotype": "Capability", "package": "StEKa/Concepts"},
+            {"id": "s2", "name": "Std-B", "stereotype": "Capability", "package": "StEKa/Concepts"},
+        ],
+        "connectors": [{"source": "s1", "target": "s2", "stereotype": "CapabilityDependency"}],
+    }
+    els_cat, conns_cat = virtual_views._load_model_graph(steka_only)
+    assert {e["id"] for e in els_cat} == {"s1", "s2"}
+    assert len(conns_cat) == 1
+

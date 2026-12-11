@@ -1275,7 +1275,8 @@ function renderVirtualViewSVG(view) {
     var strokeCol = n.isOrphan ? '#B91C1C' : col[1];
     var strokeW = n.isOrphan ? '2.4' : '1.8';
     var shortName = n.name.length > 29 ? (n.name.slice(0, 28) + '…') : n.name;
-    var refTxt = n.sourceRef || 'ohne Beleg';
+    var pkgParts = String(n.pkg || '').split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+    var pkgLeaf = pkgParts.length ? pkgParts[pkgParts.length - 1] : '—';
     var flags = [];
     if (n.isOrphan) flags.push('WAISE');
     if (!n.hasNotes && !/Role$/.test(n.st)) flags.push('ohne Notes');
@@ -1283,11 +1284,11 @@ function renderVirtualViewSVG(view) {
     var titleCol = (col[0] === '#9370DB') ? '#FFFFFF' : '#111827';
     var subCol = (col[0] === '#9370DB') ? '#F1F5F9' : '#1F2937';
     s.push('<g class="vv-node" data-id="' + esc(n.id) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-w="' + n.w + '" data-h="' + n.h + '" transform="translate(' + n.x + ',' + n.y + ')" style="cursor:grab;user-select:none">' +
-      '<title>' + esc(n.name + ' («' + n.st + '»)\nPaket: ' + n.pkg + '\nBeleg: ' + refTxt + '\nZiehen: Verschieben · Klick: Steckbrief') + '</title>' +
+      '<title>' + esc(n.name + ' («' + n.st + '»)\nPaket: ' + n.pkg + '\nZiehen: Verschieben · Klick: Steckbrief') + '</title>' +
       '<rect x="0" y="0" width="' + n.w + '" height="' + n.h + '" rx="4" fill="' + col[0] + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '"' + dash + '/>' +
       '<text x="10" y="18" fill="' + col[2] + '" font-size="10.5" font-weight="700" style="pointer-events:none">«' + esc(n.st) + '»' + esc(flagTxt) + '</text>' +
       '<text x="10" y="41" fill="' + titleCol + '" font-size="13" font-weight="700" style="pointer-events:none">' + esc(shortName) + '</text>' +
-      '<text x="10" y="62" fill="' + subCol + '" font-size="10" opacity="0.82" style="pointer-events:none">Beleg: ' + esc(refTxt.slice(0, 32)) + '</text>' +
+      '<text x="10" y="62" fill="' + subCol + '" font-size="10" opacity="0.82" style="pointer-events:none">Paket: ' + esc(pkgLeaf.slice(0, 32)) + '</text>' +
       '</g>');
   }
   if (!nodes.length) {
@@ -1432,8 +1433,7 @@ function refreshVirtualViewInVP(vpCode) {
   initVirtualViewDrag(el('vv-svg-el'));
   if (info) {
     info.innerHTML = '<b>' + view.stats.nodes + '</b> Elemente · <b>' + view.stats.edges + '</b> Beziehungen · ' +
-      '<span style="color:#B45309"><b>' + view.stats.orphans + '</b> Waisen (gestrichelt)</span> · ' +
-      '<span><b>' + view.stats.noRef + '</b> ohne Beleg</span>' +
+      '<span style="color:#B45309"><b>' + view.stats.orphans + '</b> Waisen (gestrichelt)</span>' +
       (view.stats.truncated ? ' · <i>+' + view.stats.truncated + ' weitere über Fokus filterbar</i>' : '') +
       ' — <i>Elemente lassen sich per Ziehen verschieben · Klick öffnet den Steckbrief</i>';
   }
@@ -1945,11 +1945,7 @@ function openElement(oid, mode, focusModel) {
   else {
     h.push('<table class="data"><thead><tr><th>Eigenschaft</th><th>Wert</th><th>Notiz</th></tr></thead><tbody>');
     for (i = 0; i < tags.length && i < 150; i++) {
-      var tpLow = String(tags[i].p || '').toLowerCase();
       var tvCell = esc(shortLabel(tags[i].v, 140));
-      if ((tpLow === 'source_ref' || tpLow === 'herkunft' || tpLow === 'quellbeleg') && tags[i].v) {
-        tvCell = '<a href="javascript:void(0)" onclick="openSourceRefModal(\'' + esc(tags[i].v).replace(/'/g, '') + '\')" style="font-weight:700;color:var(--bw-blue);text-decoration:underline" title="Original-Quellabsatz anzeigen">📄 ' + tvCell + '</a>';
-      }
       h.push('<tr><td><b>' + esc(tags[i].p) + '</b></td><td>' + tvCell + '</td><td class="dim">' + esc(shortLabel(tags[i].n, 90)) + '</td></tr>');
     }
     h.push('</tbody></table>');

@@ -1168,11 +1168,14 @@ function loadQea(buffer, name) {
 function renderModelStats(nPkg, nDiag, nObj, nCon) {
   var s = el('stats');
   if (!s) return;
+  var stekaInfo = (typeof STEKA_STATS !== 'undefined' && STEKA_STATS && STEKA_STATS.hidden > 0)
+    ? ' &nbsp;·&nbsp; <span class="dim" title="Ungenutzte StEKa-Standardelemente (Waisen sowie nur untereinander im StEKa verbundene Elemente ohne Modellbezug) wurden automatisch ausgeblendet. Im Modell vernetzte StEKa-Elemente bleiben sichtbar.">StEKa: <b>' + fmt(STEKA_STATS.used) + '</b> genutzt (' + fmt(STEKA_STATS.hidden) + ' ausgeblendet)</span>'
+    : '';
   s.innerHTML =
     '<b>' + fmt(nPkg) + '</b> Pakete &nbsp;·&nbsp; ' +
-    '<b>' + fmt(nDiag) + '</b> Sichten (Diagramme) &nbsp;·&nbsp; ' +
+    '<b>' + fmt(nDiag) + '</b> Sichten &nbsp;·&nbsp; ' +
     '<b>' + fmt(nObj) + '</b> Elemente &nbsp;·&nbsp; ' +
-    '<b>' + fmt(nCon) + '</b> Beziehungen';
+    '<b>' + fmt(nCon) + '</b> Beziehungen' + stekaInfo;
   if (el('cnt-pkg')) el('cnt-pkg').textContent = fmt(nPkg);
   if (el('cnt-diag')) el('cnt-diag').textContent = fmt(nDiag);
   if (el('cnt-path')) el('cnt-path').textContent = fmt(nCon);
@@ -1193,6 +1196,7 @@ function resetModelData() {
   MODEL_N = 0; MODEL_FILES = []; MODEL_KEYMAP = {}; CONNMAP = {};
   MODEL_DBS = {}; MODEL_DB = null; MODEL_OBJS = {}; MODEL_PKG = {}; MODEL_DIAGS = []; MODEL_TAGS = {};
   SEMNORM_CACHE = {}; SEM_IDX = null; SEM_SEQ = {};
+  STEKA_STATS = { total: 0, used: 0, hidden: 0, hiddenIds: {}, hiddenLocalIds: {}, hiddenPkgIds: {} };
 }
 
 /* Ein Modell in die verschmolzene Landkarte einarbeiten */
@@ -1336,6 +1340,7 @@ function openQsModal() {
     return;
   }
   var isNativeArchimate = !!(DB && DB.__x && (DB.__x.nativeArchimate === true || String(DB.__x.technology || '').toLowerCase() === 'archimate 3.2'));
+  var qDb = stekaFilteredDb(DB);
   var rules = isNativeArchimate ? { elementStereotypes: [], connectorRules: [] } : buildCurrentMdgRules();
   var findings = [];
   if (isNativeArchimate) {
@@ -1346,19 +1351,19 @@ function openQsModal() {
       message: 'Natives ArchiMate-3.2-Modell erkannt: NAFv4/UAF-MDG-Prüfung übersprungen; stattdessen läuft die vollständige ArchiMate-3.2-Matrixprüfung im Browser (analog zu „eam-ai archimate-check“).'
     });
     if (typeof EAMMDG !== 'undefined' && EAMMDG.validateArchimate) {
-      findings = findings.concat(EAMMDG.validateArchimate(DB));
+      findings = findings.concat(EAMMDG.validateArchimate(qDb));
     }
   } else if (typeof EAMMDG !== 'undefined' && EAMMDG.validateModel) {
-    findings = EAMMDG.validateModel(DB, rules);
+    findings = EAMMDG.validateModel(qDb, rules);
   }
 
-  var connRows = DB.rows ? DB.rows('t_connector') : [];
+  var connRows = qDb.rows ? qDb.rows('t_connector') : [];
   var connected = {};
   for (var ci = 0; ci < connRows.length; ci++) {
     connected[connRows[ci].Start_Object_ID] = true;
     connected[connRows[ci].End_Object_ID] = true;
   }
-  var objRows = DB.rows ? DB.rows('t_object') : [];
+  var objRows = qDb.rows ? qDb.rows('t_object') : [];
   var waisenCount = 0;
   for (var oi = 0; oi < objRows.length; oi++) {
     var o = objRows[oi];
@@ -1374,37 +1379,6 @@ function openQsModal() {
     }
   }
 
-  var propRows = DB.rows ? DB.rows('t_objectproperties') : [];
-  var hasSource = {};
-  for (var pi = 0; pi < propRows.length; pi++) {
-    var prop = propRows[pi];
-    var pName = (prop.Property || '').toLowerCase();
-    if (pName === 'source_ref' || pName === 'source_doc' || pName === 'herkunft' || pName === 'quellbeleg') {
-      if (prop.Value && String(prop.Value).trim()) hasSource[prop.Object_ID] = true;
-    }
-  }
-  var missingSourceCount = 0;
-  for (var oj = 0; oj < objRows.length; oj++) {
-    var ob = objRows[oj];
-    if (ob.Object_Type === 'Package') continue;
-    if (!hasSource[ob.Object_ID]) {
-      missingSourceCount++;
-      findings.push({
-        severity: 'info',
-        object_label: ob.Name,
-        check: 'missingSourceRef',
-        message: "Element '" + (ob.Name || 'ID:' + ob.Object_ID) + "': kein Quellbeleg (source_ref) hinterlegt."
-      });
-    }
-  }
-
-  var cov = null;
-  var srcInput = window.__EAM_LAST_SOURCE_TEXT || window.__EAM_LAST_QUELLEN || null;
-  if (srcInput && typeof EAMMDG !== 'undefined' && EAMMDG.evaluateCoverage) {
-    cov = EAMMDG.evaluateCoverage(DB, srcInput);
-    if (cov && cov.quellen) window.__EAM_LAST_QUELLEN = cov.quellen;
-  }
-
   var fehler = findings.filter(function (f) { return f.severity === 'error'; });
   var warnungen = findings.filter(function (f) { return f.severity === 'warning'; });
   var hinweise = findings.filter(function (f) { return f.severity === 'info'; });
@@ -1413,23 +1387,14 @@ function openQsModal() {
   h.push('<div class="qs-summary" style="margin-bottom:12px;padding:8px 12px;background:#f3f4f6;border-radius:6px;font-size:13px">');
   h.push('<b>Ergebnis der Qualitätssicherung:</b> ');
   h.push('<span style="color:#dc2626;font-weight:bold">' + fehler.length + ' Fehler</span> · ');
-  h.push('<span style="color:#d97706;font-weight:bold">' + warnungen.length + ' Warnungen</span> (davon ' + waisenCount + ' Waisen) · ');
-  h.push('<span style="color:#2563eb;font-weight:bold">' + hinweise.length + ' Hinweise</span> (' + missingSourceCount + ' ohne Quellbeleg)');
-  if (cov) {
-    h.push(' · <span style="color:#0f766e;font-weight:bold">Textabdeckung: ' + cov.coverage_pct + '%</span> (' + cov.covered_segments + '/' + cov.content_segments + ' Absätze)');
+  h.push('<span style="color:#d97706;font-weight:bold">' + warnungen.length + ' Warnungen</span> (davon ' + waisenCount + ' Waisen)');
+  if (hinweise.length) {
+    h.push(' · <span style="color:#2563eb;font-weight:bold">' + hinweise.length + ' Hinweise</span>');
+  }
+  if (typeof STEKA_STATS !== 'undefined' && STEKA_STATS && STEKA_STATS.hidden > 0) {
+    h.push(' · <span class="dim">StEKa: ' + STEKA_STATS.hidden + ' ungenutzte ausgeblendet</span>');
   }
   h.push('</div>');
-
-  if (cov && cov.uncovered && cov.uncovered.length) {
-    h.push('<details style="margin-bottom:10px;padding:8px 10px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;font-size:12px">');
-    h.push('<summary style="cursor:pointer;font-weight:bold;color:#0f766e">📄 Noch unmodellierte Quellabsätze (' + cov.uncovered.length + ' von ' + cov.content_segments + ')</summary>');
-    h.push('<ul style="margin:6px 0 0 18px;padding:0">');
-    for (var ui = 0; ui < cov.uncovered.length && ui < 25; ui++) {
-      var u = cov.uncovered[ui];
-      h.push('<li style="margin:3px 0"><code>' + esc(u.ref) + '</code> <b>[' + esc(u.chapter) + ']</b>: ' + esc(u.preview) + '</li>');
-    }
-    h.push('</ul></details>');
-  }
 
   if (!findings.length) {
     h.push('<div style="padding:20px;text-align:center;color:#16a34a;font-weight:bold">✓ Keine QS-Auffälligkeiten im Modell gefunden.</div>');
@@ -1454,8 +1419,7 @@ function openQsModal() {
   var repairBtn = (!isNativeArchimate && fehler.length > 0 && typeof EAMMDG !== 'undefined' && EAMMDG.proposeRepairs)
     ? '<button class="btn-sm amber" onclick="openRepairPreviewModal()">🔧 Regelbasierte Reparatur-Vorschau</button> '
     : '';
-  var covBtn = '<button class="btn-sm" onclick="el(\'cov-file-in\').click()" title="Pflichtenheft (.txt/.md) für Textabdeckungs-Gegenprüfung wählen">📄 Textabdeckung prüfen</button> ';
-  var foot = repairBtn + covBtn +
+  var foot = repairBtn +
              '<button class="btn-sm pri" onclick="exportQsJson()">⤓ Befunde als JSON</button> ' +
              '<button class="btn-sm" onclick="modalClose()">Schließen</button>';
 
@@ -1472,35 +1436,9 @@ function exportQsJson() {
   a.click();
 }
 
-function onCoverageFileChosen(inp) {
-  var f = inp && inp.files && inp.files[0];
-  if (!f) return;
-  var r = new FileReader();
-  r.onload = function () {
-    window.__EAM_LAST_SOURCE_TEXT = String(r.result || '');
-    inp.value = '';
-    openQsModal();
-  };
-  r.readAsText(f, 'utf-8');
-}
-
-function openSourceRefModal(ref) {
-  var key = String(ref || '').trim().replace(/^\[|\]$/g, '').toUpperCase();
-  var qMap = window.__EAM_LAST_QUELLEN || {};
-  var txt = qMap[key];
-  var h = '<div style="font-size:13px;line-height:1.55">';
-  if (txt) {
-    h += '<div style="padding:10px 12px;background:#f0fdf4;border-left:4px solid #16a34a;border-radius:6px;white-space:pre-wrap">' + esc(txt) + '</div>';
-  } else {
-    h += '<p class="dim">Für <code>' + esc(key) + '</code> ist aktuell kein Quelltext geladen. Über „📄 Textabdeckung prüfen“ im QS-Dialog können Sie die zugehörige Quelldatei (.txt/.md) wählen.</p>';
-  }
-  h += '</div>';
-  openModal('📄 Quellbeleg ' + esc(key), h, '<button class="btn-sm" onclick="modalClose()">Schließen</button>');
-}
-
 function openRepairPreviewModal() {
   if (typeof DB === 'undefined' || !DB || typeof EAMMDG === 'undefined' || !EAMMDG.proposeRepairs) return;
-  var prop = EAMMDG.proposeRepairs(DB, buildCurrentMdgRules());
+  var prop = EAMMDG.proposeRepairs(stekaFilteredDb(DB), buildCurrentMdgRules());
   window.__LAST_REPAIR_PROPOSAL = prop;
   if (!prop.changes.length) {
     openModal('🔧 Regelbasierte MDG-Reparatur', '<div style="padding:14px;font-size:13px">Keine eindeutig regelbasiert ableitbaren Reparaturen gefunden (verbleibende Befunde erfordern fachliche Entscheidung).</div>', '<button class="btn-sm" onclick="openQsModal()">Zurück zur QS</button>');
@@ -2126,7 +2064,227 @@ function buildModel() {
 
   /* Mehrfach-Modus: Elemente fusionieren (Name + Stereotype) und Referenzen umbiegen */
   if (MULTI_MODE) finalizeMerge(MODEL_N);
+  applyStekaFilter();
   recountPkgs();
+}
+
+/* ================= StEKa-Filter (ungenutzte Standardelemente ausblenden) =================
+   Standardelemente im Paket „StEKa“ (inkl. Unterpaketen) bleiben NUR sichtbar, wenn sie
+   tatsächlich im Modell genutzt werden:
+     1) direkte Beziehung zu einem Modell-Element außerhalb von StEKa, ODER
+     2) auf einem Nicht-StEKa-Diagramm platziert, ODER
+     3) als Classifier oder ParentID eines Modell-Elements referenziert.
+   Reine StEKa-Waisen SOWIE StEKa-Elemente, die nur untereinander innerhalb von StEKa
+   verbunden sind (ohne Verbindung zum eigentlichen Modell), werden ausgeblendet.
+   Reine StEKa-Katalogdateien (0 Elemente außerhalb von StEKa) bleiben vollständig sichtbar. */
+var STEKA_STATS = { total: 0, used: 0, hidden: 0, hiddenIds: {}, hiddenLocalIds: {}, hiddenPkgIds: {} };
+var STEKA_PKG_RE = /(?:^|[\s_\-\u2013\u2014/\\«»()])(?:steka|standard[- ]?elemente?[- ]?katalog)(?:$|[\s_\-\u2013\u2014/\\«»()])/i;
+
+function isStekaPkgName(nm) {
+  return STEKA_PKG_RE.test(String(nm || '').trim());
+}
+
+function markStekaPackages() {
+  var k;
+  for (k in PKG) {
+    if (PKG.hasOwnProperty(k)) PKG[k].isSteka = false;
+  }
+  function walk(node, parentIsSteka) {
+    var flag = parentIsSteka || isStekaPkgName(node.nameBase || node.name);
+    node.isSteka = flag;
+    for (var i = 0; i < (node.children || []).length; i++) walk(node.children[i], flag);
+  }
+  for (var r = 0; r < PKG_ROOTS.length; r++) walk(PKG_ROOTS[r], false);
+}
+
+function applyStekaFilter() {
+  markStekaPackages();
+  var stekaObjs = {};
+  var modelObjs = {};
+  var stekaCount = 0;
+  var modelCount = 0;
+  var k, i, o;
+
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    o = OBJS[k];
+    if (!o) continue;
+    var p = PKG[o.pkgId];
+    var isPkgOrUi = (o.type === 'Package' || o.type === 'Boundary' || /^proxyconn?ector$/i.test(o.st || ''));
+    if (p && p.isSteka) {
+      o._isSteka = true;
+      if (!isPkgOrUi) { stekaObjs[k] = true; stekaCount++; }
+    } else {
+      o._isSteka = false;
+      if (!isPkgOrUi) { modelObjs[k] = true; modelCount++; }
+    }
+  }
+
+  /* Reine StEKa-Katalogdatei ohne eigene Modellelemente: nichts ausblenden */
+  if (!stekaCount || !modelCount) {
+    STEKA_STATS = { total: stekaCount, used: stekaCount, hidden: 0, hiddenIds: {}, hiddenLocalIds: {}, hiddenPkgIds: {} };
+    return;
+  }
+
+  var usedSteka = {};
+  /* 1. Direkte Beziehung zu einem echten Modell-Element (StEKa <-> StEKa zählt NICHT!) */
+  for (i = 0; i < CONS.length; i++) {
+    var c = CONS[i];
+    var a = String(c.a), b = String(c.b);
+    if (stekaObjs[a] && modelObjs[b]) usedSteka[a] = true;
+    if (stekaObjs[b] && modelObjs[a]) usedSteka[b] = true;
+  }
+  /* 2. Platzierung auf einem Nicht-StEKa-Diagramm */
+  for (i = 0; i < DIAGS.length; i++) {
+    var d = DIAGS[i];
+    var dp = PKG[d.pkgId];
+    if (dp && dp.isSteka) continue;
+    var dobjs = DIAGOBJ[d.id] || [];
+    for (var j = 0; j < dobjs.length; j++) {
+      var doid = String(dobjs[j].oid);
+      if (stekaObjs[doid]) usedSteka[doid] = true;
+    }
+  }
+  /* 3. Referenz als Classifier oder ParentID eines echten Modell-Elements */
+  for (k in modelObjs) {
+    if (!modelObjs.hasOwnProperty(k)) continue;
+    o = OBJS[k];
+    if (o.classifier && stekaObjs[String(o.classifier)]) usedSteka[String(o.classifier)] = true;
+    if (o.parentId && stekaObjs[String(o.parentId)]) usedSteka[String(o.parentId)] = true;
+  }
+
+  var hiddenIds = {};
+  var hiddenLocalIds = {};
+  var usedCount = 0;
+  var hiddenCount = 0;
+  for (k in stekaObjs) {
+    if (!stekaObjs.hasOwnProperty(k)) continue;
+    if (usedSteka[k]) {
+      usedCount++;
+    } else {
+      hiddenIds[k] = true;
+      if (OBJS[k] && OBJS[k].localId != null) hiddenLocalIds[String(OBJS[k].localId)] = true;
+      hiddenCount++;
+    }
+  }
+
+  /* Schatten-Package-/Boundary-Objekte innerhalb von StEKa ebenfalls ausblenden */
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    o = OBJS[k];
+    if (o && o._isSteka && (o.type === 'Package' || o.type === 'Boundary' || /^proxyconn?ector$/i.test(o.st || ''))) {
+      hiddenIds[k] = true;
+      if (o.localId != null) hiddenLocalIds[String(o.localId)] = true;
+    }
+  }
+
+  for (k in hiddenIds) {
+    if (!hiddenIds.hasOwnProperty(k)) continue;
+    delete OBJS[k];
+    delete OBJ_DIAGS[k];
+  }
+  for (k in PKG) {
+    if (!PKG.hasOwnProperty(k)) continue;
+    if (PKG[k].objs && PKG[k].objs.length) {
+      PKG[k].objs = PKG[k].objs.filter(function (x) { return x && !hiddenIds[String(x.id)]; });
+    }
+  }
+
+  /* Beziehungen in-place bereinigen */
+  var keptCons = [];
+  for (i = 0; i < CONS.length; i++) {
+    if (!hiddenIds[String(CONS[i].a)] && !hiddenIds[String(CONS[i].b)]) keptCons.push(CONS[i]);
+  }
+  CONS.length = 0;
+  for (i = 0; i < keptCons.length; i++) CONS.push(keptCons[i]);
+
+  var cmap = {};
+  CONNCOUNT = {};
+  for (i = 0; i < CONS.length; i++) {
+    cmap[String(CONS[i].id)] = CONS[i];
+    var ca = String(CONS[i].a), cb = String(CONS[i].b);
+    CONNCOUNT[ca] = (CONNCOUNT[ca] || 0) + 1;
+    CONNCOUNT[cb] = (CONNCOUNT[cb] || 0) + 1;
+  }
+  if (DB) DB._cmap = cmap;
+  CONNMAP = cmap;
+
+  /* Reine StEKa-Katalogdiagramme ausblenden & DIAGOBJ bereinigen (in-place) */
+  var keptDiags = [];
+  var newDiagMap = {};
+  for (i = 0; i < DIAGS.length; i++) {
+    var dg = DIAGS[i];
+    var dpk = PKG[dg.pkgId];
+    if (dpk && dpk.isSteka) {
+      delete DIAGOBJ[dg.id];
+      delete DIAGLINK[dg.id];
+      continue;
+    }
+    if (DIAGOBJ[dg.id]) {
+      DIAGOBJ[dg.id] = DIAGOBJ[dg.id].filter(function (x) { return !hiddenIds[String(x.oid)]; });
+      dg.objCount = DIAGOBJ[dg.id].length;
+    }
+    keptDiags.push(dg);
+    newDiagMap[dg.id] = dg;
+  }
+  DIAGS.length = 0;
+  for (i = 0; i < keptDiags.length; i++) DIAGS.push(keptDiags[i]);
+  DIAGMAP = newDiagMap;
+  for (k in PKG) {
+    if (!PKG.hasOwnProperty(k)) continue;
+    if (PKG[k].diags && PKG[k].diags.length) {
+      PKG[k].diags = PKG[k].diags.filter(function (dg) { return !!newDiagMap[dg.id]; });
+    }
+  }
+
+  /* Leere StEKa-Pakete bottom-up aus Baum und PKG entfernen (in-place) */
+  var hiddenPkgIds = {};
+  function pruneStekaTree(node) {
+    var keptChildren = [];
+    for (var ci = 0; ci < (node.children || []).length; ci++) {
+      if (pruneStekaTree(node.children[ci])) keptChildren.push(node.children[ci]);
+    }
+    node.children = keptChildren;
+    if (node.isSteka && !node.objs.length && !node.diags.length && !node.children.length) {
+      hiddenPkgIds[node.id] = true;
+      delete PKG[node.id];
+      return false;
+    }
+    return true;
+  }
+  var keptRoots = [];
+  for (i = 0; i < PKG_ROOTS.length; i++) {
+    if (pruneStekaTree(PKG_ROOTS[i])) keptRoots.push(PKG_ROOTS[i]);
+  }
+  PKG_ROOTS.length = 0;
+  for (i = 0; i < keptRoots.length; i++) PKG_ROOTS.push(keptRoots[i]);
+
+  STEKA_STATS = {
+    total: stekaCount,
+    used: usedCount,
+    hidden: hiddenCount,
+    hiddenIds: hiddenIds,
+    hiddenLocalIds: hiddenLocalIds,
+    hiddenPkgIds: hiddenPkgIds
+  };
+}
+
+function stekaFilteredDb(db) {
+  if (!db || !STEKA_STATS || !STEKA_STATS.hidden) return db;
+  var hid = STEKA_STATS.hiddenLocalIds || {};
+  return {
+    __x: db.__x,
+    _cmap: db._cmap,
+    tables: db.tables,
+    rows: function (tbl) {
+      var arr = db.rows ? db.rows(tbl) : [];
+      var t = String(tbl || '').toLowerCase();
+      if (t === 't_object') return arr.filter(function (r) { return !hid[String(r.Object_ID)]; });
+      if (t === 't_connector') return arr.filter(function (r) { return !hid[String(r.Start_Object_ID)] && !hid[String(r.End_Object_ID)]; });
+      if (t === 't_objectproperties') return arr.filter(function (r) { return !hid[String(r.Object_ID)]; });
+      return arr;
+    }
+  };
 }
 
 /* ================================================================

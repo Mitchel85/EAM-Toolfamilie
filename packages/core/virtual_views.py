@@ -527,6 +527,72 @@ def parse_view_request(text: str) -> dict[str, Any]:
     }
 
 
+_STEKA_SEG_RE = re.compile(
+    r"(?:^|[\s_\-\u2013\u2014«»()])(?:steka|standard[- ]?elemente?[- ]?katalog)(?:$|[\s_\-\u2013\u2014«»()])",
+    re.I,
+)
+
+
+def is_steka_package_path(pkg_path: str) -> bool:
+    """Prueft, ob ein Paketpfad im Standardelementekatalog ('StEKa') liegt."""
+    for seg in re.split(r"[/\\]+", str(pkg_path or "").strip()):
+        if seg and _STEKA_SEG_RE.search(seg.strip()):
+            return True
+    return False
+
+
+def filter_unused_steka(
+    els: list[dict[str, Any]],
+    conns: list[dict[str, Any]],
+    *,
+    model_diagram_object_ids: set[str] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Blendet ungenutzte StEKa-Standardelemente aus (Waisen & rein StEKa-interne Verbunde).
+
+    StEKa-Elemente bleiben erhalten, sobald sie mit dem eigentlichen Modell (ausserhalb
+    von StEKa) verbunden sind — per direkter Beziehung, Platzierung auf einem
+    Nicht-StEKa-Diagramm oder Referenz als Classifier/ParentID eines Modellelements.
+    Reine StEKa-Katalogdateien (0 Elemente ausserhalb von StEKa) bleiben unveraendert.
+    """
+    steka_ids = {str(e["id"]) for e in els if is_steka_package_path(str(e.get("package") or ""))}
+    model_ids = {str(e["id"]) for e in els if str(e["id"]) not in steka_ids}
+    if not steka_ids or not model_ids:
+        return els, conns
+
+    used_steka: set[str] = set()
+    # 1. Direkte Beziehung zwischen StEKa-Element und echtem Modellelement (StEKa <-> StEKa zaehlt NICHT!)
+    for c in conns:
+        s_id, t_id = str(c.get("source") or ""), str(c.get("target") or "")
+        if s_id in steka_ids and t_id in model_ids:
+            used_steka.add(s_id)
+        if t_id in steka_ids and s_id in model_ids:
+            used_steka.add(t_id)
+    # 2. Platzierung auf einem Nicht-StEKa-Diagramm
+    if model_diagram_object_ids:
+        used_steka.update(oid for oid in model_diagram_object_ids if oid in steka_ids)
+    # 3. Referenz als Classifier oder ParentID eines echten Modellelements
+    for e in els:
+        if str(e["id"]) not in model_ids:
+            continue
+        clf = str(e.get("classifier") or "")
+        par = str(e.get("parent_id") or "")
+        if clf in steka_ids:
+            used_steka.add(clf)
+        if par in steka_ids:
+            used_steka.add(par)
+
+    hidden_steka = steka_ids - used_steka
+    if not hidden_steka:
+        return els, conns
+
+    kept_els = [e for e in els if str(e["id"]) not in hidden_steka]
+    kept_conns = [
+        c for c in conns
+        if str(c.get("source") or "") not in hidden_steka and str(c.get("target") or "") not in hidden_steka
+    ]
+    return kept_els, kept_conns
+
+
 def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Liest Elemente (inkl. Tags/source_ref) und Beziehungen rein lesend aus .qea, .json oder IR."""
     if isinstance(source, Mapping):
@@ -580,7 +646,7 @@ def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict
                     "name": str(c.get("name") or "").strip(),
                     "notes": str(c.get("notes") or "").strip(),
                 })
-        return els, conns
+        return filter_unused_steka(els, conns)
 
     path = Path(source)
     if path.suffix.lower() == ".json":
@@ -653,7 +719,20 @@ def _load_model_graph(source: str | Path | Mapping[str, Any]) -> tuple[list[dict
                         "name": str(cname or "").strip(),
                         "notes": str(notes or "").strip(),
                     })
-            return els, conns
+            model_diag_oids: set[str] = set()
+            try:
+                model_diag_ids = {
+                    int(did)
+                    for did, dpid in con.execute("SELECT Diagram_ID, Package_ID FROM t_diagram")
+                    if did is not None and not is_steka_package_path(_pkg_path(dpid))
+                }
+                if model_diag_ids:
+                    for did, oid in con.execute("SELECT Diagram_ID, Object_ID FROM t_diagramobjects"):
+                        if did is not None and oid is not None and int(did) in model_diag_ids:
+                            model_diag_oids.add(str(oid))
+            except sqlite3.Error:
+                pass
+            return filter_unused_steka(els, conns, model_diagram_object_ids=model_diag_oids)
         finally:
             con.close()
 
