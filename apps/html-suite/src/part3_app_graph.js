@@ -196,8 +196,595 @@ function parseVirtualViewRequest(text) {
 
 function openVirtualViewFromInput(inputId) {
   var inp = el(inputId);
-  var req = parseVirtualViewRequest(inp ? inp.value : '');
+  var raw = inp ? String(inp.value || '') : '';
+  if (/\b(bpmn|swimlanes?|gesch(?:ae|ä)ftsprozess(?:e)?|prozessdiagramm|business\s+process)\b/i.test(raw)) {
+    var fm = raw.match(/(?:rund\s+um|f(?:ue|ü)r|zu|fokus)\s+([A-Za-z0-9ÄÖÜäöüß._ -]{2,40})/i);
+    openBpmnView({ focus: fm ? fm[1].trim() : '' });
+    return;
+  }
+  var req = parseVirtualViewRequest(raw);
   openVP(req.vp, { focus: req.focus, includeOrphans: req.includeOrphans });
+}
+
+/* ==========================================================================
+   BPMN 2.0 SWIMLANE-ANSICHT & LANE-MAPPING AUF OPERATIONALARCHITECTURE
+   ========================================================================== */
+var BPMN_STATE = { externalXml: null, externalName: '', manualMap: {}, focus: '' };
+
+var BPMN_LANE_TARGET_ORDER = [
+  'OperationalArchitecture', 'OperationalPerformer', 'OperationalRole',
+  'Organization', 'ActualOrganization', 'System', 'CapabilityConfiguration'
+];
+
+function bpmnCollectArchCandidatesJS() {
+  var prio = {}, i, k, out = [];
+  for (i = 0; i < BPMN_LANE_TARGET_ORDER.length; i++) prio[BPMN_LANE_TARGET_ORDER[i]] = i;
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    var ob = OBJS[k];
+    if (!ob || !ob.name) continue;
+    if (/modellelementekatalog/i.test(String(ob.pkg || '')) && ob.st && String(ob.name).toLowerCase() === String(ob.st).toLowerCase()) continue;
+    if (prio.hasOwnProperty(ob.st)) {
+      out.push({ id: String(ob.id), guid: String(ob.guid || ''), name: ob.name, st: ob.st, prio: prio[ob.st] });
+    }
+  }
+  out.sort(function (a, b) {
+    if (a.prio !== b.prio) return a.prio - b.prio;
+    return String(a.name).localeCompare(String(b.name), 'de');
+  });
+  return out;
+}
+
+function bpmnParseXmlJS(xmlText) {
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(xmlText, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('Ungültiges BPMN-2.0-XML');
+  var els = [], conns = [], procToPool = {}, nodeToLane = {};
+
+  function byLocal(parent, localName) {
+    var all = parent.getElementsByTagName('*'), res = [];
+    for (var i = 0; i < all.length; i++) {
+      var ln = all[i].localName || all[i].nodeName.split(':').pop();
+      if (ln === localName) res.push(all[i]);
+    }
+    return res;
+  }
+  function directChildren(parent) {
+    var res = [];
+    for (var c = parent.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) res.push(c);
+    return res;
+  }
+
+  var parts = byLocal(doc, 'participant');
+  var i, j;
+  for (i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    var pid = p.getAttribute('id') || ('pool-' + (i + 1));
+    var pname = (p.getAttribute('name') || pid).trim();
+    var pref = p.getAttribute('processRef') || '';
+    if (pref) procToPool[pref] = pid;
+    els.push({ id: pid, guid: pid, name: pname, st: 'Pool', type: 'ActivityPartition', parentId: '', classifier: '', tags: { bpmn_id: pid } });
+  }
+  var mfs = byLocal(doc, 'messageFlow');
+  for (i = 0; i < mfs.length; i++) {
+    var mf = mfs[i], ms = mf.getAttribute('sourceRef') || '', mt = mf.getAttribute('targetRef') || '';
+    if (ms && mt) conns.push({ source: ms, target: mt, st: 'OperationalMessageFlow', name: (mf.getAttribute('name') || '').trim() });
+  }
+
+  var procs = byLocal(doc, 'process');
+  for (i = 0; i < procs.length; i++) {
+    var pr = procs[i];
+    var prid = pr.getAttribute('id') || ('proc-' + (i + 1));
+    var poolId = procToPool[prid] || '';
+    if (!poolId) {
+      poolId = 'pool-' + prid;
+      els.push({ id: poolId, guid: poolId, name: (pr.getAttribute('name') || 'Geschäftsprozess').trim(), st: 'Pool', type: 'ActivityPartition', parentId: '', classifier: '', tags: { bpmn_id: prid } });
+    }
+    var lanes = byLocal(pr, 'lane');
+    for (j = 0; j < lanes.length; j++) {
+      var ln = lanes[j];
+      var lid = ln.getAttribute('id') || ('lane-' + (j + 1));
+      var lname = (ln.getAttribute('name') || lid).trim();
+      var ltags = { bpmn_id: lid };
+      var refs = byLocal(ln, 'flowNodeRef');
+      for (var r = 0; r < refs.length; r++) {
+        var rtxt = (refs[r].textContent || '').trim();
+        if (rtxt) nodeToLane[rtxt] = lid;
+      }
+      var exts = byLocal(ln, 'extensionElements');
+      for (var ex = 0; ex < exts.length; ex++) {
+        var subAll = exts[ex].getElementsByTagName('*');
+        for (var sa = 0; sa < subAll.length; sa++) {
+          var attrs = subAll[sa].attributes;
+          for (var ai = 0; ai < attrs.length; ai++) ltags[attrs[ai].localName || attrs[ai].name] = attrs[ai].value;
+        }
+      }
+      els.push({ id: lid, guid: lid, name: lname, st: 'Lane', type: 'ActivityPartition', parentId: poolId, classifier: '', tags: ltags });
+    }
+    var chs = directChildren(pr);
+    for (j = 0; j < chs.length; j++) {
+      var ch = chs[j], lt = ch.localName || ch.nodeName.split(':').pop();
+      var cid = ch.getAttribute('id') || '';
+      var cname = (ch.getAttribute('name') || '').trim();
+      if (lt === 'sequenceFlow') {
+        var sref = ch.getAttribute('sourceRef') || '', tref = ch.getAttribute('targetRef') || '';
+        if (sref && tref) conns.push({ source: sref, target: tref, st: 'OperationalControlFlow', name: cname });
+        continue;
+      }
+      var st = '', tp = 'Action';
+      if (lt === 'startEvent') { st = 'StartEvent'; tp = 'Event'; }
+      else if (lt === 'intermediateCatchEvent' || lt === 'intermediateThrowEvent' || lt === 'boundaryEvent') { st = 'IntermediateEvent'; tp = 'Event'; }
+      else if (lt === 'endEvent') { st = 'EndEvent'; tp = 'Event'; }
+      else if (/Gateway$/.test(lt)) { st = 'Gateway'; tp = 'Decision'; }
+      else if (/^(task|userTask|serviceTask|scriptTask|manualTask|sendTask|receiveTask|businessRuleTask|subProcess|callActivity)$/.test(lt)) { st = 'OperationalActivityAction'; tp = 'Action'; }
+      else continue;
+      els.push({ id: cid || ('fn-' + j), guid: cid, name: cname || lt, st: st, type: tp, parentId: nodeToLane[cid] || poolId, classifier: '', tags: { bpmn_type: lt, bpmn_id: cid } });
+    }
+  }
+  return { els: els, conns: conns };
+}
+
+function resolveBpmnLaneTargetJS(lane, cands, candById, candByGuid, candByName) {
+  var lid = String(lane.id);
+  if (BPMN_STATE.manualMap.hasOwnProperty(lid)) {
+    var mid = BPMN_STATE.manualMap[lid];
+    if (!mid) return null;
+    var mc = candById[mid];
+    if (mc) return { id: mc.id, guid: mc.guid, name: mc.name, st: mc.st, match: 'MANUAL' };
+  }
+  if (lane.classifier && candById[String(lane.classifier)]) {
+    var cc = candById[String(lane.classifier)];
+    return { id: cc.id, guid: cc.guid, name: cc.name, st: cc.st, match: 'CLASSIFIER' };
+  }
+  var tagList = (typeof TAGS !== 'undefined' && TAGS[lid]) ? TAGS[lid] : [];
+  var tagMap = Object.assign({}, lane.tags || {});
+  var i;
+  for (i = 0; i < tagList.length; i++) if (tagList[i].p) tagMap[String(tagList[i].p)] = String(tagList[i].v || '');
+  var keys = ['admbw_target_guid', 'operational_architecture', 'mapped_architecture', 'admbw_target', 'ea_guid_ref'];
+  for (i = 0; i < keys.length; i++) {
+    var tv = String(tagMap[keys[i]] || '').trim();
+    if (!tv) continue;
+    var th = candByGuid[tv.toLowerCase()] || candById[tv] || candByName[tv.toLowerCase()];
+    if (th) return { id: th.id, guid: th.guid, name: th.name, st: th.st, match: 'TAG' };
+  }
+  for (i = 0; i < CONS.length; i++) {
+    var ca = String(CONS[i].a), cb = String(CONS[i].b);
+    if (ca === lid && candById[cb]) { var h1 = candById[cb]; return { id: h1.id, guid: h1.guid, name: h1.name, st: h1.st, match: 'CONNECTOR' }; }
+    if (cb === lid && candById[ca]) { var h2 = candById[ca]; return { id: h2.id, guid: h2.guid, name: h2.name, st: h2.st, match: 'CONNECTOR' }; }
+  }
+  var ln = String(lane.name || '').trim().toLowerCase();
+  if (ln && candByName[ln]) {
+    var nh = candByName[ln];
+    return { id: nh.id, guid: nh.guid, name: nh.name, st: nh.st, match: 'NAME' };
+  }
+  return null;
+}
+
+function buildBpmnModelJS(focus) {
+  var cands = bpmnCollectArchCandidatesJS();
+  var candById = {}, candByGuid = {}, candByName = {}, i, k;
+  for (i = 0; i < cands.length; i++) {
+    candById[cands[i].id] = cands[i];
+    if (cands[i].guid) candByGuid[cands[i].guid.toLowerCase()] = cands[i];
+    var nl = cands[i].name.toLowerCase();
+    if (!candByName[nl]) candByName[nl] = cands[i];
+  }
+
+  var srcEls = [], srcConns = [], isExt = false;
+  if (BPMN_STATE.externalXml) {
+    var parsed = bpmnParseXmlJS(BPMN_STATE.externalXml);
+    srcEls = parsed.els;
+    srcConns = parsed.conns;
+    isExt = true;
+  } else {
+    for (k in OBJS) {
+      if (!OBJS.hasOwnProperty(k)) continue;
+      var ob = OBJS[k];
+      if (!ob || ob.type === 'Package' || ob.type === 'Note' || ob.type === 'Text' || ob.type === 'Boundary') continue;
+      if (/modellelementekatalog/i.test(String(ob.pkg || '')) && ob.st && String(ob.name).toLowerCase() === String(ob.st).toLowerCase()) continue;
+      srcEls.push({
+        id: String(ob.id), guid: String(ob.guid || ''), name: ob.name || '',
+        st: ob.st || '', type: ob.type || '', parentId: String(ob.parentId || ''),
+        classifier: String(ob.classifier || ''), tags: {}
+      });
+    }
+    for (i = 0; i < CONS.length; i++) {
+      srcConns.push({ source: String(CONS[i].a), target: String(CONS[i].b), st: CONS[i].st || CONS[i].type || '', name: CONS[i].name || '' });
+    }
+  }
+
+  var elById = {}, pinOwner = {}, poolsRaw = [], lanesRaw = [], poolIds = {}, laneIds = {};
+  for (i = 0; i < srcEls.length; i++) elById[srcEls[i].id] = srcEls[i];
+  for (i = 0; i < srcEls.length; i++) {
+    var e0 = srcEls[i];
+    if (e0.type === 'ActionPin' && e0.parentId && elById[e0.parentId]) pinOwner[e0.id] = e0.parentId;
+    if (e0.st === 'Pool') { poolsRaw.push(e0); poolIds[e0.id] = 1; }
+    else if (e0.st === 'Lane' || e0.type === 'ActivityPartition') { lanesRaw.push(e0); laneIds[e0.id] = 1; }
+  }
+
+  var flowSt = { StartEvent: 1, IntermediateEvent: 1, EndEvent: 1, Gateway: 1, OperationalActivityAction: 1, FunctionAction: 1, OperationalActivity: 1, Task: 1 };
+  var flowTp = { Event: 1, Decision: 1, MergeNode: 1, Action: 1, StateNode: 1 };
+  var flowRaw = [], flowIdSet = {};
+  for (i = 0; i < srcEls.length; i++) {
+    var ef = srcEls[i];
+    if (poolIds[ef.id] || laneIds[ef.id] || ef.type === 'ActionPin') continue;
+    if (flowSt[ef.st] || (flowTp[ef.type] && (laneIds[ef.parentId] || poolIds[ef.parentId]))) {
+      flowRaw.push(ef);
+      flowIdSet[ef.id] = 1;
+    }
+  }
+
+  var flowEdges = [], seenEk = {}, connFlow = {};
+  for (i = 0; i < srcConns.length; i++) {
+    var ce = srcConns[i];
+    var sid = pinOwner[ce.source] || ce.source, tid = pinOwner[ce.target] || ce.target;
+    if (sid === tid) continue;
+    if (!(flowIdSet[sid] || poolIds[sid] || laneIds[sid]) || !(flowIdSet[tid] || poolIds[tid] || laneIds[tid])) continue;
+    if (/Flow|Exchange/i.test(ce.st)) {
+      var ek = sid + '|' + tid + '|' + ce.st;
+      if (seenEk[ek]) continue;
+      seenEk[ek] = 1;
+      flowEdges.push({ source: sid, target: tid, st: ce.st, name: ce.name || '' });
+      connFlow[sid] = 1; connFlow[tid] = 1;
+    }
+  }
+
+  var keptFlow = [];
+  for (i = 0; i < flowRaw.length; i++) {
+    var kf = flowRaw[i];
+    if (laneIds[kf.parentId] || poolIds[kf.parentId] || connFlow[kf.id]) keptFlow.push(kf);
+  }
+
+  var poolMap = {}, laneMap = {};
+  for (i = 0; i < poolsRaw.length; i++) {
+    var pr0 = poolsRaw[i];
+    poolMap[pr0.id] = { id: pr0.id, name: pr0.name || 'Pool', guid: pr0.guid, mapped: resolveBpmnLaneTargetJS(pr0, cands, candById, candByGuid, candByName), lanes: [], directNodes: [] };
+  }
+  for (i = 0; i < lanesRaw.length; i++) {
+    var lr0 = lanesRaw[i];
+    var pid0 = poolMap[lr0.parentId] ? lr0.parentId : '';
+    var le0 = { id: lr0.id, name: lr0.name || 'Lane', guid: lr0.guid, poolId: pid0, mapped: resolveBpmnLaneTargetJS(lr0, cands, candById, candByGuid, candByName), nodes: [] };
+    laneMap[lr0.id] = le0;
+    if (pid0) poolMap[pid0].lanes.push(le0);
+  }
+  var orphanLanes = [];
+  for (k in laneMap) if (laneMap.hasOwnProperty(k) && !laneMap[k].poolId) orphanLanes.push(laneMap[k]);
+  if (orphanLanes.length) poolMap['_def_pool'] = { id: '_def_pool', name: 'Prozessbereich', guid: '', mapped: null, lanes: orphanLanes, directNodes: [] };
+
+  var unassigned = [];
+  for (i = 0; i < keptFlow.length; i++) {
+    var kn = keptFlow[i];
+    if (laneMap[kn.parentId]) laneMap[kn.parentId].nodes.push(kn);
+    else if (poolMap[kn.parentId]) poolMap[kn.parentId].directNodes.push(kn);
+    else unassigned.push(kn);
+  }
+  if (unassigned.length) {
+    var byAct = {};
+    for (i = 0; i < unassigned.length; i++) {
+      var parEl = elById[unassigned[i].parentId];
+      var albl = (parEl && parEl.name) ? parEl.name : 'Prozessfluss';
+      if (!byAct[albl]) byAct[albl] = [];
+      byAct[albl].push(unassigned[i]);
+    }
+    if (!poolMap['_auto_pool']) poolMap['_auto_pool'] = { id: '_auto_pool', name: 'Prozessaktivitäten (L4 / BPMN)', guid: '', mapped: null, lanes: [], directNodes: [] };
+    var aKeys = Object.keys(byAct).sort();
+    for (i = 0; i < aKeys.length; i++) {
+      var alid = '_lane_auto_' + i;
+      var fLane = { id: alid, name: aKeys[i], guid: '', classifier: '', tags: {} };
+      var lObj = { id: alid, name: aKeys[i], guid: '', poolId: '_auto_pool', mapped: resolveBpmnLaneTargetJS(fLane, cands, candById, candByGuid, candByName), nodes: byAct[aKeys[i]] };
+      laneMap[alid] = lObj;
+      poolMap['_auto_pool'].lanes.push(lObj);
+    }
+  }
+
+  var poolsOrdered = [];
+  for (k in poolMap) {
+    if (!poolMap.hasOwnProperty(k)) continue;
+    var pm0 = poolMap[k];
+    if (pm0.directNodes.length) {
+      pm0.lanes.unshift({ id: pm0.id + '_main', name: pm0.name, guid: pm0.guid, poolId: pm0.id, mapped: pm0.mapped, nodes: pm0.directNodes });
+    }
+    var hasC = false;
+    for (i = 0; i < pm0.lanes.length; i++) if (pm0.lanes[i].nodes.length) hasC = true;
+    for (i = 0; i < flowEdges.length; i++) if (flowEdges[i].source === pm0.id || flowEdges[i].target === pm0.id) hasC = true;
+    if (hasC) poolsOrdered.push(pm0);
+  }
+
+  if (focus && String(focus).trim()) {
+    var fq = String(focus).trim().toLowerCase();
+    var filteredPools = [];
+    for (i = 0; i < poolsOrdered.length; i++) {
+      var fp = poolsOrdered[i];
+      var hit = fp.name.toLowerCase().indexOf(fq) >= 0;
+      for (var li0 = 0; li0 < fp.lanes.length; li0++) {
+        if (fp.lanes[li0].name.toLowerCase().indexOf(fq) >= 0) hit = true;
+        for (var ni0 = 0; ni0 < fp.lanes[li0].nodes.length; ni0++) {
+          if (fp.lanes[li0].nodes[ni0].name.toLowerCase().indexOf(fq) >= 0) hit = true;
+        }
+      }
+      if (hit) filteredPools.push(fp);
+    }
+    if (filteredPools.length) poolsOrdered = filteredPools;
+  }
+
+  // Topologische Spalten (links -> rechts)
+  var placed = [], placedMap = {}, adj = {}, indeg = {};
+  for (i = 0; i < poolsOrdered.length; i++) {
+    for (var li = 0; li < poolsOrdered[i].lanes.length; li++) {
+      for (var ni = 0; ni < poolsOrdered[i].lanes[li].nodes.length; ni++) {
+        var pn = poolsOrdered[i].lanes[li].nodes[ni];
+        placed.push(pn); placedMap[pn.id] = pn; adj[pn.id] = []; indeg[pn.id] = 0;
+      }
+    }
+  }
+  for (i = 0; i < flowEdges.length; i++) {
+    var fe = flowEdges[i];
+    if (placedMap[fe.source] && placedMap[fe.target] && fe.source !== fe.target) {
+      adj[fe.source].push(fe.target);
+      indeg[fe.target]++;
+    }
+  }
+  var colOf = {}, q = [];
+  for (i = 0; i < placed.length; i++) {
+    if (indeg[placed[i].id] === 0) { colOf[placed[i].id] = 0; q.push(placed[i].id); }
+  }
+  var qh = 0;
+  while (qh < q.length) {
+    var u = q[qh++], nxt = adj[u] || [];
+    for (i = 0; i < nxt.length; i++) {
+      var v = nxt[i], cand = (colOf[u] || 0) + 1;
+      if ((colOf[v] == null || cand > colOf[v]) && cand <= 14) colOf[v] = cand;
+      indeg[v]--;
+      if (indeg[v] === 0) q.push(v);
+    }
+  }
+  for (i = 0; i < placed.length; i++) if (colOf[placed[i].id] == null) colOf[placed[i].id] = 0;
+
+  // Swimlane-Geometrie
+  var POOL_HDR_W = 42, LANE_HDR_W = 210, CONTENT_X0 = 36 + POOL_HDR_W + LANE_HDR_W + 34, COL_STEP = 232, ROW_STEP = 94;
+  var curY = 74, maxX = 1120, laidNodes = [], laneSummaries = [];
+  for (i = 0; i < poolsOrdered.length; i++) {
+    var po = poolsOrdered[i];
+    po.x = 36; po.y = curY;
+    if (!po.lanes.length) {
+      po.h = 84; po.w = 1040;
+      laidNodes.push({ id: po.id, name: po.name, st: 'Pool', x: po.x + POOL_HDR_W, y: po.y, w: po.w - POOL_HDR_W, h: po.h, shape: 'pool_blackbox' });
+      laneSummaries.push({ id: po.id, pool: po.name, name: po.name + ' (Pool)', nodesCount: 0, mapped: po.mapped });
+      curY += po.h + 26;
+      continue;
+    }
+    var ly = curY;
+    for (var lix = 0; lix < po.lanes.length; lix++) {
+      var la = po.lanes[lix], byCol = {}, maxR = 1;
+      for (var nix = 0; nix < la.nodes.length; nix++) {
+        var colI = colOf[la.nodes[nix].id] || 0;
+        if (!byCol[colI]) byCol[colI] = [];
+        byCol[colI].push(la.nodes[nix]);
+        if (byCol[colI].length > maxR) maxR = byCol[colI].length;
+      }
+      var lh = Math.max(122, maxR * ROW_STEP + 34);
+      la.x = po.x + POOL_HDR_W; la.y = ly; la.h = lh;
+      var colKeys = Object.keys(byCol).map(Number).sort(function (a, b) { return a - b; });
+      for (var cki = 0; cki < colKeys.length; cki++) {
+        var cList = byCol[colKeys[cki]];
+        for (var rix = 0; rix < cList.length; rix++) {
+          var nd = cList[rix], nw = 176, nh = 64, shape = 'Task';
+          if (nd.st === 'StartEvent' || nd.st === 'IntermediateEvent' || nd.st === 'EndEvent') { nw = 44; nh = 44; shape = nd.st; }
+          else if (nd.st === 'Gateway' || nd.type === 'Decision' || nd.type === 'MergeNode') { nw = 48; nh = 48; shape = 'Gateway'; }
+          var cx = CONTENT_X0 + colKeys[cki] * COL_STEP;
+          var cy = ly + 22 + rix * ROW_STEP + (64 - nh) / 2;
+          if (cx + nw + 70 > maxX) maxX = Math.round(cx + nw + 70);
+          laidNodes.push(Object.assign({}, nd, { x: cx, y: cy, w: nw, h: nh, shape: shape }));
+        }
+      }
+      laneSummaries.push({ id: la.id, pool: po.name, name: la.name, nodesCount: la.nodes.length, mapped: la.mapped });
+      ly += lh;
+    }
+    po.h = ly - curY;
+    curY = ly + 26;
+  }
+
+  var totalW = Math.max(1120, maxX);
+  for (i = 0; i < poolsOrdered.length; i++) {
+    poolsOrdered[i].w = totalW - 72;
+    for (var l2 = 0; l2 < poolsOrdered[i].lanes.length; l2++) poolsOrdered[i].lanes[l2].w = poolsOrdered[i].w - POOL_HDR_W;
+  }
+  var validIds = {};
+  for (i = 0; i < laidNodes.length; i++) {
+    if (laidNodes[i].shape === 'pool_blackbox') laidNodes[i].w = totalW - 72 - POOL_HDR_W;
+    validIds[laidNodes[i].id] = 1;
+  }
+  var keptEdges = [];
+  for (i = 0; i < flowEdges.length; i++) if (validIds[flowEdges[i].source] && validIds[flowEdges[i].target]) keptEdges.push(flowEdges[i]);
+  var mappedCnt = 0;
+  for (i = 0; i < laneSummaries.length; i++) if (laneSummaries[i].mapped) mappedCnt++;
+
+  return {
+    isExternal: isExt, sourceName: isExt ? BPMN_STATE.externalName : (MODELLNAME || 'Aktuelles Modell'),
+    width: totalW, height: Math.max(400, curY + 26),
+    pools: poolsOrdered, lanes: laneSummaries, candidates: cands,
+    nodes: laidNodes, edges: keptEdges,
+    stats: { pools: poolsOrdered.length, lanes: laneSummaries.length, mappedLanes: mappedCnt, nodes: laidNodes.length, edges: keptEdges.length }
+  };
+}
+
+function renderBpmnSwimlaneSVG(model) {
+  var w = model.width, h = model.height, pools = model.pools, nodes = model.nodes, edges = model.edges;
+  var nm = {}, i;
+  for (i = 0; i < nodes.length; i++) nm[nodes[i].id] = nodes[i];
+  var s = [];
+  s.push('<svg xmlns="http://www.w3.org/2000/svg" id="vv-svg-el" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" style="font-family:Segoe UI,system-ui,sans-serif;background:#FFFFFF;max-width:100%;height:auto;border:1px solid #CBD5E1;border-radius:8px">');
+  s.push('<defs>' +
+    '<marker id="bpmn-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker>' +
+    '<marker id="bpmn-msg-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.4"/></marker>' +
+    '<marker id="bpmn-msg-s" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="3.5" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.5"/></marker>' +
+    '</defs>');
+  s.push('<rect x="0" y="0" width="' + w + '" height="54" fill="#1E293B"/>');
+  s.push('<rect x="16" y="12" width="68" height="30" rx="5" fill="#0EA5E9" stroke="#0284C7" stroke-width="1.5"/>');
+  s.push('<text x="50" y="32" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="800">BPMN</text>');
+  s.push('<text x="96" y="28" fill="#F8FAFC" font-size="15" font-weight="700">Business Process &amp; Swimlanes — ' + esc(model.sourceName) + '</text>');
+  s.push('<text x="96" y="45" fill="#CBD5E1" font-size="11">' + model.stats.pools + ' Pools · ' + model.stats.lanes + ' Lanes (' + model.stats.mappedLanes + ' auf ADMBw-Architektur/Performer gemappt) · ' + model.stats.nodes + ' Schritte · ' + model.stats.edges + ' Flüsse</text>');
+
+  for (i = 0; i < pools.length; i++) {
+    var p = pools[i];
+    s.push('<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="6" fill="#F8FAFC" stroke="#475569" stroke-width="1.8"/>');
+    s.push('<rect x="' + p.x + '" y="' + p.y + '" width="42" height="' + p.h + '" rx="4" fill="#1E3A5F" stroke="#475569" stroke-width="1.2"/>');
+    s.push('<text x="' + (p.x + 26) + '" y="' + (p.y + p.h / 2).toFixed(1) + '" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="700" transform="rotate(-90 ' + (p.x + 26) + ' ' + (p.y + p.h / 2).toFixed(1) + ')">' + esc(String(p.name).slice(0, 26)) + '</text>');
+    if (!p.lanes.length) {
+      var bTxt = p.mapped ? ('→ «' + p.mapped.st + '» ' + p.mapped.name) : 'Externer Pool (Nachrichtenaustausch)';
+      s.push('<text x="' + (p.x + 64) + '" y="' + (p.y + 36) + '" fill="#0F172A" font-size="14" font-weight="700">' + esc(p.name) + '</text>');
+      if (p.mapped) {
+        s.push('<text x="' + (p.x + 64) + '" y="' + (p.y + 58) + '" fill="#0284C7" font-size="11.5" font-weight="700" style="cursor:pointer" onclick="openElement(\'' + esc(p.mapped.id) + '\')">' + esc(bTxt) + ' ↗</text>');
+      } else {
+        s.push('<text x="' + (p.x + 64) + '" y="' + (p.y + 58) + '" fill="#64748B" font-size="11.5">' + esc(bTxt) + '</text>');
+      }
+      continue;
+    }
+    for (var li = 0; li < p.lanes.length; li++) {
+      var l = p.lanes[li];
+      s.push('<rect x="' + l.x + '" y="' + l.y + '" width="' + l.w + '" height="' + l.h + '" fill="' + (li % 2 === 0 ? '#F0F7FD' : '#FFFFFF') + '" stroke="#94A3B8" stroke-width="1.2"/>');
+      s.push('<rect x="' + l.x + '" y="' + l.y + '" width="210" height="' + l.h + '" fill="#E2EEF8" stroke="#94A3B8" stroke-width="1.2"/>');
+      s.push('<text x="' + (l.x + 12) + '" y="' + (l.y + 28) + '" fill="#0F172A" font-size="12.5" font-weight="700">' + esc(String(l.name).slice(0, 26)) + '</text>');
+      if (l.mapped) {
+        var mc = vvColorsFor(l.mapped.st);
+        var mNm = l.mapped.name.length > 24 ? (l.mapped.name.slice(0, 23) + '…') : l.mapped.name;
+        s.push('<g style="cursor:pointer" onclick="openElement(\'' + esc(l.mapped.id) + '\')">' +
+          '<title>ADMBw-Mapping (' + esc(l.mapped.match) + '): «' + esc(l.mapped.st) + '» ' + esc(l.mapped.name) + ' — Klick öffnet Steckbrief</title>' +
+          '<rect x="' + (l.x + 10) + '" y="' + (l.y + 40) + '" width="190" height="48" rx="5" fill="' + mc[0] + '" stroke="' + mc[1] + '" stroke-width="1.4"/>' +
+          '<text x="' + (l.x + 18) + '" y="' + (l.y + 57) + '" fill="' + mc[2] + '" font-size="9.5" font-weight="700">«' + esc(l.mapped.st) + '»</text>' +
+          '<text x="' + (l.x + 18) + '" y="' + (l.y + 76) + '" fill="#0F172A" font-size="11" font-weight="700">' + esc(mNm) + '</text></g>');
+      } else {
+        s.push('<text x="' + (l.x + 12) + '" y="' + (l.y + 54) + '" fill="#64748B" font-size="10.5" font-style="italic">Oben auf Architektur mappen</text>');
+      }
+    }
+  }
+
+  for (i = 0; i < edges.length; i++) {
+    var e = edges[i], src = nm[e.source], tgt = nm[e.target];
+    if (!src || !tgt) continue;
+    var isMsg = /Message/i.test(e.st), isData = /Object|Exchange/i.test(e.st), pts, stAttr;
+    if (isMsg) {
+      var sxM = src.shape !== 'pool_blackbox' ? (src.x + src.w / 2) : (tgt.x + tgt.w / 2);
+      var txM = tgt.shape !== 'pool_blackbox' ? (tgt.x + tgt.w / 2) : (src.x + src.w / 2);
+      var syM = src.y < tgt.y ? (src.y + src.h) : src.y;
+      var tyM = src.y < tgt.y ? tgt.y : (tgt.y + tgt.h);
+      pts = [[sxM, syM], [sxM, (syM + tyM) / 2], [txM, (syM + tyM) / 2], [txM, tyM]];
+      stAttr = 'stroke="#0284C7" stroke-width="1.6" stroke-dasharray="6,4" marker-start="url(#bpmn-msg-s)" marker-end="url(#bpmn-msg-arr)"';
+    } else {
+      var dxC = (tgt.x + tgt.w / 2) - (src.x + src.w / 2);
+      var sx = dxC >= -10 ? (src.x + src.w) : src.x, sy = src.y + src.h / 2;
+      var tx = dxC >= -10 ? tgt.x : (tgt.x + tgt.w), ty = tgt.y + tgt.h / 2;
+      var mx = (sx + tx) / 2;
+      pts = Math.abs(sy - ty) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
+      stAttr = isData ? 'stroke="#64748B" stroke-width="1.3" stroke-dasharray="3,3" marker-end="url(#bpmn-arr)"' : 'stroke="#334155" stroke-width="1.7" marker-end="url(#bpmn-arr)"';
+    }
+    s.push('<path class="vv-edge" data-idx="' + i + '" data-src="' + esc(e.source) + '" data-tgt="' + esc(e.target) + '" d="' + vvOrthoPath(pts, 8) + '" fill="none" ' + stAttr + '><title>' + esc(src.name + ' —«' + e.st + '»→ ' + tgt.name) + '</title></path>');
+  }
+
+  for (i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    if (n.shape === 'pool_blackbox') continue;
+    var sn = n.name.length > 22 ? (n.name.slice(0, 21) + '…') : n.name;
+    var gO = '<g class="vv-node" data-id="' + esc(n.id) + '" data-x="' + n.x.toFixed(1) + '" data-y="' + n.y.toFixed(1) + '" data-w="' + n.w + '" data-h="' + n.h + '" transform="translate(' + n.x.toFixed(1) + ',' + n.y.toFixed(1) + ')" style="cursor:grab;user-select:none">' +
+      '<title>' + esc(n.name + ' («' + (n.st || n.shape) + '») — Ziehen: Verschieben · Klick: Steckbrief') + '</title>';
+    if (n.shape === 'StartEvent') {
+      s.push(gO + '<circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 2) + '" fill="#DCFCE7" stroke="#16A34A" stroke-width="2.4"/><text x="' + (n.w / 2) + '" y="' + (n.h + 15) + '" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else if (n.shape === 'IntermediateEvent') {
+      s.push(gO + '<circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 2) + '" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/><circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 6) + '" fill="none" stroke="#D97706" stroke-width="1.5"/><text x="' + (n.w / 2) + '" y="' + (n.h + 15) + '" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else if (n.shape === 'EndEvent') {
+      s.push(gO + '<circle cx="' + (n.w / 2) + '" cy="' + (n.h / 2) + '" r="' + (n.w / 2 - 2) + '" fill="#FEE2E2" stroke="#DC2626" stroke-width="4"/><text x="' + (n.w / 2) + '" y="' + (n.h + 15) + '" text-anchor="middle" fill="#1E293B" font-size="10.5" font-weight="600" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else if (n.shape === 'Gateway') {
+      var sym = /und|parallel/i.test(n.name + ' ' + ((n.tags && n.tags.bpmn_type) || '')) ? '+' : '×';
+      var cx = n.w / 2, cy = n.h / 2;
+      s.push(gO + '<polygon points="' + cx + ',2 ' + (n.w - 2) + ',' + cy + ' ' + cx + ',' + (n.h - 2) + ' 2,' + cy + '" fill="#FEF9C3" stroke="#CA8A04" stroke-width="2.2"/><text x="' + cx + '" y="' + (cy + 6) + '" text-anchor="middle" fill="#854D0E" font-size="18" font-weight="800" style="pointer-events:none">' + sym + '</text><text x="' + cx + '" y="' + (n.h + 14) + '" text-anchor="middle" fill="#475569" font-size="10" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    } else {
+      s.push(gO + '<rect x="0" y="0" width="' + n.w + '" height="' + n.h + '" rx="10" fill="#66B2E4" stroke="#2B7CB3" stroke-width="1.8"/><text x="10" y="18" fill="#082F49" font-size="9.5" font-weight="700" style="pointer-events:none">«' + esc(n.st || 'Task') + '»</text><text x="10" y="42" fill="#0F172A" font-size="12" font-weight="700" style="pointer-events:none">' + esc(sn) + '</text></g>');
+    }
+  }
+  if (!nodes.length && !pools.length) {
+    s.push('<text x="' + Math.round(w / 2) + '" y="' + Math.round(h / 2) + '" text-anchor="middle" fill="#64748B" font-size="14">Keine BPMN-Prozesse in diesem Modell — über „📥 .bpmn laden“ können Sie jede BPMN-2.0-Datei direkt anzeigen und Lanes auf das Modell mappen.</text>');
+  }
+  s.push('</svg>');
+  return s.join('');
+}
+
+function setBpmnLaneMapping(laneId, targetId) {
+  BPMN_STATE.manualMap[String(laneId)] = String(targetId || '');
+  openBpmnView({ focus: BPMN_STATE.focus });
+}
+
+function jumpFromBpmnLaneToImpact(targetName) {
+  showView('path');
+  setTimeout(function () {
+    var inp = el('imp-js-query');
+    if (inp) inp.value = targetName || '';
+    if (typeof runJsImpactAnalysis === 'function') runJsImpactAnalysis('impact');
+  }, 60);
+}
+
+function loadExternalBpmnFile(input) {
+  var f = input && input.files && input.files[0];
+  if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function () {
+    BPMN_STATE.externalXml = String(rd.result || '');
+    BPMN_STATE.externalName = f.name;
+    openBpmnView({ focus: '' });
+  };
+  rd.readAsText(f, 'utf-8');
+}
+
+function clearExternalBpmnFile() {
+  BPMN_STATE.externalXml = null;
+  BPMN_STATE.externalName = '';
+  openBpmnView({ focus: '' });
+}
+
+function openBpmnView(opts) {
+  var o = opts || {};
+  if (o.focus !== undefined) BPMN_STATE.focus = String(o.focus || '');
+  var model = buildBpmnModelJS(BPMN_STATE.focus);
+  var h = [];
+  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'grid\')">✨ Virtuelle Sichten</a> &nbsp;▸&nbsp; <b>BPMN</b></div>');
+  h.push('<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:6px 0 10px">');
+  h.push('<div><h2 style="margin:0">🔄 BPMN 2.0 Swimlanes &amp; OperationalArchitecture-Mapping</h2><span class="dim" style="font-size:12px">Zeigt BPMN-/L4-Prozesse aus dem Modell oder externen .bpmn-Dateien und verknüpft einzelne Lanes direkt mit OperationalArchitecture / OperationalPerformer</span></div>');
+  h.push('<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
+    '<input type="text" id="bpmn-focus" class="eh-q" style="width:170px;padding:4px 8px;font-size:12px" placeholder="Fokus (z. B. Raumschiff)" value="' + esc(BPMN_STATE.focus) + '" onkeydown="if(event.key===\'Enter\')openBpmnView({focus:this.value})">' +
+    '<label class="btn-sm" style="cursor:pointer">📥 .bpmn laden<input type="file" id="bpmn-file-in" accept=".bpmn,.xml" style="display:none" onchange="loadExternalBpmnFile(this)"></label>' +
+    (model.isExternal ? '<button type="button" class="btn-sm" onclick="clearExternalBpmnFile()">↩ Modell-Prozesse</button>' : '') +
+    '<button type="button" class="btn-sm" onclick="openBpmnView({focus:BPMN_STATE.focus})">↺ Layout zurücksetzen</button>' +
+    '<button type="button" class="btn-sm pri" onclick="downloadVirtualViewSVG(\'BPMN\')">⤓ SVG laden</button>' +
+  '</div></div>');
+
+  // Interaktive Lane -> OperationalArchitecture / Performer Mapping-Leiste
+  if (model.lanes.length) {
+    h.push('<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#F0F7FD;border-left:4px solid #0EA5E9">');
+    h.push('<div style="font-size:12.5px;font-weight:700;margin-bottom:6px;color:#0F172A">🔗 Lane-Mapping auf ADMBw-Architektur (OperationalArchitecture / Performer / Role):</div>');
+    h.push('<div style="display:flex;flex-wrap:wrap;gap:8px">');
+    for (var i = 0; i < model.lanes.length; i++) {
+      var la = model.lanes[i];
+      var curId = la.mapped ? la.mapped.id : '';
+      var optsHtml = '<option value="">— nicht gemappt —</option>';
+      for (var ci = 0; ci < model.candidates.length; ci++) {
+        var cd = model.candidates[ci];
+        optsHtml += '<option value="' + esc(cd.id) + '"' + (cd.id === curId ? ' selected' : '') + '>«' + esc(cd.st) + '» ' + esc(cd.name) + '</option>';
+      }
+      h.push('<div style="display:inline-flex;align-items:center;gap:6px;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;padding:5px 8px;font-size:12px">' +
+        '<b>' + esc(la.name) + '</b> → ' +
+        '<select style="font-size:12px;border:1px solid #CBD5E1;border-radius:5px;padding:2px 6px;max-width:250px" onchange="setBpmnLaneMapping(\'' + esc(la.id) + '\', this.value)">' + optsHtml + '</select>' +
+        (la.mapped ? ('<button type="button" class="btn-sm" style="padding:2px 6px;font-size:11px" onclick="openElement(\'' + esc(la.mapped.id) + '\')" title="Steckbrief öffnen">🔎</button>' +
+          '<button type="button" class="btn-sm" style="padding:2px 6px;font-size:11px" onclick="jumpFromBpmnLaneToImpact(\'' + esc(la.mapped.name) + '\')" title="Abhängigkeits-Impact dieser Architektur prüfen">🎯 Impact</button>') : '') +
+      '</div>');
+    }
+    h.push('</div></div>');
+  }
+
+  h.push('<div id="bpmn-canvas" style="overflow:auto">' + renderBpmnSwimlaneSVG(model) + '</div>');
+  h.push('<div class="dim" style="font-size:11.5px;margin-top:6px">Tipp: Prozessschritte per <b>Ziehen</b> frei verschieben zum Entzerren · <b>Klick</b> auf einen Schritt oder ein Lane-Badge öffnet den Steckbrief · <b>🎯 Impact</b> springt direkt in die Abhängigkeitsanalyse der gemappten Architektur.</div>');
+
+  el('vpbox').innerHTML = h.join('');
+  showView('vp', 'grid');
+  initVirtualViewDrag(el('vv-svg-el'));
 }
 
 function vvSourceRef(oid) {

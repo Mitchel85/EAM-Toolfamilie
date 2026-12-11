@@ -1978,6 +1978,8 @@ function buildModel() {
       pkg: pObj ? (pObj.shortPath || pObj.path) : '',
       pkgFull: pObj ? pObj.path : '',
       type: qcol(r, 'Object_Type'),
+      parentId: (qcol(r, 'ParentID') && Number(qcol(r, 'ParentID')) > 0) ? objKey(qcol(r, 'ParentID')) : '',
+      classifier: (qcol(r, 'Classifier') && Number(qcol(r, 'Classifier')) > 0) ? objKey(qcol(r, 'Classifier')) : '',
       m: MODEL_N
     };
     OBJS[oidV] = oItem;

@@ -2679,6 +2679,7 @@ summary { cursor: pointer; color: var(--muted); }
         <button type="button" class="vv-btn" data-vp="P2" style="padding:5px 10px;font-size:0.82rem;background:#EF7D00;color:#2B1400;border:2px solid #B55D00">P2</button>
         <button type="button" class="vv-btn" data-vp="R7" style="padding:5px 10px;font-size:0.82rem;background:#C8C8C8;color:#1E293B;border:2px solid #7F7F7F">R7</button>
         <button type="button" class="vv-btn" data-vp="A8" style="padding:5px 10px;font-size:0.82rem;background:#FFD618;color:#2E2400;border:2px solid #B89600">A8</button>
+        <button type="button" class="vv-btn" data-vp="BPMN" style="padding:5px 10px;font-size:0.82rem;background:#0EA5E9;color:#FFFFFF;border:2px solid #0284C7">BPMN</button>
       </div>
       <select id="vv-select" style="width:auto;margin:0;padding:5px 8px;font-size:0.84rem">
         <optgroup label="Concepts (Gruen)">
@@ -2705,6 +2706,7 @@ summary { cursor: pointer; color: var(--muted); }
           <option value="L4">L4 &ndash; Logical Activities</option>
           <option value="L7">L7 &ndash; Information Model</option>
           <option value="L8">L8 &ndash; Logical Constraints</option>
+          <option value="BPMN">BPMN &ndash; Business Process &amp; Swimlanes</option>
         </optgroup>
         <optgroup label="Physical Resource Specifications (Orange)">
           <option value="P1">P1 &ndash; Resource Types &amp; Service Provision</option>

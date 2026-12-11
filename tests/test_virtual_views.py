@@ -136,6 +136,40 @@ def test_virtual_view_zero_box_overlap_across_viewpoints() -> None:
                 assert not (overlap_x and overlap_y), f"Ueberlappung in {vp}: {a['name']} vs {b['name']}"
 
 
+def test_bpmn_swimlane_projection_and_operational_architecture_mapping() -> None:
+    """Prueft BPMN-Swimlanes aus QEA + .bpmn-XML inkl. Lane-Mapping auf OperationalArchitecture."""
+    assert virtual_views.parse_view_request("Zeig mir BPMN Swimlanes")["vp"] == "BPMN"
+
+    qea = CORE / "fixtures" / "Musterarchitektur_MASC.qea"
+    if qea.is_file():
+        v = virtual_views.project_virtual_view(qea, "BPMN")
+        assert v["viewpoint"] == "BPMN"
+        assert v["stats"]["pools"] >= 2
+        assert v["stats"]["lanes"] >= 3
+        assert v["stats"]["mapped_lanes"] >= 2
+        assert v["stats"]["nodes"] >= 10
+        assert v["stats"]["edges"] >= 10
+        # Explizites Mapping einer Lane auf eine OperationalArchitecture pruefen
+        oa = next((c for c in v["arch_candidates"] if c["stereotype"] == "OperationalArchitecture"), None)
+        assert oa is not None
+        first_lane = v["lanes"][0]
+        v_mapped = virtual_views.project_bpmn_view(qea, lane_mappings={first_lane["id"]: oa["id"]})
+        hit = next(l for l in v_mapped["lanes"] if l["id"] == first_lane["id"])
+        assert hit["mapped_target"]["stereotype"] == "OperationalArchitecture"
+        assert hit["mapped_target"]["name"] == oa["name"]
+        html_out = virtual_views.render_virtual_view_html(v_mapped)
+        assert "BPMN 2.0" in html_out
+        assert oa["name"] in html_out
+
+    bpmn_file = ROOT / "tests" / "bpmn" / "fixtures" / "bpmn-io-example.bpmn"
+    if bpmn_file.is_file():
+        vb = virtual_views.project_virtual_view(bpmn_file, "BPMN")
+        assert vb["stats"]["nodes"] >= 4
+        assert vb["stats"]["edges"] >= 3
+        svg = virtual_views.render_virtual_view_svg(vb)
+        assert "<svg " in svg and "BPMN" in svg
+
+
 def test_webui_open_and_virtual_view_endpoint(tmp_path: Path) -> None:
     ir_path = tmp_path / "demo.json"
     ir_path.write_text(json.dumps(_sample_ir(), ensure_ascii=False), encoding="utf-8")
