@@ -1169,11 +1169,11 @@ function renderModelStats(nPkg, nDiag, nObj, nCon) {
   var s = el('stats');
   if (!s) return;
   var stekaInfo = (typeof STEKA_STATS !== 'undefined' && STEKA_STATS && STEKA_STATS.total > 0)
-    ? ' &nbsp;·&nbsp; <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;padding:1px 7px;border-radius:6px;background:rgba(0,68,113,.07);border:1px solid var(--border)" title="An = kompletten StEKa-Katalog laden; Aus = nur im Modell genutzte StEKa-Elemente laden (Waisen &amp; rein StEKa-interne Verbunde ausgeblendet).">' +
+    ? ' &nbsp;·&nbsp; <label class="dim" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:11.5px" title="Normalerweise nicht nötig: Im Modell genutzte StEKa-Elemente sind bereits sichtbar. Anhaken lädt auch ungenutzte StEKa-Elemente.">' +
       '<input type="checkbox" id="steka-live-chk"' + (INCLUDE_UNUSED_STEKA ? ' checked' : '') + ' onchange="toggleIncludeUnusedSteka(this.checked)"> ' +
       (INCLUDE_UNUSED_STEKA
-        ? 'StEKa: <b>alle ' + fmt(STEKA_STATS.total) + '</b> geladen'
-        : 'StEKa: <b>' + fmt(STEKA_STATS.used) + '</b> genutzt (' + fmt(STEKA_STATS.hidden) + ' ausgeblendet)') +
+        ? 'StEKa komplett (' + fmt(STEKA_STATS.total) + ')'
+        : 'StEKa: ' + fmt(STEKA_STATS.used) + ' genutzt (' + fmt(STEKA_STATS.hidden) + ' ausgeblendet)') +
       '</label>'
     : '';
   s.innerHTML =

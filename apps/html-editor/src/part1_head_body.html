@@ -610,10 +610,10 @@
         <button type="button" class="upbtn one" onclick="pickFiles(false)">📄 Eine Architektur laden</button>
         <button type="button" class="upbtn many" onclick="pickFiles(true)">🗂️ Mehrere verschmelzen</button>
       </div>
-      <div style="margin:10px 0 4px;font-size:13px">
-        <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:5px 12px;border-radius:8px;background:rgba(0,68,113,.06);border:1px solid var(--border)" title="Standard (aus): Ungenutzte StEKa-Standardelemente (Waisen sowie nur innerhalb von StEKa vernetzte Elemente) werden ausgeblendet; im Modell genutzte StEKa-Elemente bleiben sichtbar.">
+      <div style="margin:8px 0 2px;font-size:12px" class="dim">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer" title="Standard (aus): Ungenutzte StEKa-Standardelemente (Waisen sowie nur innerhalb von StEKa vernetzte Elemente) werden ausgeblendet; im Modell genutzte StEKa-Elemente bleiben automatisch sichtbar.">
           <input type="checkbox" id="steka-show-chk" onchange="setIncludeUnusedSteka(this.checked)">
-          <span><b>StEKa komplett laden</b> <span class="dim" style="font-size:12px">(Standard: nur im Modell genutzte StEKa-Elemente)</span></span>
+          <span>StEKa komplett laden <em>(normalerweise nicht nötig — genutzte Standardelemente werden automatisch geladen)</em></span>
         </label>
       </div>
 
