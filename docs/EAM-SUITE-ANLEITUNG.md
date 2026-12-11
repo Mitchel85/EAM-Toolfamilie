@@ -24,7 +24,7 @@ Viele Sparx-EA-Architekturen enthalten ein Paket **`StEKa`** (Standardelementeka
 
 - **Sichtbar bleiben** alle `StEKa`-Elemente, die tatsächlich **im Modell genutzt** werden — über eine direkte Beziehung zu einem Modellelement außerhalb von `StEKa`, eine Platzierung auf einem Modell-Diagramm oder eine Referenz als `Classifier` / `Parent`.
 - **Automatisch ausgeblendet werden** sowohl reine `StEKa`-Waisen **als auch** `StEKa`-Elemente, die ausschließlich untereinander innerhalb von `StEKa` verbunden sind, aber keinen Bezug zum eigentlichen Modell haben.
-- **Ergebnis:** Explorer, Suche, Virtuelle Sichten, Abhängigkeitsanalyse, Graph und QS-Prüfung bleiben frei von Katalog-Ballast; die Kopfzeile zeigt transparent `StEKa: X genutzt (Y ausgeblendet)`. *(Öffnen Sie eine reine StEKa-Katalogdatei ohne Projektelemente, bleibt der Katalog vollständig sichtbar.)*
+- **Ergebnis:** Explorer, Suche, Virtuelle Sichten, Abhängigkeitsanalyse, Graph und QS-Prüfung bleiben frei von Katalog-Ballast. Über die Klickbox **„StEKa komplett laden“** (auf der Startseite oder direkt in der Modell-Kopfzeile `StEKa: X genutzt (Y ausgeblendet)`) können Sie jederzeit mit einem Klick umschalten, ob der komplette `StEKa`-Katalog geladen werden soll oder nicht. *(Öffnen Sie eine reine StEKa-Katalogdatei ohne Projektelemente, bleibt der Katalog automatisch vollständig sichtbar.)*
 
 ---
 

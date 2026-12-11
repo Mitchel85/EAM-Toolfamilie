@@ -1168,8 +1168,13 @@ function loadQea(buffer, name) {
 function renderModelStats(nPkg, nDiag, nObj, nCon) {
   var s = el('stats');
   if (!s) return;
-  var stekaInfo = (typeof STEKA_STATS !== 'undefined' && STEKA_STATS && STEKA_STATS.hidden > 0)
-    ? ' &nbsp;·&nbsp; <span class="dim" title="Ungenutzte StEKa-Standardelemente (Waisen sowie nur untereinander im StEKa verbundene Elemente ohne Modellbezug) wurden automatisch ausgeblendet. Im Modell vernetzte StEKa-Elemente bleiben sichtbar.">StEKa: <b>' + fmt(STEKA_STATS.used) + '</b> genutzt (' + fmt(STEKA_STATS.hidden) + ' ausgeblendet)</span>'
+  var stekaInfo = (typeof STEKA_STATS !== 'undefined' && STEKA_STATS && STEKA_STATS.total > 0)
+    ? ' &nbsp;·&nbsp; <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;padding:1px 7px;border-radius:6px;background:rgba(0,68,113,.07);border:1px solid var(--border)" title="An = kompletten StEKa-Katalog laden; Aus = nur im Modell genutzte StEKa-Elemente laden (Waisen &amp; rein StEKa-interne Verbunde ausgeblendet).">' +
+      '<input type="checkbox" id="steka-live-chk"' + (INCLUDE_UNUSED_STEKA ? ' checked' : '') + ' onchange="toggleIncludeUnusedSteka(this.checked)"> ' +
+      (INCLUDE_UNUSED_STEKA
+        ? 'StEKa: <b>alle ' + fmt(STEKA_STATS.total) + '</b> geladen'
+        : 'StEKa: <b>' + fmt(STEKA_STATS.used) + '</b> genutzt (' + fmt(STEKA_STATS.hidden) + ' ausgeblendet)') +
+      '</label>'
     : '';
   s.innerHTML =
     '<b>' + fmt(nPkg) + '</b> Pakete &nbsp;·&nbsp; ' +
@@ -2077,8 +2082,69 @@ function buildModel() {
    Reine StEKa-Waisen SOWIE StEKa-Elemente, die nur untereinander innerhalb von StEKa
    verbunden sind (ohne Verbindung zum eigentlichen Modell), werden ausgeblendet.
    Reine StEKa-Katalogdateien (0 Elemente außerhalb von StEKa) bleiben vollständig sichtbar. */
+var INCLUDE_UNUSED_STEKA = false;
 var STEKA_STATS = { total: 0, used: 0, hidden: 0, hiddenIds: {}, hiddenLocalIds: {}, hiddenPkgIds: {} };
 var STEKA_PKG_RE = /(?:^|[\s_\-\u2013\u2014/\\«»()])(?:steka|standard[- ]?elemente?[- ]?katalog)(?:$|[\s_\-\u2013\u2014/\\«»()])/i;
+
+function setIncludeUnusedSteka(flag) {
+  INCLUDE_UNUSED_STEKA = !!flag;
+  var c1 = el('steka-show-chk'); if (c1) c1.checked = INCLUDE_UNUSED_STEKA;
+  var c2 = el('steka-live-chk'); if (c2) c2.checked = INCLUDE_UNUSED_STEKA;
+}
+
+function toggleIncludeUnusedSteka(flag) {
+  setIncludeUnusedSteka(flag);
+  rebuildFromCurrentDbs();
+}
+
+function rebuildFromCurrentDbs() {
+  var savedDbs = MODEL_DBS || {};
+  var savedFiles = (MODEL_FILES || []).slice();
+  var savedSingleDb = MODEL_DB || DB;
+  if (!savedSingleDb && !savedFiles.length) return;
+
+  OBJS = {}; CONS = []; PKG = {}; PKG_ROOTS = []; PKG_OPEN = {};
+  DIAGS = []; DIAGMAP = {}; DIAGOBJ = {}; DIAGLINK = {}; OBJ_DIAGS = {}; TAGS = {};
+  MULTI_SRC = {}; MERGE_CANDS = []; MODEL_KEYMAP = {}; CONNMAP = {};
+  SEMNORM_CACHE = {}; SEM_IDX = null; SEM_SEQ = {};
+  G.built = false;
+
+  if (MULTI_MODE && savedFiles.length > 0) {
+    MODEL_N = 0;
+    for (var fi = 0; fi < savedFiles.length; fi++) {
+      var fn = savedFiles[fi].n;
+      MODEL_N = fn;
+      DB = savedDbs[fn];
+      if (DB) buildModel();
+    }
+    MODEL_DB = DB; MODEL_OBJS = OBJS; MODEL_PKG = PKG; MODEL_DIAGS = DIAGS; MODEL_TAGS = TAGS;
+  } else {
+    MODEL_N = 0;
+    DB = savedSingleDb;
+    MODEL_DB = DB; MODEL_OBJS = OBJS; MODEL_PKG = PKG; MODEL_DIAGS = DIAGS; MODEL_TAGS = TAGS;
+    buildModel();
+  }
+
+  var nObj = Object.keys(OBJS).length, nDiag = DIAGS.length, nPkg = Object.keys(PKG).length, nCon = CONS.length;
+  renderModelStats(nPkg, nDiag, nObj, nCon);
+  renderWarnbar();
+  computeStats();
+  renderQuickBar();
+  renderGrid();
+  renderDiagsCatalog();
+  PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false };
+  PATH_ADJ = null; PATH_COMP = null;
+  pathRenderTab();
+  var startPkg = PKG_ROOTS.length ? PKG_ROOTS[0].id : null;
+  if (startPkg != null) {
+    PKG_OPEN[startPkg] = true;
+    for (var j = 0; j < PKG_ROOTS[0].children.length; j++) PKG_OPEN[PKG_ROOTS[0].children[j].id] = true;
+  }
+  renderPkgTree();
+  if (startPkg != null && el('view-explorer') && el('view-explorer').style.display !== 'none') openPackage(startPkg, true);
+  if (typeof EDIT !== 'undefined' && EDIT.hubRender) { try { EDIT.hubRender(); } catch (eH) { } }
+  toast(INCLUDE_UNUSED_STEKA ? 'StEKa komplett geladen (' + fmt(STEKA_STATS.total) + ' Standardelemente).' : 'Ungenutzte StEKa ausgeblendet (' + fmt(STEKA_STATS.used) + ' genutzt, ' + fmt(STEKA_STATS.hidden) + ' ausgeblendet).');
+}
 
 function isStekaPkgName(nm) {
   return STEKA_PKG_RE.test(String(nm || '').trim());
@@ -2166,6 +2232,12 @@ function applyStekaFilter() {
       if (OBJS[k] && OBJS[k].localId != null) hiddenLocalIds[String(OBJS[k].localId)] = true;
       hiddenCount++;
     }
+  }
+
+  /* Klickbox "StEKa komplett laden" aktiv: Statistik merken, aber nichts ausblenden */
+  if (INCLUDE_UNUSED_STEKA) {
+    STEKA_STATS = { total: stekaCount, used: usedCount, hidden: 0, hiddenIds: {}, hiddenLocalIds: {}, hiddenPkgIds: {} };
+    return;
   }
 
   /* Schatten-Package-/Boundary-Objekte innerhalb von StEKa ebenfalls ausblenden */
