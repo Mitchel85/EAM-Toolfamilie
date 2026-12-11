@@ -8,6 +8,12 @@ name: seite
 # nur das fertige `dist/` veröffentlichen. Schlägt eine Prüfung fehl, bleibt
 # die zuletzt veröffentlichte Seite stehen.
 #
+# Wichtig: `upload-pages-artifact` und `deploy-pages` laufen in ZWEI Jobs.
+# Laufen sie im selben Job, fragt `deploy-pages` die Artefakt-API wenige
+# Millisekunden nach dem Upload ab — die Liste ist dann noch nicht
+# aktualisiert und der Lauf scheitert mit „No artifacts named github-pages".
+# Getrennte Jobs erzwingen einen neuen Runner und damit genug Zeit.
+#
 # Ergebnis: https://mitchel85.github.io/EAM-Toolfamilie/
 
 on:
@@ -27,15 +33,12 @@ jobs:
   bauen:
     uses: ./.github/workflows/_build.yml
 
-  veroeffentlichen:
+  seitengeruest:
     needs: bauen
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       # Der Veröffentlichungs-Job startet ohne Arbeitskopie: er bekommt nur das
       # Artefakt `dist`. Für die amtliche MDG (packages/rules) braucht er das
@@ -122,6 +125,18 @@ jobs:
         with:
           path: seite
 
+  veroeffentlichen:
+    # Eigener Job: deploy-pages startet auf einem frischen Runner und sieht
+    # das gerade hochgeladene Artefakt zuverlässig in der Artefakt-API.
+    needs: seitengeruest
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Veröffentlichen
         id: deploy
         uses: actions/deploy-pages@v4
