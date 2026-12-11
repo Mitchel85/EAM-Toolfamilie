@@ -1211,7 +1211,8 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
 
         d_str = _ortho_path(pts, radius=8.0)
         parts.append(
-            f'<path d="{d_str}" fill="none" stroke="{stroke_c}" stroke-width="{sw}"{dash_a} '
+            f'<path class="vv-edge" data-idx="{idx}" data-src="{html.escape(e["source"])}" data-tgt="{html.escape(e["target"])}" '
+            f'd="{d_str}" fill="none" stroke="{stroke_c}" stroke-width="{sw}"{dash_a} '
             f'marker-end="{mk}" opacity="0.92"><title>{tip}</title></path>'
         )
 
@@ -1226,15 +1227,17 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
             ):
                 placed_labels.append(cand)
                 label_svg_parts.append(
-                    f'<rect x="{cand[0]:.1f}" y="{cand[1]:.1f}" width="{lw:.1f}" height="{lh:.1f}" rx="3" '
+                    f'<g class="vv-elbl" data-idx="{idx}" data-src="{html.escape(e["source"])}" data-tgt="{html.escape(e["target"])}" '
+                    f'transform="translate({lx:.1f},{ly:.1f})" style="pointer-events:none">'
+                    f'<rect x="{-lw / 2:.1f}" y="{-lh / 2:.1f}" width="{lw:.1f}" height="{lh:.1f}" rx="3" '
                     'fill="#ffffff" fill-opacity="0.94" stroke="#e2e8f0" stroke-width="0.8"/>'
-                    f'<text x="{lx:.1f}" y="{ly + 3.2:.1f}" text-anchor="middle" fill="#334155" '
-                    f'font-size="9.5" font-weight="600">{html.escape(short_lbl)}</text>'
+                    f'<text x="0" y="3.2" text-anchor="middle" fill="#334155" '
+                    f'font-size="9.5" font-weight="600">{html.escape(short_lbl)}</text></g>'
                 )
 
     parts.extend(label_svg_parts)
 
-    # Knoten in exakten ADMBw-/Model-Wizard-Farben
+    # Knoten in exakten ADMBw-/Model-Wizard-Farben (frei verschiebbar per Drag & Drop)
     for n in nodes:
         bg, border, accent = colors_for_element(n.get("stereotype", ""), n.get("perspective"))
         dash = ' stroke-dasharray="6,3"' if n.get("is_orphan") else ""
@@ -1254,12 +1257,14 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
         title_col = "#ffffff" if bg.upper() == "#9370DB" else "#111827"
         sub_col = "#f1f5f9" if bg.upper() == "#9370DB" else "#1f2937"
         parts.append(
-            f'<g class="vv-node" data-id="{html.escape(n["id"])}" style="cursor:pointer">'
-            f'<rect x="{x}" y="{y}" width="{nw}" height="{nh}" rx="4" fill="{bg}" '
+            f'<g class="vv-node" data-id="{html.escape(n["id"])}" data-x="{x}" data-y="{y}" data-w="{nw}" data-h="{nh}" '
+            f'transform="translate({x},{y})" style="cursor:grab;user-select:none">'
+            f'<title>{html.escape(raw_name)} ({stereo}) — Ziehen: Verschieben · Klick: Details</title>'
+            f'<rect x="0" y="0" width="{nw}" height="{nh}" rx="4" fill="{bg}" '
             f'stroke="{stroke_col}" stroke-width="{stroke_w}"{dash} filter="url(#sh)"/>'
-            f'<text x="{x + 10}" y="{y + 18}" fill="{accent}" font-size="10.5" font-weight="700">{stereo}{html.escape(qs_txt)}</text>'
-            f'<text x="{x + 10}" y="{y + 41}" fill="{title_col}" font-size="13" font-weight="700">{short_name}</text>'
-            f'<text x="{x + 10}" y="{y + 64}" fill="{sub_col}" font-size="10" opacity="0.82">Beleg: {ref_txt}</text>'
+            f'<text x="10" y="18" fill="{accent}" font-size="10.5" font-weight="700" style="pointer-events:none">{stereo}{html.escape(qs_txt)}</text>'
+            f'<text x="10" y="41" fill="{title_col}" font-size="13" font-weight="700" style="pointer-events:none">{short_name}</text>'
+            f'<text x="10" y="64" fill="{sub_col}" font-size="10" opacity="0.82" style="pointer-events:none">Beleg: {ref_txt}</text>'
             "</g>"
         )
 
@@ -1273,7 +1278,7 @@ def render_virtual_view_svg(view: Mapping[str, Any]) -> str:
 
 
 def render_virtual_view_html(view: Mapping[str, Any]) -> str:
-    """Interaktive, selbsttragende HTML-Ansicht einer virtuellen ADMBw-Sicht."""
+    """Interaktive, selbsttragende HTML-Ansicht einer virtuellen ADMBw-Sicht (inkl. Drag & Drop zum Entzerren)."""
     svg = render_virtual_view_svg(view)
     data_json = json.dumps(view, ensure_ascii=False).replace("</", "<\\/")
     title = html.escape(f"{view.get('viewpoint', '')} — {view.get('title', '')}")
@@ -1281,34 +1286,151 @@ def render_virtual_view_html(view: Mapping[str, Any]) -> str:
 <html lang="de"><head><meta charset="utf-8"><title>{title}</title>
 <style>
 body{{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;flex-direction:column;height:100vh}}
+.bar{{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;background:#f1f5f9;border-bottom:1px solid #cbd5e1;font-size:12px;color:#475569}}
+.bar button{{padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer}}
+.bar button:hover{{background:#e2e8f0}}
 .wrap{{display:flex;flex:1;overflow:hidden}}
 .canvas{{flex:1;overflow:auto;padding:12px}}
 .side{{width:320px;border-left:1px solid #cbd5e1;background:#fff;padding:14px;overflow:auto;font-size:13px}}
 .badge{{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:#e2e8f0;margin-right:4px}}
 .warn{{background:#fef3c7;color:#92400e}}
 </style></head><body>
+<div class="bar">
+  <span>Elemente per <b>Ziehen</b> frei verschieben zum Entzerren · <b>Klick</b> öffnet Details rechts</span>
+  <button type="button" id="vv-reset">↺ Layout zurücksetzen</button>
+</div>
 <div class="wrap">
-  <div class="canvas">{svg}</div>
+  <div class="canvas" id="canvas">{svg}</div>
   <aside class="side" id="side"><h3>Element-Details</h3><p style="color:#64748b">Klicke auf ein Element in der Sicht, um Stereotyp, Paket, Notiz, Beziehungen und Quellbeleg (<code>source_ref</code>) zu pruefen.</p></aside>
 </div>
 <script>
 const V = {data_json};
 const byId = Object.fromEntries((V.nodes||[]).map(n => [n.id, n]));
-document.querySelectorAll('.vv-node').forEach(g => {{
-  g.addEventListener('click', () => {{
-    const n = byId[g.dataset.id]; if (!n) return;
-    const rels = (V.edges||[]).filter(e => e.source === n.id || e.target === n.id).map(e => {{
-      const s = byId[e.source]?.name || e.source, t = byId[e.target]?.name || e.target;
-      return `<li><b>${{s}}</b> —«${{e.stereotype}}»→ <b>${{t}}</b></li>`;
-    }}).join('') || '<li><i>Keine Kanten in dieser Sicht</i></li>';
-    document.getElementById('side').innerHTML =
-      `<h3 style="margin-top:0">${{n.name}}</h3>` +
-      `<div><span class="badge">«${{n.stereotype || n.ea_type}}»</span>` +
-      (n.is_orphan ? `<span class="badge warn">Waise</span>` : '') + `</div>` +
-      `<p><b>Perspektive:</b> ${{n.perspective}}<br><b>Paket:</b> <code>${{n.package || '-'}}</code><br>` +
-      `<b>Quellbeleg:</b> <code>${{n.source_ref || 'ohne Beleg'}}</code></p>` +
-      `<p><b>Notiz:</b><br>${{(n.notes || '—').replace(/</g,'&lt;')}}</p>` +
-      `<h4>Beziehungen in Sicht ${{V.viewpoint}}</h4><ul style="padding-left:18px">${{rels}}</ul>`;
+const initSvgMarkup = document.getElementById('canvas').innerHTML;
+
+function showDetails(id) {{
+  const n = byId[id]; if (!n) return;
+  const rels = (V.edges||[]).filter(e => e.source === n.id || e.target === n.id).map(e => {{
+    const s = byId[e.source]?.name || e.source, t = byId[e.target]?.name || e.target;
+    return `<li><b>${{s}}</b> —«${{e.stereotype}}»→ <b>${{t}}</b></li>`;
+  }}).join('') || '<li><i>Keine Kanten in dieser Sicht</i></li>';
+  document.getElementById('side').innerHTML =
+    `<h3 style="margin-top:0">${{n.name}}</h3>` +
+    `<div><span class="badge">«${{n.stereotype || n.ea_type}}»</span>` +
+    (n.is_orphan ? `<span class="badge warn">Waise</span>` : '') + `</div>` +
+    `<p><b>Perspektive:</b> ${{n.perspective}}<br><b>Paket:</b> <code>${{n.package || '-'}}</code><br>` +
+    `<b>Quellbeleg:</b> <code>${{n.source_ref || 'ohne Beleg'}}</code></p>` +
+    `<p><b>Notiz:</b><br>${{(n.notes || '—').replace(/</g,'&lt;')}}</p>` +
+    `<h4>Beziehungen in Sicht ${{V.viewpoint}}</h4><ul style="padding-left:18px">${{rels}}</ul>`;
+}}
+
+function orthoPath(pts, r0 = 8) {{
+  const clean = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {{
+    if (Math.abs(pts[i][0] - clean[clean.length - 1][0]) > 0.5 || Math.abs(pts[i][1] - clean[clean.length - 1][1]) > 0.5) clean.push(pts[i]);
+  }}
+  if (clean.length <= 2) return `M ${{clean[0][0].toFixed(1)}} ${{clean[0][1].toFixed(1)}} L ${{clean[clean.length-1][0].toFixed(1)}} ${{clean[clean.length-1][1].toFixed(1)}}`;
+  const d = [`M ${{clean[0][0].toFixed(1)}} ${{clean[0][1].toFixed(1)}}`];
+  for (let i = 1; i < clean.length - 1; i++) {{
+    const p0 = clean[i - 1], p1 = clean[i], p2 = clean[i + 1];
+    const v1x = p1[0] - p0[0], v1y = p1[1] - p0[1], v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+    const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+    if (l1 < 1 || l2 < 1) {{ d.push(`L ${{p1[0].toFixed(1)}} ${{p1[1].toFixed(1)}}`); continue; }}
+    const r = Math.min(r0, l1 * 0.45, l2 * 0.45);
+    const ax = p1[0] - (v1x / l1) * r, ay = p1[1] - (v1y / l1) * r;
+    const bx = p1[0] + (v2x / l2) * r, by = p1[1] + (v2y / l2) * r;
+    d.push(`L ${{ax.toFixed(1)}} ${{ay.toFixed(1)}} Q ${{p1[0].toFixed(1)}} ${{p1[1].toFixed(1)}} ${{bx.toFixed(1)}} ${{by.toFixed(1)}}`);
+  }}
+  d.push(`L ${{clean[clean.length-1][0].toFixed(1)}} ${{clean[clean.length-1][1].toFixed(1)}}`);
+  return d.join(' ');
+}}
+
+function bindDrag() {{
+  const svg = document.querySelector('#canvas svg');
+  if (!svg) return;
+  const state = {{}};
+  svg.querySelectorAll('g.vv-node').forEach(g => {{
+    state[g.dataset.id] = {{
+      el: g,
+      x: parseFloat(g.dataset.x) || 0,
+      y: parseFloat(g.dataset.y) || 0,
+      w: parseFloat(g.dataset.w) || 236,
+      h: parseFloat(g.dataset.h) || 78,
+    }};
   }});
+  const edges = Array.from(svg.querySelectorAll('path.vv-edge'));
+  const lblByIdx = Object.fromEntries(Array.from(svg.querySelectorAll('g.vv-elbl')).map(g => [g.dataset.idx, g]));
+
+  function reroute(nid) {{
+    for (const p of edges) {{
+      if (p.dataset.src !== nid && p.dataset.tgt !== nid) continue;
+      const a = state[p.dataset.src], b = state[p.dataset.tgt];
+      if (!a || !b) continue;
+      const dxC = (b.x + b.w / 2) - (a.x + a.w / 2), dyC = (b.y + b.h / 2) - (a.y + a.h / 2);
+      let sx, sy, tx, ty, pts, lx, ly;
+      if (Math.abs(dxC) >= Math.abs(dyC) * 0.75) {{
+        if (dxC >= 0) {{ sx = a.x + a.w; sy = a.y + a.h / 2; tx = b.x; ty = b.y + b.h / 2; }}
+        else {{ sx = a.x; sy = a.y + a.h / 2; tx = b.x + b.w; ty = b.y + b.h / 2; }}
+        const mx = (sx + tx) / 2;
+        pts = Math.abs(sy - ty) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
+        lx = mx; ly = (sy + ty) / 2;
+      }} else {{
+        if (dyC >= 0) {{ sx = a.x + a.w / 2; sy = a.y + a.h; tx = b.x + b.w / 2; ty = b.y; }}
+        else {{ sx = a.x + a.w / 2; sy = a.y; tx = b.x + b.w / 2; ty = b.y + b.h; }}
+        const my = (sy + ty) / 2;
+        pts = Math.abs(sx - tx) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [sx, my], [tx, my], [tx, ty]];
+        lx = (sx + tx) / 2; ly = my;
+      }}
+      p.setAttribute('d', orthoPath(pts, 8));
+      const lbl = lblByIdx[p.dataset.idx];
+      if (lbl) lbl.setAttribute('transform', `translate(${{lx.toFixed(1)}},${{ly.toFixed(1)}})`);
+    }}
+  }}
+
+  function svgPt(ev) {{
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const ctm = svg.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : {{ x: ev.clientX, y: ev.clientY }};
+  }}
+
+  let active = null;
+  svg.addEventListener('pointerdown', ev => {{
+    const g = ev.target.closest('g.vv-node');
+    if (!g) return;
+    ev.preventDefault();
+    const st = state[g.dataset.id]; if (!st) return;
+    const p0 = svgPt(ev);
+    active = {{ id: g.dataset.id, st, sx: p0.x, sy: p0.y, ox: st.x, oy: st.y, moved: false }};
+    g.style.cursor = 'grabbing';
+    svg.appendChild(g);
+    try {{ svg.setPointerCapture(ev.pointerId); }} catch (_) {{}}
+  }});
+  svg.addEventListener('pointermove', ev => {{
+    if (!active) return;
+    const p1 = svgPt(ev);
+    const dx = p1.x - active.sx, dy = p1.y - active.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 4) active.moved = true;
+    const nx = Math.max(8, active.ox + dx), ny = Math.max(60, active.oy + dy);
+    active.st.x = nx; active.st.y = ny;
+    active.st.el.setAttribute('transform', `translate(${{nx.toFixed(1)}},${{ny.toFixed(1)}})`);
+    active.st.el.dataset.x = nx.toFixed(1);
+    active.st.el.dataset.y = ny.toFixed(1);
+    reroute(active.id);
+  }});
+  const endDrag = ev => {{
+    if (!active) return;
+    const cur = active; active = null;
+    cur.st.el.style.cursor = 'grab';
+    try {{ if (ev && ev.pointerId != null) svg.releasePointerCapture(ev.pointerId); }} catch (_) {{}}
+    if (!cur.moved) showDetails(cur.id);
+  }};
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+}}
+
+bindDrag();
+document.getElementById('vv-reset').addEventListener('click', () => {{
+  document.getElementById('canvas').innerHTML = initSvgMarkup;
+  bindDrag();
 }});
 </script></body></html>"""

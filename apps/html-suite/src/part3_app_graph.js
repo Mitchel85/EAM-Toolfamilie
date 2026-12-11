@@ -658,7 +658,7 @@ function renderVirtualViewSVG(view) {
       lx = (sx + tx) / 2; ly = cy; scCol = '#94A3B8'; dashAttr = ' stroke-dasharray="5,3"'; mk = 'url(#vv-arr-m)'; sw = '1.25';
     }
     var tip = esc(srcE.name + ' —«' + e.st + '»→ ' + tgtE.name);
-    s.push('<path d="' + vvOrthoPath(pts, 8) + '" fill="none" stroke="' + scCol + '" stroke-width="' + sw + '"' + dashAttr + ' marker-end="' + mk + '" opacity="0.92"><title>' + tip + '</title></path>');
+    s.push('<path class="vv-edge" data-idx="' + ei + '" data-src="' + esc(e.source) + '" data-tgt="' + esc(e.target) + '" d="' + vvOrthoPath(pts, 8) + '" fill="none" stroke="' + scCol + '" stroke-width="' + sw + '"' + dashAttr + ' marker-end="' + mk + '" opacity="0.92"><title>' + tip + '</title></path>');
 
     if (kind !== 'long_span' && e.st) {
       var rawLbl = '«' + e.st + '»';
@@ -671,8 +671,10 @@ function renderVirtualViewSVG(view) {
       if (!collides) {
         placedLabels.push(candBox);
         labelParts.push(
-          '<rect x="' + candBox[0].toFixed(1) + '" y="' + candBox[1].toFixed(1) + '" width="' + lw.toFixed(1) + '" height="' + lh.toFixed(1) + '" rx="3" fill="#FFFFFF" fill-opacity="0.94" stroke="#E2E8F0" stroke-width="0.8"/>' +
-          '<text x="' + lx.toFixed(1) + '" y="' + (ly + 3.2).toFixed(1) + '" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">' + esc(shortLbl) + '</text>'
+          '<g class="vv-elbl" data-idx="' + ei + '" data-src="' + esc(e.source) + '" data-tgt="' + esc(e.target) + '" transform="translate(' + lx.toFixed(1) + ',' + ly.toFixed(1) + ')" style="pointer-events:none">' +
+          '<rect x="' + (-lw / 2).toFixed(1) + '" y="' + (-lh / 2).toFixed(1) + '" width="' + lw.toFixed(1) + '" height="' + lh.toFixed(1) + '" rx="3" fill="#FFFFFF" fill-opacity="0.94" stroke="#E2E8F0" stroke-width="0.8"/>' +
+          '<text x="0" y="3.2" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">' + esc(shortLbl) + '</text>' +
+          '</g>'
         );
       }
     }
@@ -693,12 +695,12 @@ function renderVirtualViewSVG(view) {
     var flagTxt = flags.length ? (' · ' + flags.join(' · ')) : '';
     var titleCol = (col[0] === '#9370DB') ? '#FFFFFF' : '#111827';
     var subCol = (col[0] === '#9370DB') ? '#F1F5F9' : '#1F2937';
-    s.push('<g style="cursor:pointer" onclick="openElement(\'' + esc(n.id) + '\')">' +
-      '<title>' + esc(n.name + ' («' + n.st + '»)\nPaket: ' + n.pkg + '\nBeleg: ' + refTxt) + '</title>' +
-      '<rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="4" fill="' + col[0] + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '"' + dash + '/>' +
-      '<text x="' + (n.x + 10) + '" y="' + (n.y + 18) + '" fill="' + col[2] + '" font-size="10.5" font-weight="700">«' + esc(n.st) + '»' + esc(flagTxt) + '</text>' +
-      '<text x="' + (n.x + 10) + '" y="' + (n.y + 41) + '" fill="' + titleCol + '" font-size="13" font-weight="700">' + esc(shortName) + '</text>' +
-      '<text x="' + (n.x + 10) + '" y="' + (n.y + 62) + '" fill="' + subCol + '" font-size="10" opacity="0.82">Beleg: ' + esc(refTxt.slice(0, 32)) + '</text>' +
+    s.push('<g class="vv-node" data-id="' + esc(n.id) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-w="' + n.w + '" data-h="' + n.h + '" transform="translate(' + n.x + ',' + n.y + ')" style="cursor:grab;user-select:none">' +
+      '<title>' + esc(n.name + ' («' + n.st + '»)\nPaket: ' + n.pkg + '\nBeleg: ' + refTxt + '\nZiehen: Verschieben · Klick: Steckbrief') + '</title>' +
+      '<rect x="0" y="0" width="' + n.w + '" height="' + n.h + '" rx="4" fill="' + col[0] + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '"' + dash + '/>' +
+      '<text x="10" y="18" fill="' + col[2] + '" font-size="10.5" font-weight="700" style="pointer-events:none">«' + esc(n.st) + '»' + esc(flagTxt) + '</text>' +
+      '<text x="10" y="41" fill="' + titleCol + '" font-size="13" font-weight="700" style="pointer-events:none">' + esc(shortName) + '</text>' +
+      '<text x="10" y="62" fill="' + subCol + '" font-size="10" opacity="0.82" style="pointer-events:none">Beleg: ' + esc(refTxt.slice(0, 32)) + '</text>' +
       '</g>');
   }
   if (!nodes.length) {
@@ -706,6 +708,116 @@ function renderVirtualViewSVG(view) {
   }
   s.push('</svg>');
   return s.join('');
+}
+
+function initVirtualViewDrag(svgEl) {
+  if (!svgEl) return;
+  var nodeState = {};
+  var gNodes = svgEl.querySelectorAll('g.vv-node');
+  var i;
+  for (i = 0; i < gNodes.length; i++) {
+    var gn = gNodes[i];
+    nodeState[gn.getAttribute('data-id')] = {
+      el: gn,
+      x: parseFloat(gn.getAttribute('data-x')) || 0,
+      y: parseFloat(gn.getAttribute('data-y')) || 0,
+      w: parseFloat(gn.getAttribute('data-w')) || 232,
+      h: parseFloat(gn.getAttribute('data-h')) || 76
+    };
+  }
+  var pathEls = svgEl.querySelectorAll('path.vv-edge');
+  var lblByIdx = {};
+  var lblEls = svgEl.querySelectorAll('g.vv-elbl');
+  for (i = 0; i < lblEls.length; i++) lblByIdx[lblEls[i].getAttribute('data-idx')] = lblEls[i];
+
+  function rerouteEdgesFor(nid) {
+    for (var ei = 0; ei < pathEls.length; ei++) {
+      var p = pathEls[ei];
+      var sid = p.getAttribute('data-src'), tid = p.getAttribute('data-tgt');
+      if (sid !== nid && tid !== nid) continue;
+      var a = nodeState[sid], b = nodeState[tid];
+      if (!a || !b) continue;
+      var sx, sy, tx, ty, pts, lx, ly;
+      var dxC = (b.x + b.w / 2) - (a.x + a.w / 2);
+      var dyC = (b.y + b.h / 2) - (a.y + a.h / 2);
+      if (Math.abs(dxC) >= Math.abs(dyC) * 0.75) {
+        if (dxC >= 0) {
+          sx = a.x + a.w; sy = a.y + a.h / 2;
+          tx = b.x; ty = b.y + b.h / 2;
+        } else {
+          sx = a.x; sy = a.y + a.h / 2;
+          tx = b.x + b.w; ty = b.y + b.h / 2;
+        }
+        var mx = (sx + tx) / 2;
+        pts = Math.abs(sy - ty) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
+        lx = mx; ly = (sy + ty) / 2;
+      } else {
+        if (dyC >= 0) {
+          sx = a.x + a.w / 2; sy = a.y + a.h;
+          tx = b.x + b.w / 2; ty = b.y;
+        } else {
+          sx = a.x + a.w / 2; sy = a.y;
+          tx = b.x + b.w / 2; ty = b.y + b.h;
+        }
+        var my = (sy + ty) / 2;
+        pts = Math.abs(sx - tx) < 4 ? [[sx, sy], [tx, ty]] : [[sx, sy], [sx, my], [tx, my], [tx, ty]];
+        lx = (sx + tx) / 2; ly = my;
+      }
+      p.setAttribute('d', vvOrthoPath(pts, 8));
+      var lbl = lblByIdx[p.getAttribute('data-idx')];
+      if (lbl) lbl.setAttribute('transform', 'translate(' + lx.toFixed(1) + ',' + ly.toFixed(1) + ')');
+    }
+  }
+
+  function svgPoint(ev) {
+    var pt = svgEl.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    var ctm = svgEl.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: ev.clientX, y: ev.clientY };
+  }
+
+  var active = null;
+  svgEl.addEventListener('pointerdown', function (ev) {
+    var g = ev.target && ev.target.closest ? ev.target.closest('g.vv-node') : null;
+    if (!g) return;
+    ev.preventDefault();
+    var id = g.getAttribute('data-id'), st = nodeState[id];
+    if (!st) return;
+    var p0 = svgPoint(ev);
+    active = { id: id, st: st, sx: p0.x, sy: p0.y, ox: st.x, oy: st.y, moved: false };
+    g.style.cursor = 'grabbing';
+    svgEl.appendChild(g); // gezogenes Element in den Vordergrund holen
+    if (svgEl.setPointerCapture) { try { svgEl.setPointerCapture(ev.pointerId); } catch (_) {} }
+  });
+
+  svgEl.addEventListener('pointermove', function (ev) {
+    if (!active) return;
+    var p1 = svgPoint(ev);
+    var dx = p1.x - active.sx, dy = p1.y - active.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 4) active.moved = true;
+    var nx = Math.max(8, active.ox + dx);
+    var ny = Math.max(58, active.oy + dy);
+    active.st.x = nx; active.st.y = ny;
+    active.st.el.setAttribute('transform', 'translate(' + nx.toFixed(1) + ',' + ny.toFixed(1) + ')');
+    active.st.el.setAttribute('data-x', nx.toFixed(1));
+    active.st.el.setAttribute('data-y', ny.toFixed(1));
+    rerouteEdgesFor(active.id);
+  });
+
+  function finishDrag(ev) {
+    if (!active) return;
+    var cur = active;
+    active = null;
+    cur.st.el.style.cursor = 'grab';
+    if (svgEl.releasePointerCapture && ev && ev.pointerId != null) {
+      try { svgEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+    }
+    if (!cur.moved) {
+      openElement(cur.id);
+    }
+  }
+  svgEl.addEventListener('pointerup', finishDrag);
+  svgEl.addEventListener('pointercancel', finishDrag);
 }
 
 function downloadVirtualViewSVG(vpCode) {
@@ -730,12 +842,13 @@ function refreshVirtualViewInVP(vpCode) {
     includeOrphans: orphChk ? orphChk.checked : true
   });
   host.innerHTML = renderVirtualViewSVG(view);
+  initVirtualViewDrag(el('vv-svg-el'));
   if (info) {
     info.innerHTML = '<b>' + view.stats.nodes + '</b> Elemente · <b>' + view.stats.edges + '</b> Beziehungen · ' +
       '<span style="color:#B45309"><b>' + view.stats.orphans + '</b> Waisen (gestrichelt)</span> · ' +
       '<span><b>' + view.stats.noRef + '</b> ohne Beleg</span>' +
       (view.stats.truncated ? ' · <i>+' + view.stats.truncated + ' weitere über Fokus filterbar</i>' : '') +
-      ' — <i>Klick auf ein Element öffnet den Steckbrief</i>';
+      ' — <i>Elemente lassen sich per Ziehen verschieben · Klick öffnet den Steckbrief</i>';
   }
 }
 
@@ -776,6 +889,7 @@ function openVP(id, vvOpts) {
       '<div class="diagtools" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
         '<input type="text" id="vp-vv-focus" class="eh-q" style="width:180px;padding:4px 7px;font-size:12px" placeholder="Fokus-Filter (z. B. MASC)" value="' + esc(vInitFocus) + '" oninput="refreshVirtualViewInVP(\'' + esc(id) + '\')">' +
         '<label style="font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="vp-vv-orphans"' + vInitOrph + ' onchange="refreshVirtualViewInVP(\'' + esc(id) + '\')"> Waisen zeigen</label>' +
+        '<button type="button" class="btn-sm" onclick="refreshVirtualViewInVP(\'' + esc(id) + '\')" title="Manuell verschobene Elemente wieder anordnen">↺ Layout zurücksetzen</button>' +
         '<button type="button" class="btn-sm pri" onclick="downloadVirtualViewSVG(\'' + esc(id) + '\')">⤓ SVG laden</button>' +
       '</div>' +
     '</div>' +
@@ -2268,14 +2382,14 @@ function drawGraph(final) {
   for (i = 0; i < links.length; i++) {
     var l = links[i];
     var hi = G.fset && G.fset[l.a] && G.fset[l.b];
-    parts.push('<line class="gk' + (hi ? ' hi' : '') + '" x1="' + l.na.x.toFixed(1) + '" y1="' + l.na.y.toFixed(1) + '" x2="' + l.nb.x.toFixed(1) + '" y2="' + l.nb.y.toFixed(1) + '" marker-end="' + (hi ? 'url(#garrH)' : 'url(#garr)') + '"/>');
+    parts.push('<line class="gk' + (hi ? ' hi' : '') + '" data-a="' + l.a + '" data-b="' + l.b + '" x1="' + l.na.x.toFixed(1) + '" y1="' + l.na.y.toFixed(1) + '" x2="' + l.nb.x.toFixed(1) + '" y2="' + l.nb.y.toFixed(1) + '" marker-end="' + (hi ? 'url(#garrH)' : 'url(#garr)') + '"/>');
     if ((G.showEdgeLbl || hi) && l.st) {
       var mx = (l.na.x + l.nb.x) / 2, my = (l.na.y + l.nb.y) / 2;
-      parts.push('<text class="gk-lbl" x="' + mx.toFixed(1) + '" y="' + (my - 3).toFixed(1) + '" text-anchor="middle">' + esc(shortLabel(l.st, 22)) + '</text>');
+      parts.push('<text class="gk-lbl" data-a="' + l.a + '" data-b="' + l.b + '" x="' + mx.toFixed(1) + '" y="' + (my - 3).toFixed(1) + '" text-anchor="middle">' + esc(shortLabel(l.st, 22)) + '</text>');
     }
   }
 
-  /* Knoten (prägnant, mit Halo, Farb-Dot und Verbindungszahl) */
+  /* Knoten (prägnant, mit Halo, Farb-Dot und Verbindungszahl — frei verschiebbar per Drag & Drop) */
   for (i = 0; i < nodes.length; i++) {
     var nd = nodes[i];
     var degVal = nd.vdeg != null ? nd.vdeg : nd.deg;
@@ -2285,7 +2399,7 @@ function drawGraph(final) {
     var col = stColor(nd.st), fl = stFill(nd.st);
     var showLbl = showAll || degVal >= degMin || sel || (G.fset && G.fset[nd.id]);
     var lbl = showLbl ? shortLabel(nd.name || '(ohne Name)', 28) : '';
-    parts.push('<g class="gn' + (dim ? ' fdim' : '') + (sel ? ' fsel' : '') + '" data-oid="' + nd.id + '" transform="translate(' + nd.x.toFixed(1) + ',' + nd.y.toFixed(1) + ')">');
+    parts.push('<g class="gn' + (dim ? ' fdim' : '') + (sel ? ' fsel' : '') + '" data-oid="' + nd.id + '" transform="translate(' + nd.x.toFixed(1) + ',' + nd.y.toFixed(1) + ')" style="cursor:grab;user-select:none">');
     if (sel) parts.push('<circle r="' + (r + 7).toFixed(1) + '" fill="none" stroke="#B45309" stroke-width="2.5" stroke-dasharray="4 2"/>');
     parts.push('<circle class="nshape" r="' + r.toFixed(1) + '" fill="' + fl + '" stroke="' + col + '"/>');
     if (degVal >= 1) {
@@ -2297,7 +2411,7 @@ function drawGraph(final) {
         parts.push('<text class="nst" y="' + (r + 12).toFixed(1) + '" text-anchor="middle">«' + esc(shortLabel(nd.st, 22)) + '»</text>');
       }
     }
-    parts.push('<title>' + esc(nd.name + (nd.st ? '  «' + nd.st + '»' : '') + ' (' + degVal + ' Verbindungen) — Klick: Fokus, Doppelklick: Nachbarschaft isolieren') + '</title>');
+    parts.push('<title>' + esc(nd.name + (nd.st ? '  «' + nd.st + '»' : '') + ' (' + degVal + ' Verbindungen) — Ziehen: Verschieben · Klick: Fokus · Doppelklick: Nachbarschaft isolieren') + '</title>');
     parts.push('</g>');
   }
   parts.push('</svg>');
@@ -2321,18 +2435,75 @@ function drawGraph(final) {
   if (final) renderGraphInfo();
 }
 
-var _pan = null, _panned = false;
+var _pan = null, _panned = false, _dragNode = null;
 function graphPanStart(e) {
   var svg = el('gsvg');
   if (!svg || !G.vb) return;
   var rect = svg.getBoundingClientRect();
   if (!rect.width) return;
   _panned = false;
-  _pan = { sx: e.clientX, sy: e.clientY, vx: G.vb.x, vy: G.vb.y, kx: G.vb.w / rect.width, ky: G.vb.h / rect.height };
+  var kx = G.vb.w / rect.width, ky = G.vb.h / rect.height;
+  var g = findUp(e.target, 'gn');
+  if (g && G.viewNodes) {
+    var oid = g.getAttribute('data-oid');
+    var nd = null;
+    for (var i = 0; i < G.viewNodes.length; i++) {
+      if (String(G.viewNodes[i].id) === String(oid)) { nd = G.viewNodes[i]; break; }
+    }
+    if (nd) {
+      e.preventDefault();
+      var conLines = [], conLbls = [];
+      var lines = svg.querySelectorAll('line.gk');
+      for (var li = 0; li < lines.length; li++) {
+        var ln = lines[li];
+        var a = ln.getAttribute('data-a'), b = ln.getAttribute('data-b');
+        if (a === String(oid) || b === String(oid)) conLines.push({ el: ln, isA: a === String(oid), isB: b === String(oid) });
+      }
+      var lbls = svg.querySelectorAll('text.gk-lbl');
+      for (var ti = 0; ti < lbls.length; ti++) {
+        var tl = lbls[ti];
+        var la = tl.getAttribute('data-a'), lb = tl.getAttribute('data-b');
+        if (la === String(oid) || lb === String(oid)) conLbls.push({ el: tl, a: la, b: lb });
+      }
+      g.style.cursor = 'grabbing';
+      svg.appendChild(g);
+      _dragNode = { g: g, nd: nd, oid: String(oid), sx: e.clientX, sy: e.clientY, ox: nd.x, oy: nd.y, kx: kx, ky: ky, lines: conLines, lbls: conLbls };
+      window.addEventListener('mousemove', graphPanMove);
+      window.addEventListener('mouseup', graphPanEnd);
+      return;
+    }
+  }
+  _pan = { sx: e.clientX, sy: e.clientY, vx: G.vb.x, vy: G.vb.y, kx: kx, ky: ky };
   window.addEventListener('mousemove', graphPanMove);
   window.addEventListener('mouseup', graphPanEnd);
 }
 function graphPanMove(e) {
+  if (_dragNode) {
+    var d = _dragNode;
+    var dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 5) _panned = true;
+    d.nd.x = d.ox + dx * d.kx;
+    d.nd.y = d.oy + dy * d.ky;
+    d.g.setAttribute('transform', 'translate(' + d.nd.x.toFixed(1) + ',' + d.nd.y.toFixed(1) + ')');
+    var i;
+    for (i = 0; i < d.lines.length; i++) {
+      var item = d.lines[i];
+      if (item.isA) { item.el.setAttribute('x1', d.nd.x.toFixed(1)); item.el.setAttribute('y1', d.nd.y.toFixed(1)); }
+      if (item.isB) { item.el.setAttribute('x2', d.nd.x.toFixed(1)); item.el.setAttribute('y2', d.nd.y.toFixed(1)); }
+    }
+    if (d.lbls.length && G.viewNodes) {
+      var byId = {};
+      for (i = 0; i < G.viewNodes.length; i++) byId[String(G.viewNodes[i].id)] = G.viewNodes[i];
+      for (i = 0; i < d.lbls.length; i++) {
+        var lb = d.lbls[i], na = byId[lb.a], nb = byId[lb.b];
+        if (na && nb) {
+          lb.el.setAttribute('x', ((na.x + nb.x) / 2).toFixed(1));
+          lb.el.setAttribute('y', (((na.y + nb.y) / 2) - 3).toFixed(1));
+        }
+      }
+    }
+    return;
+  }
   if (!_pan || !G.vb) return;
   if (Math.abs(e.clientX - _pan.sx) + Math.abs(e.clientY - _pan.sy) > 5) _panned = true;
   G.vb.x = _pan.vx - (e.clientX - _pan.sx) * _pan.kx;
@@ -2340,6 +2511,10 @@ function graphPanMove(e) {
   applyViewBox(el('gsvg'));
 }
 function graphPanEnd() {
+  if (_dragNode) {
+    _dragNode.g.style.cursor = 'grab';
+    _dragNode = null;
+  }
   _pan = null;
   window.removeEventListener('mousemove', graphPanMove);
   window.removeEventListener('mouseup', graphPanEnd);
