@@ -388,12 +388,214 @@
 
   /* ================= Validator ================= */
 
+  /* ================= ADMBw Kompakt-Regelset (aramisM3) ================= */
+
+  var EA_HELPER_TYPES = {
+    package: 1, note: 1, text: 1, boundary: 1, diagramframe: 1,
+    umldiagram: 1, hyperlink: 1, legend: 1, navigationcell: 1,
+    proxyconnector: 1, constraint: 1
+  };
+  var EA_HELPER_STEREOS = {
+    proxyconnector: 1, legend: 1, diagramframe: 1, hyperlink: 1,
+    navigationcell: 1, modeldocument: 1, view: 1
+  };
+
+  function normMc(mc) {
+    var s = String(mc || '').trim().toLowerCase();
+    if (s === 'realisation') return 'realization';
+    if (s === 'composition') return 'aggregation';
+    return s;
+  }
+
+  function expandCompactQsRules(qs) {
+    if (!qs || typeof qs !== 'object' || !qs.el || !qs.cn) return null;
+    var elList = [], connDefs = {}, connRules = [], absMap = {}, subtypesByBase = {};
+    var vb = qs.vb || [], ts = qs.ts || [], cr = qs.cr || {};
+    var i, k, g;
+
+    for (k in qs.el) {
+      if (!Object.prototype.hasOwnProperty.call(qs.el, k)) continue;
+      var ev = qs.el[k];
+      var tvs = [];
+      if (ev.t && ev.t.length) {
+        for (i = 0; i < ev.t.length; i++) tvs.push({ name: ev.t[i], values: [] });
+      }
+      elList.push({
+        name: k,
+        metaclasses: ev.m || [],
+        generalizes: ev.g || [],
+        isAbstract: !!ev.a,
+        nameRequired: !!ev.r,
+        taggedValues: tvs
+      });
+      if (ev.g) {
+        for (i = 0; i < ev.g.length; i++) {
+          g = String(ev.g[i] || '').toLowerCase();
+          if (!subtypesByBase[g]) subtypesByBase[g] = [];
+          if (subtypesByBase[g].length < 5) subtypesByBase[g].push(k);
+        }
+      }
+    }
+
+    var absList = qs.abs || [];
+    for (i = 0; i < absList.length; i++) {
+      absMap[String(absList[i]).toLowerCase()] = absList[i];
+    }
+
+    // Vokabular-Index (case-insensitive)
+    var vocabIdx = {};
+    for (i = 0; i < vb.length; i++) vocabIdx[String(vb[i]).toLowerCase()] = i;
+
+    // Zielmengen als Lookup-Objekte vorbereiten (O(1)-Pruefung fuer alle 108.464 Paare)
+    var tsMaps = [];
+    for (i = 0; i < ts.length; i++) {
+      var tm = {};
+      for (var ti = 0; ti < ts[i].length; ti++) tm[ts[i][ti]] = 1;
+      tsMaps.push(tm);
+    }
+
+    // Konnektor-Definitionen & schnelle Paar-Tabellen
+    for (k in qs.cn) {
+      if (!Object.prototype.hasOwnProperty.call(qs.cn, k)) continue;
+      var cv = qs.cn[k];
+      connDefs[k.toLowerCase()] = {
+        name: k,
+        metaclasses: cv.m || [],
+        generalizes: cv.g || [],
+        isAbstract: !!cv.a,
+        taggedValues: cv.t || []
+      };
+    }
+
+    for (k in cr) {
+      if (!Object.prototype.hasOwnProperty.call(cr, k)) continue;
+      var pairs = cr[k] || [];
+      var srcToTargets = {};
+      for (i = 0; i < pairs.length; i++) {
+        var srcs = pairs[i][0] || [], tsId = pairs[i][1];
+        var tmap = tsMaps[tsId];
+        if (!tmap) continue;
+        for (var si = 0; si < srcs.length; si++) {
+          var sId = srcs[si];
+          if (!srcToTargets[sId]) srcToTargets[sId] = [tmap];
+          else srcToTargets[sId].push(tmap);
+        }
+      }
+      connRules.push({
+        id: 'admbw:' + k,
+        name: k,
+        _compactSrcMap: srcToTargets,
+        _vocabIdx: vocabIdx,
+        metaconstraints: []
+      });
+    }
+    // Konnektoren aus cn ohne eigene cr-Matrix ebenfalls in connRules registrieren (ohne Einschraenkung)
+    var crLower = {};
+    for (i = 0; i < connRules.length; i++) crLower[connRules[i].name.toLowerCase()] = true;
+    for (k in connDefs) {
+      if (Object.prototype.hasOwnProperty.call(connDefs, k) && !crLower[k]) {
+        connRules.push({ id: 'admbw:' + connDefs[k].name, name: connDefs[k].name, metaconstraints: [] });
+      }
+    }
+
+    // Property-Regeln indizieren: owner -> propStereo -> { classifier: 1 }
+    var propMap = {};
+    var prList = qs.pr || [];
+    for (i = 0; i < prList.length; i++) {
+      var pr = prList[i];
+      if (!pr || pr.length < 3) continue;
+      var oLow = String(pr[0] || '').toLowerCase();
+      var pLow = String(pr[1] || '').toLowerCase();
+      var cLow = String(pr[2] || '').toLowerCase();
+      if (!propMap[pLow]) propMap[pLow] = {};
+      if (!propMap[pLow][oLow]) propMap[pLow][oLow] = {};
+      propMap[pLow][oLow][cLow] = 1;
+    }
+
+    return {
+      version: qs.v || '2026.11',
+      source: 'ADMBw ' + (qs.v || '2026.11'),
+      stats: qs.stats || {},
+      elementStereotypes: elList,
+      connectorRules: connRules,
+      connectorDefs: connDefs,
+      abstractBases: absMap,
+      subtypesByBase: subtypesByBase,
+      propertyRulesMap: propMap,
+      taggedValueTypes: [],
+      _admbwCompact: true
+    };
+  }
+
+  function compactPairAllowed(cRule, srcKey, tgtKey) {
+    if (!cRule || !cRule._compactSrcMap || !cRule._vocabIdx) return true;
+    var si = cRule._vocabIdx[srcKey];
+    var ti = cRule._vocabIdx[tgtKey];
+    if (si === undefined || ti === undefined) return false;
+    var maps = cRule._compactSrcMap[si];
+    if (!maps) return false;
+    for (var i = 0; i < maps.length; i++) {
+      if (maps[i][ti]) return true;
+    }
+    return false;
+  }
+
+  function elementCandidateKeys(el, elemRules) {
+    var keys = [];
+    var st = String(el && el.stereotype || '').split(',')[0].trim().toLowerCase();
+    if (st) keys.push(st);
+    // Falls konkreter Stereotyp nicht direkt im Vokabular steht, Generalisierungen pruefen
+    if (st && elemRules && elemRules[st] && elemRules[st].generalizes) {
+      var queue = elemRules[st].generalizes.slice(0), seen = {};
+      seen[st] = 1;
+      while (queue.length) {
+        var g = String(queue.shift() || '').toLowerCase();
+        if (!g || seen[g]) continue;
+        seen[g] = 1;
+        keys.push(g);
+        if (elemRules[g] && elemRules[g].generalizes) {
+          for (var i = 0; i < elemRules[g].generalizes.length; i++) queue.push(elemRules[g].generalizes[i]);
+        }
+      }
+    }
+    return keys;
+  }
+
+  function compactConnAllows(cRule, srcEl, tgtEl, elemRules, direction) {
+    if (!cRule || !cRule._compactSrcMap) return true;
+    var sKeys = elementCandidateKeys(srcEl, elemRules);
+    var tKeys = elementCandidateKeys(tgtEl, elemRules);
+    if (!sKeys.length || !tKeys.length) return true;
+    var check = function (aKeys, bKeys) {
+      // Zuerst exakter konkreter Stereotyp, nur bei fehlendem Vokabulareintrag Fallback auf Generalisierung
+      var a0 = aKeys[0], b0 = bKeys[0];
+      var v = cRule._vocabIdx;
+      if (v[a0] !== undefined && v[b0] !== undefined) {
+        return compactPairAllowed(cRule, a0, b0);
+      }
+      for (var i = 0; i < aKeys.length; i++) {
+        for (var j = 0; j < bKeys.length; j++) {
+          if (compactPairAllowed(cRule, aKeys[i], bKeys[j])) return true;
+        }
+      }
+      return false;
+    };
+    var dir = String(direction || '').toLowerCase();
+    if (dir === 'destination -> source') return check(tKeys, sKeys);
+    if (dir === 'bi-directional' || dir === 'unspecified') {
+      return check(sKeys, tKeys) || check(tKeys, sKeys);
+    }
+    return check(sKeys, tKeys);
+  }
+
   function validateModel(dbOrIr, mdgXmlOrRules) {
     var rules = null;
     if (typeof mdgXmlOrRules === 'string') {
       rules = parseMdg(mdgXmlOrRules);
     } else if (mdgXmlOrRules && typeof mdgXmlOrRules === 'object') {
-      rules = mdgXmlOrRules;
+      rules = (mdgXmlOrRules.el && mdgXmlOrRules.cn && !mdgXmlOrRules.elementStereotypes)
+        ? expandCompactQsRules(mdgXmlOrRules)
+        : mdgXmlOrRules;
     } else {
       throw new Error('Regelwerk fehlt (MDG-XML oder Rules-Objekt uebergeben)');
     }
@@ -401,7 +603,11 @@
     // Lookup-Maps erstellen
     var elemRules = {};
     var connRules = {};
+    var connDefs = rules.connectorDefs || {};
+    var absBases = rules.abstractBases || {};
+    var subtypesByBase = rules.subtypesByBase || {};
     var tvTypes = {};
+    var isAdmbwCompact = !!rules._admbwCompact;
 
     var elList = rules.elementStereotypes || [];
     for (var i = 0; i < elList.length; i++) {
@@ -445,6 +651,8 @@
           name: ob.Name || '',
           stereotype: ob.Stereotype || '',
           ea_type: ob.Object_Type || '',
+          parent_id: ob.ParentID || 0,
+          classifier_id: ob.Classifier || 0,
           tags: tagsByObj[ob.Object_ID] || {}
         };
         elements.push(elItem);
@@ -459,6 +667,7 @@
           name: tc.Name || '',
           stereotype: tc.Stereotype || '',
           connector_type: tc.Connector_Type || '',
+          direction: tc.Direction || '',
           start_id: tc.Start_Object_ID,
           end_id: tc.End_Object_ID
         });
@@ -489,6 +698,7 @@
           name: iconn.name || '',
           stereotype: iconn.stereotype || '',
           connector_type: iconn.ea_type || 'Association',
+          direction: iconn.direction || '',
           source: iconn.source,
           target: iconn.target
         });
@@ -511,27 +721,63 @@
     for (var ei = 0; ei < elements.length; ei++) {
       var el = elements[ei];
       var elLabel = el.name || el.ea_guid || ('Element #' + el.id);
+      var elTypeLow = String(el.ea_type || '').toLowerCase();
 
       if (el.stereotype) {
         var stTokens = el.stereotype.split(',').map(function (s) { return s.trim(); });
         for (var sti = 0; sti < stTokens.length; sti++) {
           var token = stTokens[sti];
           if (!token) continue;
-          var rule = elemRules[token.toLowerCase()];
+          var tokLow = token.toLowerCase();
+          if (isAdmbwCompact && EA_HELPER_STEREOS[tokLow]) continue;
+          var rule = elemRules[tokLow];
           if (!rule) {
-            addFinding(
-              'error',
-              elLabel,
-              '',
-              'unknownElementStereotype',
-              "Element '" + elLabel + "': Stereotyp '" + token + "' ist im Technologie-Regelwerk nicht definiert."
-            );
+            if (isAdmbwCompact && absBases[tokLow]) {
+              var subs = subtypesByBase[tokLow] || [];
+              addFinding(
+                'warning',
+                elLabel,
+                'admbw:abstract',
+                'abstractElementStereotype',
+                "Element '" + elLabel + "': Stereotyp '" + token + "' ist ein abstrakter ADMBw-Basistyp" +
+                  (subs.length ? " (konkrete Untertypen z. B.: " + subs.join(', ') + ")." : ".")
+              );
+            } else if (isAdmbwCompact && connDefs[tokLow]) {
+              // Element traegt einen Konnektor-Stereotyp (z. B. Exchange-Klasse in EA)
+            } else {
+              addFinding(
+                'error',
+                elLabel,
+                isAdmbwCompact ? 'admbw:stereotype' : '',
+                'unknownElementStereotype',
+                "Element '" + elLabel + "': Stereotyp '" + token + "' ist im Technologie-Regelwerk nicht definiert."
+              );
+            }
           } else {
+            if (rule.isAbstract) {
+              addFinding(
+                'error',
+                elLabel,
+                'admbw:abstract',
+                'abstractElementStereotype',
+                "Element '" + elLabel + "': Stereotyp '" + token + "' ist laut ADMBw abstrakt und darf nicht direkt instanziiert werden."
+              );
+            }
+            if (rule.nameRequired && !String(el.name || '').trim() && !EA_HELPER_TYPES[elTypeLow]) {
+              addFinding(
+                'error',
+                elLabel,
+                'admbw:nameRequired',
+                'missingElementName',
+                "Element '" + elLabel + "' (" + token + "): laut ADMBw-Regelwerk ist ein Name verpflichtend."
+              );
+            }
             // Metaklassen-Abgleich (Warnung)
             if (rule.metaclasses && rule.metaclasses.length && el.ea_type) {
               var mcMatch = false;
+              var normElType = normMc(el.ea_type);
               for (var mci = 0; mci < rule.metaclasses.length; mci++) {
-                if (rule.metaclasses[mci].toLowerCase() === el.ea_type.toLowerCase()) {
+                if (normMc(rule.metaclasses[mci]) === normElType) {
                   mcMatch = true;
                   break;
                 }
@@ -540,9 +786,9 @@
                 addFinding(
                   'warning',
                   elLabel,
-                  '',
+                  isAdmbwCompact ? 'admbw:metaclass' : '',
                   'elementMetaclassMismatch',
-                  "Element '" + elLabel + "': Metaklasse '" + el.ea_type + "' weicht von Regelwerk-Vorgabe ab."
+                  "Element '" + elLabel + "': Metaklasse '" + el.ea_type + "' weicht von Regelwerk-Vorgabe (" + rule.metaclasses.join(', ') + ") ab."
                 );
               }
             }
@@ -578,6 +824,27 @@
                 }
               }
             }
+          }
+        }
+      }
+
+      // Property-/Rollen-Typisierungspruefung (295 ADMBw Property-Regeln, nur wenn Parent + Classifier vorhanden)
+      if (isAdmbwCompact && rules.propertyRulesMap && el.parent_id && el.classifier_id && el.stereotype) {
+        var pStLow = String(el.stereotype).split(',')[0].trim().toLowerCase();
+        var pEntry = rules.propertyRulesMap[pStLow];
+        var ownerEl = idToElement[el.parent_id];
+        var clsEl = idToElement[el.classifier_id];
+        if (pEntry && ownerEl && clsEl && ownerEl.stereotype && clsEl.stereotype) {
+          var oStLow = String(ownerEl.stereotype).split(',')[0].trim().toLowerCase();
+          var cStLow = String(clsEl.stereotype).split(',')[0].trim().toLowerCase();
+          if (pEntry[oStLow] && !pEntry[oStLow][cStLow]) {
+            addFinding(
+              'warning',
+              elLabel,
+              'admbw:property',
+              'invalidPropertyClassifier',
+              "Rolle/Attribut '" + elLabel + "' (" + el.stereotype + ") in '" + ownerEl.name + "' (" + ownerEl.stereotype + "): Typ '" + clsEl.stereotype + "' entspricht nicht den ADMBw-Property-Regeln."
+            );
           }
         }
       }
@@ -627,8 +894,68 @@
       if (c.stereotype) {
         var cst = c.stereotype.toLowerCase();
         var cRule = connRules[cst];
+        var cDef = connDefs[cst];
+        if (isAdmbwCompact && !cRule && !cDef && !EA_HELPER_STEREOS[cst]) {
+          // Standard-UML-Bezeichnung als Stereotyp (z. B. Realisation/Dependency/Aggregation) nicht als Fehler werten
+          if (!/^(realis|realiz|dependenc|associat|aggregat|composit|generalis|generaliz|abstraction|usage|notelink|nesting|informationflow|controlflow|objectflow|connector|message|transition|trace|refine|derive|satisfy|verify)/i.test(cst)) {
+            addFinding(
+              'error',
+              cLabel,
+              'admbw:connector',
+              'unknownConnectorStereotype',
+              "Beziehung '" + cLabel + "': Konnektor-Stereotyp '" + c.stereotype + "' ist im ADMBw-Regelwerk nicht definiert."
+            );
+          }
+        }
+        if (cDef) {
+          if (cDef.isAbstract) {
+            addFinding(
+              'error',
+              cLabel,
+              'admbw:abstract',
+              'abstractConnectorStereotype',
+              "Beziehung '" + cLabel + "': Konnektor-Stereotyp '" + c.stereotype + "' ist abstrakt."
+            );
+          }
+          if (cDef.metaclasses && cDef.metaclasses.length && c.connector_type) {
+            var cmMatch = false;
+            var normCt = normMc(c.connector_type);
+            for (var cmi = 0; cmi < cDef.metaclasses.length; cmi++) {
+              if (normMc(cDef.metaclasses[cmi]) === normCt) { cmMatch = true; break; }
+            }
+            if (!cmMatch) {
+              addFinding(
+                'warning',
+                cLabel,
+                'admbw:metaclass',
+                'connectorMetaclassMismatch',
+                "Beziehung '" + cLabel + "' (" + c.stereotype + "): Konnektor-Metaklasse '" + c.connector_type + "' weicht von Vorgabe (" + cDef.metaclasses.join(', ') + ") ab."
+              );
+            }
+          }
+        }
         if (cRule) {
-          if (cRule.metaconstraints && cRule.metaconstraints.length) {
+          if (cRule._compactSrcMap && srcEl && tgtEl && srcEl.stereotype && tgtEl.stereotype) {
+            if (!compactConnAllows(cRule, srcEl, tgtEl, elemRules, c.direction)) {
+              var altList = [];
+              for (var rck in connRules) {
+                if (!Object.prototype.hasOwnProperty.call(connRules, rck)) continue;
+                var candR = connRules[rck];
+                if (candR._compactSrcMap && candR !== cRule && compactConnAllows(candR, srcEl, tgtEl, elemRules, c.direction)) {
+                  altList.push(candR.name);
+                  if (altList.length >= 3) break;
+                }
+              }
+              addFinding(
+                'error',
+                cLabel,
+                cRule.id || cRule.name,
+                'forbiddenConnectorEnd',
+                "Beziehung '" + cLabel + "' («" + c.stereotype + "»): laut ADMBw " + (rules.version || '2026.11') + " zwischen «" + srcEl.stereotype + "» und «" + tgtEl.stereotype + "» nicht zulässig" +
+                  (altList.length ? " (erlaubt z. B.: " + altList.join(', ') + ")." : ".")
+              );
+            }
+          } else if (cRule.metaconstraints && cRule.metaconstraints.length) {
             for (var mci2 = 0; mci2 < cRule.metaconstraints.length; mci2++) {
               var mcDef = cRule.metaconstraints[mci2];
               var role = (mcDef.role || '').toLowerCase();
@@ -807,6 +1134,7 @@
           name: String(tc.Name || ''),
           stereotype: String(tc.Stereotype || ''),
           connector_type: String(tc.Connector_Type || tc.Type || ''),
+          direction: String(tc.Direction || ''),
           start_id: tc.Start_Object_ID,
           end_id: tc.End_Object_ID
         });
@@ -845,6 +1173,7 @@
           name: String(iconn.name || ''),
           stereotype: String(iconn.stereotype || ''),
           connector_type: String(iconn.ea_type || 'Association'),
+          direction: String(iconn.direction || ''),
           source: iconn.source,
           target: iconn.target
         });
@@ -914,7 +1243,11 @@
   /* ================= Deterministische Regel-Reparatur (ohne KI) ================= */
 
   function proposeRepairs(dbOrIr, mdgXmlOrRules) {
-    var rules = typeof mdgXmlOrRules === 'string' ? parseMdg(mdgXmlOrRules) : (mdgXmlOrRules || {});
+    var rules = typeof mdgXmlOrRules === 'string'
+      ? parseMdg(mdgXmlOrRules)
+      : ((mdgXmlOrRules && mdgXmlOrRules.el && mdgXmlOrRules.cn && !mdgXmlOrRules.elementStereotypes)
+        ? expandCompactQsRules(mdgXmlOrRules)
+        : (mdgXmlOrRules || {}));
     var m = extractModelItems(dbOrIr);
     var elemRules = {}, elList = rules.elementStereotypes || [];
     for (var i = 0; i < elList.length; i++) {
@@ -925,7 +1258,10 @@
       if (crList[j] && crList[j].name) connRules[crList[j].name.toLowerCase()] = crList[j];
     }
 
-    function connAllows(cRule, srcEl, tgtEl) {
+    function connAllows(cRule, srcEl, tgtEl, direction) {
+      if (cRule && cRule._compactSrcMap) {
+        return compactConnAllows(cRule, srcEl, tgtEl, elemRules, direction);
+      }
       var mcs = cRule.metaconstraints || [];
       for (var k = 0; k < mcs.length; k++) {
         var mc = mcs[k], role = String(mc.role || '').toLowerCase(), allowed = mc.constraints || [];
@@ -944,11 +1280,14 @@
       return true;
     }
 
+    var absBases = rules.abstractBases || {};
+    var isAdmbwCompact = !!rules._admbwCompact;
     var changes = [], ops = [];
     for (var ei = 0; ei < m.elements.length; ei++) {
       var el = m.elements[ei];
       if (!el.stereotype) continue;
       var stLow = el.stereotype.trim().toLowerCase();
+      if (isAdmbwCompact && (EA_HELPER_STEREOS[stLow] || absBases[stLow])) continue;
       var er = elemRules[stLow];
       if (!er) {
         changes.push({
@@ -979,7 +1318,7 @@
       if (!src || !tgt) continue;
       var cLbl = (src.name || src.id) + ' -> ' + (tgt.name || tgt.id);
       var cRule = connRules[c.stereotype.toLowerCase()];
-      var validNow = cRule ? connAllows(cRule, src, tgt) : false;
+      var validNow = cRule ? connAllows(cRule, src, tgt, c.direction) : false;
       if (validNow) continue;
 
       // Suche deterministisch nach passendem Kantenstereotyp fuer (src, tgt)
@@ -987,7 +1326,7 @@
       for (var rk in connRules) {
         if (!Object.prototype.hasOwnProperty.call(connRules, rk)) continue;
         var cand = connRules[rk];
-        if (connAllows(cand, src, tgt)) candidates.push(cand);
+        if (connAllows(cand, src, tgt, c.direction)) candidates.push(cand);
       }
       candidates.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); });
 
@@ -1214,6 +1553,7 @@
 
   var api = {
     parseMdg: parseMdg,
+    expandCompactQsRules: expandCompactQsRules,
     validateModel: validateModel,
     validateArchimate: validateArchimate,
     proposeRepairs: proposeRepairs,

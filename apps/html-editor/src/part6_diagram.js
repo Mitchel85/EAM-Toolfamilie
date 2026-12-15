@@ -204,8 +204,8 @@ var ISSUE = (function () {
     if (typeof EAMMDG === 'undefined' || typeof DB === 'undefined' || !DB) return;
     try {
       var isNativeArchimate = !!(DB && DB.__x && (DB.__x.nativeArchimate === true || String(DB.__x.technology || '').toLowerCase() === 'archimate 3.2'));
-      var rules = { elementStereotypes: [], connectorRules: [] };
-      if (!isNativeArchimate && typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp) {
+      var rules = (typeof buildCurrentMdgRules === 'function') ? buildCurrentMdgRules() : { elementStereotypes: [], connectorRules: [] };
+      if (!isNativeArchimate && (!rules.elementStereotypes || !rules.elementStereotypes.length) && typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp) {
         var seenEl = {};
         for (var v in ADMBW_DATA.vp) {
           var els = ADMBW_DATA.vp[v].els || [];

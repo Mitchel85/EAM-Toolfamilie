@@ -1517,7 +1517,7 @@ function openVP(id, vvOpts) {
   els.sort(function (a, b) { return a.st === b.st ? a.name.localeCompare(b.name, 'de') : a.st.localeCompare(b.st, 'de'); });
 
   h.push(renderDistBar(els, 'vp-list'));
-  h.push('<div class="vpfilterwrap"><input class="vpfilter" placeholder="🔍 Tabellen filtern (Name, Alias, Stereotype, Paket) …" oninput="filterRows(this)"></div>');
+  h.push('<div class="vpfilterwrap"><input class="vpfilter" list="eam-st-list" placeholder="🔍 Tabellen filtern (Name, Alias, Stereotype, Paket) …" oninput="filterRows(this)"><button type="button" class="ms-add" onclick="addTableFilter(this)" title="Weiteres Filterfeld ergänzen (ODER-verknüpft)">＋</button></div>');
   h.push('<h3>Elemente im Modell (' + els.length + ')</h3>');
   if (!els.length) {
     h.push('<div class="hint">Keine Modell-Elemente dieser Sicht vorhanden.</div>');
@@ -1575,7 +1575,87 @@ function openVP(id, vvOpts) {
 
 /* ================================================================
    SEARCH-FIRST: GLOBALE SUCHE ÜBER SICHTEN, PAKETE & ELEMENTE
+   (inkl. iterativer Mehrfach-Suchfelder via + Symbol)
    ================================================================ */
+var SEARCH_EXTRA = [];
+var SEARCH_MODE = 'or'; /* 'or' = zusätzlich ergänzen, 'and' = einschränken */
+
+function matchesTerms(hay, terms, mode) {
+  if (!terms || !terms.length) return true;
+  if (mode === 'and') {
+    for (var i = 0; i < terms.length; i++) {
+      if (hay.indexOf(terms[i]) < 0) return false;
+    }
+    return true;
+  }
+  for (var j = 0; j < terms.length; j++) {
+    if (hay.indexOf(terms[j]) >= 0) return true;
+  }
+  return false;
+}
+
+function getGlobalSearchTerms() {
+  var out = [];
+  var inp = el('globalsearch');
+  var v0 = inp ? (inp.value || '').trim().toLowerCase() : '';
+  if (v0) out.push(v0);
+  for (var i = 0; i < SEARCH_EXTRA.length; i++) {
+    var vi = String(SEARCH_EXTRA[i] || '').trim().toLowerCase();
+    if (vi) out.push(vi);
+  }
+  return out;
+}
+
+function renderGlobalSearchExtra(focusIdx) {
+  var box = el('gs-extra');
+  if (!box) return;
+  if (!SEARCH_EXTRA.length) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  var h = [];
+  for (var i = 0; i < SEARCH_EXTRA.length; i++) {
+    h.push('<div class="ms-extra-item">' +
+      '<input type="text" class="gs-ex-inp" data-idx="' + i + '" list="eam-st-list" placeholder="＋ weiterer Suchbegriff (z. B. OperationalConstraint, Prozess) …" value="' + esc(SEARCH_EXTRA[i]) + '" oninput="updateGlobalSearchExtra(Number(this.dataset.idx),this.value)" onkeydown="globalSearchKey(event)">' +
+      '<button type="button" class="ms-rem" data-idx="' + i + '" onclick="removeGlobalSearchField(Number(this.dataset.idx))" title="Suchfeld entfernen">✕</button>' +
+    '</div>');
+  }
+  h.push('<span class="ms-mode-row" style="margin-top:0">' +
+    '<button type="button" class="ms-pill' + (SEARCH_MODE === 'or' ? ' on' : '') + '" data-m="or" onclick="setGlobalSearchMode(this.dataset.m)" title="Treffer aller Suchfelder kombinieren (ODER)">＋ ODER</button>' +
+    '<button type="button" class="ms-pill' + (SEARCH_MODE === 'and' ? ' on' : '') + '" data-m="and" onclick="setGlobalSearchMode(this.dataset.m)" title="Nur Treffer mit allen Begriffen (UND)">∩ UND</button>' +
+  '</span>');
+  box.innerHTML = h.join('');
+  box.style.display = 'flex';
+  if (typeof focusIdx === 'number') {
+    var ins = box.querySelectorAll('.gs-ex-inp');
+    if (ins[focusIdx]) ins[focusIdx].focus();
+  }
+}
+
+function addGlobalSearchField(initVal) {
+  SEARCH_EXTRA.push(initVal || '');
+  renderGlobalSearchExtra(SEARCH_EXTRA.length - 1);
+  if (initVal) globalSearch();
+}
+
+function updateGlobalSearchExtra(idx, val) {
+  SEARCH_EXTRA[idx] = val;
+  globalSearch();
+}
+
+function removeGlobalSearchField(idx) {
+  SEARCH_EXTRA.splice(idx, 1);
+  renderGlobalSearchExtra();
+  globalSearch();
+}
+
+function setGlobalSearchMode(m) {
+  SEARCH_MODE = (m === 'and') ? 'and' : 'or';
+  renderGlobalSearchExtra();
+  globalSearch();
+}
+
 function setSearchScope(sc) {
   SEARCH_SCOPE = sc;
   var btns = document.querySelectorAll('#searchscopes .scope-btn');
@@ -1588,6 +1668,8 @@ function setSearchScope(sc) {
 function clearGlobalSearch() {
   var inp = el('globalsearch'), box = el('gsres'), clr = el('gsclear');
   if (inp) inp.value = '';
+  SEARCH_EXTRA = [];
+  renderGlobalSearchExtra();
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
   if (clr) clr.style.display = 'none';
   GLOBHITS = [];
@@ -1596,17 +1678,23 @@ function clearGlobalSearch() {
 function fillSearch(q) {
   var si = el('globalsearch');
   if (!si) return;
-  si.value = q;
-  globalSearch();
-  si.focus();
+  if (si.value && si.value.trim() && si.value.trim().toLowerCase() !== String(q).toLowerCase()) {
+    addGlobalSearchField(q);
+  } else {
+    si.value = q;
+    globalSearch();
+    si.focus();
+  }
 }
 
-function collectSearchHits(q) {
+function collectSearchHits(qOrTerms, mode) {
+  var terms = Array.isArray(qOrTerms) ? qOrTerms : (qOrTerms ? [String(qOrTerms).toLowerCase()] : []);
+  var m = mode || SEARCH_MODE || 'or';
   var diagHits = [], pkgHits = [], elHits = [], i, k;
   if (SEARCH_SCOPE === 'all' || SEARCH_SCOPE === 'diag') {
     for (i = 0; i < DIAGS.length; i++) {
       var d = DIAGS[i];
-      if ((d.name + ' ' + d.pkgFull + ' ' + d.prefix + ' ' + d.type + ' ' + d.notes).toLowerCase().indexOf(q) >= 0) {
+      if (matchesTerms((d.name + ' ' + d.pkgFull + ' ' + d.prefix + ' ' + d.type + ' ' + d.notes).toLowerCase(), terms, m)) {
         diagHits.push(d);
       }
     }
@@ -1615,7 +1703,7 @@ function collectSearchHits(q) {
     for (k in PKG) {
       if (!PKG.hasOwnProperty(k)) continue;
       var p = PKG[k];
-      if ((p.name + ' ' + p.path + ' ' + p.notes).toLowerCase().indexOf(q) >= 0) {
+      if (matchesTerms((p.name + ' ' + p.path + ' ' + p.notes).toLowerCase(), terms, m)) {
         pkgHits.push(p);
       }
     }
@@ -1625,7 +1713,7 @@ function collectSearchHits(q) {
       if (!OBJS.hasOwnProperty(k)) continue;
       var o = OBJS[k];
       if (o.type === 'Boundary' || /^proxyconn?ector$/i.test(o.st)) continue;
-      if ((o.name + ' ' + o.alias + ' ' + o.st + ' ' + o.pkg + ' ' + o.note).toLowerCase().indexOf(q) >= 0) {
+      if (matchesTerms((o.name + ' ' + o.alias + ' ' + o.st + ' ' + o.pkg + ' ' + o.note).toLowerCase(), terms, m)) {
         elHits.push(o);
       }
     }
@@ -1637,23 +1725,26 @@ function collectSearchHits(q) {
 function globalSearch() {
   var inp = el('globalsearch'), box = el('gsres'), clr = el('gsclear');
   if (!inp || !box) return;
-  var q = (inp.value || '').trim().toLowerCase();
-  if (clr) clr.style.display = q.length ? 'block' : 'none';
-  if (q.length < 2) { box.style.display = 'none'; box.innerHTML = ''; GLOBHITS = []; return; }
+  var terms = getGlobalSearchTerms();
+  var hasAny = terms.length > 0 || SEARCH_EXTRA.length > 0;
+  if (clr) clr.style.display = hasAny ? 'block' : 'none';
+  var validTerms = terms.filter(function (t) { return t.length >= 2; });
+  if (!validTerms.length) { box.style.display = 'none'; box.innerHTML = ''; GLOBHITS = []; return; }
 
-  var res = collectSearchHits(q);
+  var res = collectSearchHits(validTerms, SEARCH_MODE);
   var total = res.diags.length + res.pkgs.length + res.els.length;
   GLOBHITS = res.els;
+  var qLbl = validTerms.join(SEARCH_MODE === 'and' ? ' UND ' : ' + ');
 
   if (!total) {
-    box.innerHTML = '<div class="gsrow dim">Keine Treffer für „' + esc(q) + '“</div>';
+    box.innerHTML = '<div class="gsrow dim">Keine Treffer für „' + esc(qLbl) + '“</div>';
     box.style.display = 'block';
     return;
   }
 
   var h = [], i;
   h.push('<div class="gs-hdr">' +
-    '<span>Treffer für „' + esc(q) + '“: ' + res.diags.length + ' Sichten · ' + res.pkgs.length + ' Pakete · ' + res.els.length + ' Elemente</span>' +
+    '<span>Treffer für „' + esc(qLbl) + '“: ' + res.diags.length + ' Sichten · ' + res.pkgs.length + ' Pakete · ' + res.els.length + ' Elemente</span>' +
     '<button class="gs-btn" onclick="openSearchResultsView()">🔎 Alle als Sicht öffnen &amp; exportieren</button>' +
   '</div>');
 
@@ -1709,14 +1800,14 @@ function globalSearchKey(e) {
 
 /* Öffnet alle Suchergebnisse als vollwertige, im Graphen visualisierbare & als Excel/PNG exportierbare Sicht! */
 function openSearchResultsView() {
-  var inp = el('globalsearch');
-  var q = (inp ? inp.value : '').trim();
-  if (!q) {
+  var terms = getGlobalSearchTerms();
+  if (!terms.length) {
     alert('Bitte geben Sie zuerst einen Suchbegriff in das Suchfeld ein.');
     return;
   }
+  var q = terms.join(SEARCH_MODE === 'and' ? ' UND ' : ' + ');
   var box = el('gsres'); if (box) box.style.display = 'none';
-  var res = collectSearchHits(q.toLowerCase());
+  var res = collectSearchHits(terms, SEARCH_MODE);
   var elSet = {}, i;
   for (i = 0; i < res.els.length; i++) elSet[res.els[i].id] = true;
   var rels = [];
@@ -1935,7 +2026,7 @@ function openElement(oid, mode, focusModel) {
     h.push('</div>');
   }
 
-  h.push('<div class="vpfilterwrap"><input class="vpfilter" placeholder="🔍 Beziehungen &amp; Eigenschaften filtern …" oninput="filterRows(this)"></div>');
+  h.push('<div class="vpfilterwrap"><input class="vpfilter" list="eam-st-list" placeholder="🔍 Beziehungen &amp; Eigenschaften filtern …" oninput="filterRows(this)"><button type="button" class="ms-add" onclick="addTableFilter(this)" title="Weiteres Filterfeld ergänzen (ODER-verknüpft)">＋</button></div>');
   h.push(relTable('Ausgehende Beziehungen', outgoing, oid, 'b'));
   h.push(relTable('Eingehende Beziehungen', incoming, oid, 'a'));
 
@@ -2110,8 +2201,61 @@ function elementExpand(hops) {
   initGraph();
 }
 
+function addTableFilter(btn) {
+  var fw = btn && btn.closest ? btn.closest('.vpfilterwrap') : (btn && btn.parentNode);
+  if (!fw) return;
+  var item = document.createElement('span');
+  item.className = 'ms-extra-item';
+  item.innerHTML = '<input class="vpfilter" list="eam-st-list" placeholder="＋ weiterer Filterbegriff …" oninput="filterRows(this)"><button type="button" class="ms-rem" onclick="removeTableFilter(this)" title="Filterfeld entfernen">✕</button>';
+  fw.appendChild(item);
+  if (!fw.querySelector('.tf-mode-btn')) {
+    var mb = document.createElement('button');
+    mb.type = 'button';
+    mb.className = 'ms-pill on tf-mode-btn';
+    mb.textContent = '＋ ODER';
+    mb.title = 'Verknüpfung umschalten (ODER / UND)';
+    mb.onclick = function () {
+      var next = (fw.getAttribute('data-fmode') === 'and') ? 'or' : 'and';
+      fw.setAttribute('data-fmode', next);
+      mb.textContent = next === 'and' ? '∩ UND' : '＋ ODER';
+      var firstInp = fw.querySelector('.vpfilter');
+      if (firstInp) filterRows(firstInp);
+    };
+    fw.appendChild(mb);
+  }
+  var newInp = item.querySelector('input');
+  if (newInp) newInp.focus();
+}
+
+function removeTableFilter(btn) {
+  var fw = btn && btn.closest ? btn.closest('.vpfilterwrap') : null;
+  var item = btn && btn.closest ? btn.closest('.ms-extra-item') : null;
+  if (item && item.parentNode) item.parentNode.removeChild(item);
+  if (fw) {
+    var all = fw.querySelectorAll('.vpfilter');
+    if (all.length <= 1) {
+      var mb = fw.querySelector('.tf-mode-btn');
+      if (mb && mb.parentNode) mb.parentNode.removeChild(mb);
+      fw.removeAttribute('data-fmode');
+    }
+    if (all[0]) filterRows(all[0]);
+  }
+}
+
 function filterRows(inp) {
-  var q = (inp.value || '').toLowerCase();
+  var fw = inp && inp.closest ? inp.closest('.vpfilterwrap') : null;
+  var mode = (fw && fw.getAttribute('data-fmode') === 'and') ? 'and' : 'or';
+  var terms = [];
+  if (fw) {
+    var inps = fw.querySelectorAll('.vpfilter');
+    for (var fi = 0; fi < inps.length; fi++) {
+      var tv = (inps[fi].value || '').trim().toLowerCase();
+      if (tv) terms.push(tv);
+    }
+  } else if (inp) {
+    var q0 = (inp.value || '').trim().toLowerCase();
+    if (q0) terms.push(q0);
+  }
   var wrap = findUp(inp, 'vp-list') || el('vp-list') || document;
   var tables = wrap.querySelectorAll('table.data');
   for (var t = 0; t < tables.length; t++) {
@@ -2119,7 +2263,7 @@ function filterRows(inp) {
     if (!tb) continue;
     var rows = tb.getElementsByTagName('tr');
     for (var r = 0; r < rows.length; r++) {
-      rows[r].style.display = (!q || rows[r].textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+      rows[r].style.display = matchesTerms(rows[r].textContent.toLowerCase(), terms, mode) ? '' : 'none';
     }
   }
 }
@@ -2343,10 +2487,16 @@ function initGraph(hostOverride) {
 
   if (!G.keepFilters) {
     G.pos = {};
+    G.pinned = {};
+    G._isolatedFocus = null;
     var defMax = Math.min(Math.max(nodes.length, 10), 120);
-    G.f = { q: '', types: {}, rels: {}, only: links.length > 0, maxN: defMax, hops: 0 };
+    G.f = { q: '', qs: [''], qMode: 'or', types: {}, rels: {}, only: links.length > 0, maxN: defMax, hops: 0 };
     for (var tk in typeCount) if (typeCount.hasOwnProperty(tk)) G.f.types[tk] = true;
     for (var rk in relTypes) if (relTypes.hasOwnProperty(rk)) G.f.rels[rk] = true;
+  } else {
+    if (!G.f.qs || !G.f.qs.length) G.f.qs = [G.f.q || ''];
+    if (!G.f.qMode) G.f.qMode = 'or';
+    if (!G.pinned) G.pinned = {};
   }
   G.keepFilters = false;
   G.built = true;
@@ -2379,8 +2529,96 @@ function syncGraphPanelUI() {
   var slider = el('gmax'), numInp = el('gmaxnum');
   if (slider) slider.value = G.f.maxN;
   if (numInp) numInp.value = G.f.maxN;
-  if (el('gq')) el('gq').value = G.f.q;
   if (el('gonly')) el('gonly').checked = G.f.only;
+  var hs = el('ghopsel');
+  if (hs) hs.value = String(G.f.hops || 0);
+  renderGraphSearchFields();
+}
+
+function renderGraphSearchFields(focusIdx) {
+  var host = el('gq-wrap');
+  if (!host) return;
+  if (!G.f.qs || !G.f.qs.length) G.f.qs = [G.f.q || ''];
+  var h = [];
+  for (var i = 0; i < G.f.qs.length; i++) {
+    var isFirst = (i === 0);
+    var ph = isFirst ? '🔍 Knoten filtern (z. B. Capability) …' : '＋ weiterer Suchbegriff (z. B. OperationalConstraint) …';
+    h.push('<div class="ms-row">' +
+      '<input' + (isFirst ? ' id="gq"' : '') + ' class="gq" data-idx="' + i + '" list="eam-st-list" placeholder="' + ph + '" value="' + esc(G.f.qs[i] || '') + '" oninput="graphSearchInput(Number(this.dataset.idx),this.value)">' +
+      (isFirst
+        ? '<button type="button" class="ms-add" onclick="graphAddSearch()" title="Weiteres Suchfeld hinzufügen (ODER-verknüpft)">＋</button>'
+        : '<button type="button" class="ms-rem" data-idx="' + i + '" onclick="graphRemoveSearch(Number(this.dataset.idx))" title="Suchfeld entfernen">✕</button>') +
+    '</div>');
+  }
+  if (G.f.qs.length > 1) {
+    h.push('<div class="ms-mode-row">' +
+      '<span>Kombination:</span>' +
+      '<button type="button" class="ms-pill' + (G.f.qMode !== 'and' ? ' on' : '') + '" data-m="or" onclick="graphSetSearchMode(this.dataset.m)" title="Zusätzliche Elemente einblenden (ODER)">＋ ODER</button>' +
+      '<button type="button" class="ms-pill' + (G.f.qMode === 'and' ? ' on' : '') + '" data-m="and" onclick="graphSetSearchMode(this.dataset.m)" title="Nur Treffer mit allen Begriffen (UND)">∩ UND</button>' +
+      '<button type="button" class="ms-pill" onclick="graphClearSearches()" title="Alle Suchfelder leeren">Leeren</button>' +
+    '</div>');
+  }
+  host.innerHTML = h.join('');
+  if (typeof focusIdx === 'number') {
+    var ins = host.querySelectorAll('input.gq');
+    if (ins[focusIdx]) ins[focusIdx].focus();
+  }
+}
+
+function graphSearchInput(idx, val) {
+  if (!G.f.qs) G.f.qs = [''];
+  G.f.qs[idx] = val;
+  G.f.q = G.f.qs[0] || '';
+  applyGraphFilters(false);
+}
+
+function graphAddSearch() {
+  if (!G.f.qs) G.f.qs = [G.f.q || ''];
+  G.f.qs.push('');
+  renderGraphSearchFields(G.f.qs.length - 1);
+}
+
+function graphRemoveSearch(idx) {
+  if (!G.f.qs || G.f.qs.length <= 1) return;
+  G.f.qs.splice(idx, 1);
+  G.f.q = G.f.qs[0] || '';
+  renderGraphSearchFields();
+  applyGraphFilters(false);
+}
+
+function graphSetSearchMode(m) {
+  G.f.qMode = (m === 'and') ? 'and' : 'or';
+  renderGraphSearchFields();
+  applyGraphFilters(false);
+}
+
+function graphClearSearches() {
+  G.f.qs = [''];
+  G.f.q = '';
+  G.pinned = {};
+  renderGraphSearchFields(0);
+  applyGraphFilters(true);
+}
+
+function refreshGraphChips() {
+  var tc = [], t, k, i, types = [];
+  for (k in G.typeCount) { if (G.typeCount.hasOwnProperty(k)) types.push(k); }
+  types.sort(function (a, b) { return G.typeCount[b] - G.typeCount[a]; });
+  for (i = 0; i < types.length; i++) {
+    t = types[i];
+    tc.push('<span class="gchip' + (G.f.types[t] ? '' : ' off') + '" data-t="' + esc(t) + '" onclick="graphToggleType(this.dataset.t)"><i style="background:' + stColor(t) + '"></i>' + esc(t || '(ohne)') + ' <em>' + G.typeCount[t] + '</em></span>');
+  }
+  if (el('gtypes')) el('gtypes').innerHTML = tc.join('') || '<span class="dim">—</span>';
+
+  var rc = [], rels = [];
+  for (k in G.relTypes) { if (G.relTypes.hasOwnProperty(k)) rels.push(k); }
+  rels.sort(function (a, b) { return G.relTypes[b] - G.relTypes[a]; });
+  for (i = 0; i < rels.length; i++) {
+    t = rels[i];
+    if (!G.f.rels.hasOwnProperty(t)) G.f.rels[t] = true;
+    rc.push('<span class="gchip rel' + (G.f.rels[t] ? '' : ' off') + '" data-t="' + esc(t) + '" onclick="graphToggleRel(this.dataset.t)">' + esc(t) + ' <em>' + G.relTypes[t] + '</em></span>');
+  }
+  if (el('grels')) el('grels').innerHTML = rc.join('') || '<span class="dim">—</span>';
 }
 
 /* Synchronisierte Steuerung: Schieberegler + Manuelles Zahlenfeld + Schnellwahl-Pills! */
@@ -2436,16 +2674,16 @@ function buildGraphPanel(host) {
   h.push('<div class="gpanel">');
   h.push('<div class="ghead">🎛️ Graph-Steuerung &amp; Filter</div>');
 
-  h.push('<div class="grow"><input id="gq" class="gq" placeholder="🔍 Knoten im Graph filtern …" oninput="graphQuickChange()"></div>');
+  h.push('<div class="grow" id="gq-wrap"></div>');
   h.push('<div class="grow"><label class="gcb"><input type="checkbox" id="gonly" ' + (G.f.only ? 'checked ' : '') + 'onchange="applyGraphFilters(true)"> Nur verbundene Knoten zeigen</label></div>');
 
   /* FEINGRANULARE KNOTENANZAHL: Manuelles Zahlenfeld + Schieberegler (step=1) + Schnellwahl */
-  h.push('<div class="grow" style="background:#F8FAFC;border:1px solid var(--border);border-radius:8px;padding:8px 10px">');
+  h.push('<div class="grow" style="background:#F8FAFC;border:1px solid var(--border);border-radius:8px;padding:7px 9px">');
   h.push('<div class="g-num-row">' +
-    '<label for="gmaxnum" style="font-weight:700;color:var(--bw-blue);font-size:12px">Max. Knotenanzahl:</label>' +
-    '<input type="number" id="gmaxnum" class="g-num-inp" min="1" max="5000" step="1" value="' + G.f.maxN + '" title="Knotenanzahl manuell eingeben" oninput="graphSetMaxN(this.value, \'number\')">' +
+    '<label for="gmaxnum" style="font-weight:700;color:var(--bw-blue);font-size:12px">Max. Knoten:</label>' +
+    '<input type="number" id="gmaxnum" class="g-num-inp" min="1" max="5000" step="1" value="' + G.f.maxN + '" title="Knotenanzahl manuell eingeben" oninput="graphSetMaxN(this.value, \x27number\x27)">' +
   '</div>');
-  h.push('<input type="range" id="gmax" style="width:100%;accent-color:var(--bw-blue);cursor:pointer" min="1" max="' + maxSlider + '" step="1" value="' + G.f.maxN + '" oninput="graphSetMaxN(this.value, \'slider\')">');
+  h.push('<input type="range" id="gmax" style="width:100%;accent-color:var(--bw-blue);cursor:pointer" min="1" max="' + maxSlider + '" step="1" value="' + G.f.maxN + '" oninput="graphSetMaxN(this.value, \x27slider\x27)">');
   var allN = Math.max(1, G.baseNodes.length);
   h.push('<div class="g-quick-pills">' +
     '<span class="gpill" data-n="15" onclick="graphSetMaxN(15)">15</span>' +
@@ -2458,30 +2696,30 @@ function buildGraphPanel(host) {
   h.push('</div>');
 
   /* Layout-Wahl */
-  h.push('<div class="gsect"><b>Darstellungs-Layout</b>' +
+  h.push('<div class="gsect"><b>Layout</b>' +
     '<div class="gbtns" style="margin-top:4px">' +
-      '<button class="glay-btn' + (G.layout === 'force' ? ' on' : '') + '" data-lay="force" onclick="graphSetLayout(\'force\')" title="Kraftbasiertes Cluster-Netzwerk">⚡ Netzwerk</button>' +
-      '<button class="glay-btn' + (G.layout === 'layered' ? ' on' : '') + '" data-lay="layered" onclick="graphSetLayout(\'layered\')" title="Geordnet nach Architektur-Schichten (Konzept → Service → Logisch → Technik)">🏛️ Schichten</button>' +
-      '<button class="glay-btn' + (G.layout === 'radial' ? ' on' : '') + '" data-lay="radial" onclick="graphSetLayout(\'radial\')" title="Konzentrische Ringe um das zentrale Element">🎯 Radial</button>' +
+      '<button class="glay-btn' + (G.layout === 'force' ? ' on' : '') + '" data-lay="force" onclick="graphSetLayout(this.dataset.lay)" title="Kraftbasiertes Cluster-Netzwerk">⚡ Netzwerk</button>' +
+      '<button class="glay-btn' + (G.layout === 'layered' ? ' on' : '') + '" data-lay="layered" onclick="graphSetLayout(this.dataset.lay)" title="Geordnet nach Architektur-Schichten">🏛️ Schichten</button>' +
+      '<button class="glay-btn' + (G.layout === 'radial' ? ' on' : '') + '" data-lay="radial" onclick="graphSetLayout(this.dataset.lay)" title="Konzentrische Ringe um Fokus">🎯 Radial</button>' +
     '</div></div>');
 
   if (G.mode === 'elem' && G.root) {
     var rn = OBJS[String(G.root)];
     h.push('<div class="gsect"><b>Umfeld-Tiefe von:</b><div class="dim">' + esc(rn ? rn.name : '') + '</div>');
     h.push('<div class="gbtns" style="margin-top:4px">Ebenen: ' +
-      '<button class="' + (G.hops === 1 ? 'on' : '') + '" onclick="elementExpand(1)">1 Ebene</button>' +
-      '<button class="' + (G.hops === 2 ? 'on' : '') + '" onclick="elementExpand(2)">2 Ebenen</button>' +
-      '<button class="' + (G.hops === 3 ? 'on' : '') + '" onclick="elementExpand(3)">3 Ebenen</button>' +
+      '<button class="' + (G.hops === 1 ? 'on' : '') + '" onclick="elementExpand(1)">1</button>' +
+      '<button class="' + (G.hops === 2 ? 'on' : '') + '" onclick="elementExpand(2)">2</button>' +
+      '<button class="' + (G.hops === 3 ? 'on' : '') + '" onclick="elementExpand(3)">3</button>' +
     '</div>');
     h.push('<div class="dim" id="glvl">aktuell: ' + G.hops + ' Ebene(n) · ' + G.baseNodes.length + ' Knoten</div></div>');
   }
 
-  h.push('<div class="gsect"><b>Elementtypen</b> <span class="dim">(Klick = ein/aus)</span>' +
+  h.push('<details class="gsect gsect-det" open><summary>Elementtypen</summary>' +
     '<div style="margin:3px 0"><a href="javascript:graphAllTypes(true)" style="font-size:11px;color:var(--bw-blue)">Alle an</a> · <a href="javascript:graphAllTypes(false)" style="font-size:11px;color:var(--bw-blue)">Alle aus</a></div>' +
-    '<div class="gchips" id="gtypes"></div></div>');
-  h.push('<div class="gsect"><b>Beziehungstypen</b><div class="gchips" id="grels"></div></div>');
+    '<div class="gchips" id="gtypes"></div></details>');
+  h.push('<details class="gsect gsect-det"><summary>Beziehungstypen</summary><div class="gchips" id="grels"></div></details>');
 
-  h.push('<div class="gsect"><b>Fokus &amp; Isolation</b><div class="dim" id="gfocus">Knoten anklicken für Details (Doppelklick = Nachbarschaft isolieren)</div>' +
+  h.push('<div class="gsect"><b>Fokus &amp; Nachbarn</b><div class="dim" id="gfocus">Klick: Details · Doppelklick: Nachbarn einblenden</div>' +
     '<div class="grow" id="ghops" style="display:' + (G.focus ? 'block' : 'none') + '">Nachbarschaft isolieren: <select id="ghopsel" onchange="applyGraphFilters(true)"><option value="0">Aus (alle zeigen)</option><option value="1">1 Ebene um Fokus</option><option value="2">2 Ebenen um Fokus</option><option value="3">3 Ebenen um Fokus</option></select></div></div>');
   h.push('<div class="gsect dim" id="gstat"></div>');
   h.push('</div>'); /* /gpanel */
@@ -2490,28 +2728,27 @@ function buildGraphPanel(host) {
   h.push('<div class="gmain">');
   h.push('<div class="gtoolbar">' +
     '<div class="gbtns">' +
-      '<b>Zoom &amp; Beschriftung:</b> ' +
-      '<button onclick="graphZoom(0.5, 0.5, 0.82)">🔍＋</button>' +
-      '<button onclick="graphZoom(0.5, 0.5, 1.22)">🔍－</button>' +
+      '<button onclick="graphZoom(0.5, 0.5, 0.82)" title="Vergrößern">🔍＋</button>' +
+      '<button onclick="graphZoom(0.5, 0.5, 1.22)" title="Verkleinern">🔍－</button>' +
       '<button onclick="graphResetView()">⛶ Einpassen</button>' +
-      '<button onclick="graphRelayout()">🔄 Neu berechnen</button>' +
+      '<button onclick="graphRelayout()">🔄 Neu anordnen</button>' +
       '<span style="margin-left:6px">Labels: ' +
         '<select onchange="graphSetLblMode(this.value)" style="padding:3px 6px;border:1px solid #C6D2DA;border-radius:5px;font-size:11.5px">' +
-          '<option value="auto"' + (G.lblMode === 'auto' ? ' selected' : '') + '>Automatisch</option>' +
-          '<option value="all"' + (G.lblMode === 'all' ? ' selected' : '') + '>Alle Knoten beschriften</option>' +
-          '<option value="hubs"' + (G.lblMode === 'hubs' ? ' selected' : '') + '>Nur Hauptknoten</option>' +
+          '<option value="auto"' + (G.lblMode === 'auto' ? ' selected' : '') + '>Auto</option>' +
+          '<option value="all"' + (G.lblMode === 'all' ? ' selected' : '') + '>Alle</option>' +
+          '<option value="hubs"' + (G.lblMode === 'hubs' ? ' selected' : '') + '>Hauptknoten</option>' +
         '</select>' +
       '</span> ' +
-      '<label style="margin-left:6px;cursor:pointer"><input type="checkbox" ' + (G.showEdgeLbl ? 'checked ' : '') + 'onchange="graphToggleEdgeLbl(this)"> Beziehungsnamen an Pfeilen</label>' +
+      '<label style="margin-left:6px;cursor:pointer"><input type="checkbox" ' + (G.showEdgeLbl ? 'checked ' : '') + 'onchange="graphToggleEdgeLbl(this)"> Kanten-Labels</label>' +
     '</div>' +
     '<div class="gbtns">' +
-      '<button style="background:#FEF3C7;color:#92400E;border-color:#F59E0B" onclick="exportGraphPNG()">📸 Graph als PNG</button>' +
-      '<button style="background:#E6F4F1;color:#065F46;border-color:#10B981" onclick="exportGraphXLSX()">📊 Graph als Excel (.xlsx)</button>' +
+      '<button style="background:#FEF3C7;color:#92400E;border-color:#F59E0B" onclick="exportGraphPNG()">📸 PNG</button>' +
+      '<button style="background:#E6F4F1;color:#065F46;border-color:#10B981" onclick="exportGraphXLSX()">📊 Excel</button>' +
     '</div>' +
   '</div>');
 
   /* Farblegende der Architekturschichten */
-  h.push('<div class="glegend"><span title="Farben gemäß ADMBw/NAFv4: hell = Elementfüllung, Rand = Schichtfarbe"><b>Schicht-Farben (ADMBw/NAFv4):</b></span>');
+  h.push('<div class="glegend">');
   for (var ck in CAT_META) {
     if (!CAT_META.hasOwnProperty(ck)) continue;
     h.push('<span class="gleg-item"><i class="gleg-dot" style="background:' + CAT_META[ck].fill + ';border:2px solid ' + CAT_META[ck].color + ';border-radius:50%"></i>' + esc(CAT_META[ck].label) + '</span>');
@@ -2523,50 +2760,35 @@ function buildGraphPanel(host) {
   h.push('</div>'); /* /gmain */
   h.push('</div>'); /* /gwrap */
   host.innerHTML = h.join('');
-
-  var tc = [], t, types = [];
-  for (k in G.typeCount) { if (G.typeCount.hasOwnProperty(k)) types.push(k); }
-  types.sort(function (a, b) { return G.typeCount[b] - G.typeCount[a]; });
-  for (i = 0; i < types.length; i++) {
-    t = types[i];
-    tc.push('<span class="gchip' + (G.f.types[t] ? '' : ' off') + '" onclick="graphToggleType(\'' + esc(t).replace(/'/g, '&#39;') + '\')"><i style="background:' + stColor(t) + '"></i>' + esc(t || '(ohne)') + ' <em>' + G.typeCount[t] + '</em></span>');
-  }
-  if (el('gtypes')) el('gtypes').innerHTML = tc.join('') || '<span class="dim">—</span>';
-
-  var rc = [], rels = [];
-  for (k in G.relTypes) { if (G.relTypes.hasOwnProperty(k)) rels.push(k); }
-  rels.sort(function (a, b) { return G.relTypes[b] - G.relTypes[a]; });
-  for (i = 0; i < rels.length; i++) {
-    t = rels[i];
-    if (!G.f.rels.hasOwnProperty(t)) G.f.rels[t] = true;
-    rc.push('<span class="gchip rel' + (G.f.rels[t] ? '' : ' off') + '" onclick="graphToggleRel(\'' + esc(t).replace(/'/g, '&#39;') + '\')">' + esc(t) + ' <em>' + G.relTypes[t] + '</em></span>');
-  }
-  if (el('grels')) el('grels').innerHTML = rc.join('') || '<span class="dim">—</span>';
+  renderGraphSearchFields();
+  refreshGraphChips();
 }
 
 function graphAllTypes(on) {
   for (var k in G.typeCount) {
     if (G.typeCount.hasOwnProperty(k)) G.f.types[k] = !!on;
   }
-  buildGraphPanel(G.hostEl);
-  syncGraphPanelUI();
+  refreshGraphChips();
   applyGraphFilters(true);
 }
 
 function graphQuickChange() {
-  var q = el('gq'); if (q) G.f.q = q.value;
+  var q = el('gq');
+  if (q) {
+    G.f.q = q.value;
+    if (!G.f.qs) G.f.qs = [''];
+    G.f.qs[0] = q.value;
+  }
   applyGraphFilters(false);
 }
 function graphToggleType(t) {
   G.f.types[t] = !G.f.types[t];
-  buildGraphPanel(G.hostEl);
-  syncGraphPanelUI();
+  refreshGraphChips();
   applyGraphFilters(false);
 }
 function graphToggleRel(t) {
   G.f.rels[t] = !G.f.rels[t];
-  buildGraphPanel(G.hostEl);
-  syncGraphPanelUI();
+  refreshGraphChips();
   applyGraphFilters(false);
 }
 
@@ -2574,9 +2796,15 @@ function applyGraphFilters(doLayout) {
   var i, j;
   var only = el('gonly') ? el('gonly').checked : G.f.only;
   G.f.only = only;
-  var q = (el('gq') ? el('gq').value : G.f.q) || '';
-  G.f.q = q;
-  var ql = q.toLowerCase();
+  if (!G.f.qs || !G.f.qs.length) G.f.qs = [G.f.q || ''];
+  var terms = [];
+  for (i = 0; i < G.f.qs.length; i++) {
+    var tv = String(G.f.qs[i] || '').trim().toLowerCase();
+    if (tv) terms.push(tv);
+  }
+  G.f.q = G.f.qs[0] || '';
+  var qMode = G.f.qMode || 'or';
+  var hasPinned = !!(G.pinned && Object.keys(G.pinned).length > 0);
 
   var links = [];
   for (i = 0; i < G.baseLinks.length; i++) {
@@ -2586,8 +2814,11 @@ function applyGraphFilters(doLayout) {
   var nodeSet = {}, keep = [];
   for (i = 0; i < G.baseNodes.length; i++) {
     var n = G.baseNodes[i];
-    if (!G.f.types[n.st]) continue;
-    if (ql && (n.name + ' ' + n.alias + ' ' + n.st).toLowerCase().indexOf(ql) < 0) continue;
+    var isPin = !!(G.pinned && G.pinned[n.id]);
+    if (!isPin) {
+      if (!G.f.types[n.st]) continue;
+      if (terms.length && !matchesTerms((n.name + ' ' + n.alias + ' ' + n.st + ' ' + (n.pkg || '')).toLowerCase(), terms, qMode)) continue;
+    }
     nodeSet[n.id] = n;
     keep.push(n);
   }
@@ -2595,7 +2826,7 @@ function applyGraphFilters(doLayout) {
   for (i = 0; i < links.length; i++) {
     if (nodeSet[links[i].a] && nodeSet[links[i].b]) flinks.push(links[i]);
   }
-  if (G.f.only && flinks.length > 0) {
+  if (G.f.only && !terms.length && !hasPinned && flinks.length > 0) {
     var deg = {};
     for (i = 0; i < flinks.length; i++) { deg[flinks[i].a] = (deg[flinks[i].a] || 0) + 1; deg[flinks[i].b] = (deg[flinks[i].b] || 0) + 1; }
     var keep2 = [];
@@ -2628,7 +2859,7 @@ function applyGraphFilters(doLayout) {
     flinks = fl2;
   }
 
-  /* Max. Knoten (Top nach Verbindungsgrad + verbundene Nachbarn bevorzugen) */
+  /* Max. Knoten (Fokus & aufgeklappte Nachbarn zuerst, dann nach Verbindungsgrad) */
   if (keep.length > G.f.maxN) {
     var sorted = keep.slice(0);
     sorted.sort(function (a, b) {
@@ -2636,6 +2867,9 @@ function applyGraphFilters(doLayout) {
         if (a.id === G.focus) return -1;
         if (b.id === G.focus) return 1;
       }
+      var pa = (G.pinned && G.pinned[a.id]) ? 1 : 0;
+      var pb = (G.pinned && G.pinned[b.id]) ? 1 : 0;
+      if (pa !== pb) return pb - pa;
       return b.deg - a.deg;
     });
     var adjMap = {};
@@ -2994,31 +3228,34 @@ function drawGraph(final) {
         parts.push('<text class="nst" y="' + (r + 12).toFixed(1) + '" text-anchor="middle">«' + esc(shortLabel(nd.st, 22)) + '»</text>');
       }
     }
-    parts.push('<title>' + esc(nd.name + (nd.st ? '  «' + nd.st + '»' : '') + ' (' + degVal + ' Verbindungen) — Ziehen: Verschieben · Klick: Fokus · Doppelklick: Nachbarschaft isolieren') + '</title>');
+    parts.push('<title>' + esc(nd.name + (nd.st ? '  «' + nd.st + '»' : '') + ' (' + degVal + ' Verbindungen) — Ziehen: Verschieben · Klick: Fokus · Doppelklick: Nachbarn einblenden / isolieren') + '</title>');
     parts.push('</g>');
   }
   parts.push('</svg>');
   host.innerHTML = parts.join('');
+
+  if (!host.dataset.dblBound) {
+    host.dataset.dblBound = '1';
+    host.addEventListener('dblclick', function (e) {
+      var g = findUp(e.target, 'gn');
+      if (!g) return;
+      var oid = g.getAttribute('data-oid');
+      if (oid && Date.now() - _lastGExpandTs > 450) {
+        graphExpandNeighbors(oid);
+      }
+    });
+  }
 
   var svg = el('gsvg');
   if (!svg) return;
   svg.addEventListener('mousedown', graphPanStart);
   svg.addEventListener('wheel', graphWheel, false);
   svg.addEventListener('click', graphClick);
-  svg.addEventListener('dblclick', function (e) {
-    var g = findUp(e.target, 'gn');
-    if (!g) return;
-    var oid = g.getAttribute('data-oid');
-    G.focus = oid;
-    var sel = el('ghopsel');
-    if (sel && sel.value === '0') sel.value = '1';
-    G._autoFit = true;
-    applyGraphFilters(true);
-  });
   if (final) renderGraphInfo();
 }
 
 var _pan = null, _panned = false, _dragNode = null;
+var _lastGClick = { oid: '', ts: 0 }, _lastGExpandTs = 0;
 function graphPanStart(e) {
   var svg = el('gsvg');
   if (!svg || !G.vb) return;
@@ -3049,8 +3286,7 @@ function graphPanStart(e) {
         if (la === String(oid) || lb === String(oid)) conLbls.push({ el: tl, a: la, b: lb });
       }
       g.style.cursor = 'grabbing';
-      svg.appendChild(g);
-      _dragNode = { g: g, nd: nd, oid: String(oid), sx: e.clientX, sy: e.clientY, ox: nd.x, oy: nd.y, kx: kx, ky: ky, lines: conLines, lbls: conLbls };
+      _dragNode = { g: g, nd: nd, oid: String(oid), sx: e.clientX, sy: e.clientY, ox: nd.x, oy: nd.y, kx: kx, ky: ky, lines: conLines, lbls: conLbls, lifted: false };
       window.addEventListener('mousemove', graphPanMove);
       window.addEventListener('mouseup', graphPanEnd);
       return;
@@ -3064,7 +3300,14 @@ function graphPanMove(e) {
   if (_dragNode) {
     var d = _dragNode;
     var dx = e.clientX - d.sx, dy = e.clientY - d.sy;
-    if (Math.abs(dx) + Math.abs(dy) > 5) _panned = true;
+    if (Math.abs(dx) + Math.abs(dy) > 4) {
+      _panned = true;
+      if (!d.lifted) {
+        d.lifted = true;
+        var sEl = el('gsvg');
+        if (sEl && d.g.parentNode === sEl) sEl.appendChild(d.g);
+      }
+    }
     d.nd.x = d.ox + dx * d.kx;
     d.nd.y = d.oy + dy * d.ky;
     d.g.setAttribute('transform', 'translate(' + d.nd.x.toFixed(1) + ',' + d.nd.y.toFixed(1) + ')');
@@ -3096,6 +3339,9 @@ function graphPanMove(e) {
 function graphPanEnd() {
   if (_dragNode) {
     _dragNode.g.style.cursor = 'grab';
+    if (_panned && _dragNode.nd) {
+      G.pos[_dragNode.nd.id] = { x: _dragNode.nd.x, y: _dragNode.nd.y };
+    }
     _dragNode = null;
   }
   _pan = null;
@@ -3112,17 +3358,142 @@ function graphWheel(e) {
   var fy = (e.clientY - rect.top) / rect.height;
   graphZoom(fx, fy, e.deltaY < 0 ? 0.85 : 1.18);
 }
+function graphExpandNeighbors(oid) {
+  oid = String(oid || '');
+  if (!oid) return;
+  _lastGExpandTs = Date.now();
+  var i, center = null;
+  var baseMap = {};
+  for (i = 0; i < G.baseNodes.length; i++) {
+    baseMap[String(G.baseNodes[i].id)] = G.baseNodes[i];
+    if (String(G.baseNodes[i].id) === oid) center = G.baseNodes[i];
+  }
+  if (!center) return;
+  var viewSet = {};
+  for (i = 0; i < (G.viewNodes || []).length; i++) viewSet[String(G.viewNodes[i].id)] = true;
+
+  /* Alle direkten Nachbarn aus dem Gesamtmodell (CONS/OBJS) ermitteln */
+  var nbIds = {}, nbList = [];
+  for (i = 0; i < CONS.length; i++) {
+    var c = CONS[i];
+    var ca = String(c.a), cb = String(c.b), other = null;
+    if (ca === oid && cb !== oid) other = cb;
+    else if (cb === oid && ca !== oid) other = ca;
+    if (!other || nbIds[other]) continue;
+    var ob = OBJS[other];
+    if (!ob || ob.type === 'Boundary' || /^proxyconn?ector$/i.test(ob.st || '')) continue;
+    nbIds[other] = true;
+    nbList.push(ob);
+  }
+  if (!nbList.length) {
+    toast('Knoten „' + (center.name || oid) + '“ hat keine weiteren Nachbarn im Modell.');
+    return;
+  }
+
+  if (!G.pinned) G.pinned = {};
+  G.pinned[oid] = true;
+  var addedVisible = 0, addedBase = 0;
+  var cx = center.x || 0, cy = center.y || 0;
+  for (i = 0; i < nbList.length; i++) {
+    var nbObj = nbList[i], nid = String(nbObj.id);
+    G.pinned[nid] = true;
+    if (!viewSet[nid]) addedVisible++;
+    if (!baseMap[nid]) {
+      var ang = (i / Math.max(1, nbList.length)) * Math.PI * 2;
+      var rad = 115 + (i % 2) * 32;
+      var nn = { id: nid, name: nbObj.name, st: nbObj.st, alias: nbObj.alias, pkg: nbObj.pkg, deg: 0, x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad, dx: 0, dy: 0 };
+      G.baseNodes.push(nn);
+      baseMap[nid] = nn;
+      G.pos[nid] = { x: nn.x, y: nn.y };
+      G.typeCount[nn.st] = (G.typeCount[nn.st] || 0) + 1;
+      addedBase++;
+    }
+    G.f.types[nbObj.st] = true;
+  }
+
+  /* Fehlende Kanten zu neuen/sichtbaren Nachbarn in G.baseLinks & G.nbr aufnehmen */
+  var linkKeys = {};
+  for (i = 0; i < G.baseLinks.length; i++) {
+    var bl = G.baseLinks[i];
+    linkKeys[bl.a + '|' + bl.b + '|' + bl.st] = true;
+  }
+  for (i = 0; i < CONS.length; i++) {
+    var cn = CONS[i], la = String(cn.a), lb = String(cn.b);
+    if (!baseMap[la] || !baseMap[lb] || la === lb) continue;
+    if (!(la === oid || lb === oid || nbIds[la] || nbIds[lb])) continue;
+    var rst = cn.st || cn.type || 'Verbindung';
+    var lk = la + '|' + lb + '|' + rst;
+    if (linkKeys[lk]) continue;
+    linkKeys[lk] = true;
+    var nl = { a: la, b: lb, st: rst, na: baseMap[la], nb: baseMap[lb] };
+    G.baseLinks.push(nl);
+    baseMap[la].deg++; baseMap[lb].deg++;
+    G.relTypes[rst] = (G.relTypes[rst] || 0) + 1;
+    G.f.rels[rst] = true;
+    if (!G.nbr[la]) G.nbr[la] = [];
+    if (!G.nbr[lb]) G.nbr[lb] = [];
+    G.nbr[la].push({ id: lb, st: rst, dir: 1 });
+    G.nbr[lb].push({ id: la, st: rst, dir: -1 });
+  }
+  /* Auch bereits vorhandene ausgeblendete Beziehungstypen am Fokus einblenden */
+  var curNb = G.nbr[oid] || [];
+  for (i = 0; i < curNb.length; i++) G.f.rels[curNb[i].st] = true;
+
+  G.focus = oid;
+  var fs = {}; fs[oid] = true;
+  for (i = 0; i < nbList.length; i++) fs[String(nbList[i].id)] = true;
+  G.fset = fs;
+
+  var sel = el('ghopsel');
+  if (addedVisible > 0) {
+    if (sel) sel.value = '0';
+    G.f.hops = 0;
+    G._isolatedFocus = null;
+    var needMax = (G.viewNodes ? G.viewNodes.length : 0) + addedVisible;
+    if (needMax > G.f.maxN) {
+      G.f.maxN = Math.min(5000, needMax);
+      var sl = el('gmax'), nm = el('gmaxnum');
+      if (sl) { if (G.f.maxN > parseInt(sl.max, 10)) sl.max = String(G.f.maxN); sl.value = String(G.f.maxN); }
+      if (nm) nm.value = String(G.f.maxN);
+    }
+    refreshGraphChips();
+    G._autoFit = true;
+    applyGraphFilters(true);
+    var fdiv1 = el('gfocus'); if (fdiv1) fdiv1.textContent = 'Fokus: ' + center.name + ' (+' + addedVisible + ' Nachbarn)';
+    var hops1 = el('ghops'); if (hops1) hops1.style.display = 'block';
+    if (typeof toast === 'function') toast('✓ ' + addedVisible + ' Nachbar(n) von „' + esc(center.name) + '“ eingeblendet (' + nbList.length + ' direkt verbunden)');
+  } else {
+    /* Alle direkten Nachbarn bereits sichtbar -> 1-Hop-Nachbarschaft umschalten (isolieren / wieder alle zeigen) */
+    var nextHops = (G.f.hops === 1 && G._isolatedFocus === oid) ? 0 : 1;
+    if (sel) sel.value = String(nextHops);
+    G.f.hops = nextHops;
+    G._isolatedFocus = nextHops ? oid : null;
+    G._autoFit = true;
+    applyGraphFilters(true);
+    var fdiv2 = el('gfocus'); if (fdiv2) fdiv2.textContent = 'Fokus: ' + center.name + (nextHops ? ' (Nachbarschaft isoliert)' : '');
+    var hops2 = el('ghops'); if (hops2) hops2.style.display = 'block';
+    if (typeof toast === 'function') toast(nextHops ? ('🎯 Nachbarschaft von „' + esc(center.name) + '“ isoliert (' + nbList.length + ' Nachbarn) — erneut doppelklicken zeigt wieder alle') : '✓ Alle Knoten wieder eingeblendet');
+  }
+}
 function graphClick(e) {
   if (_panned) { _panned = false; return; }
   var g = findUp(e.target, 'gn');
   if (g) {
     var oid = g.getAttribute('data-oid');
+    var now = Date.now();
+    if (String(_lastGClick.oid) === String(oid) && (now - _lastGClick.ts) < 460) {
+      _lastGClick = { oid: '', ts: 0 };
+      graphExpandNeighbors(oid);
+      return;
+    }
+    _lastGClick = { oid: String(oid), ts: now };
     graphFocus(oid);
   } else {
-    G.focus = null; G.fset = null;
+    _lastGClick = { oid: '', ts: 0 };
+    G.focus = null; G.fset = null; G._isolatedFocus = null;
     var sel = el('ghopsel'); if (sel) sel.value = '0'; G.f.hops = 0;
     drawGraph(true);
-    var fdiv = el('gfocus'); if (fdiv) fdiv.textContent = 'Knoten anklicken für Details (Doppelklick = Nachbarschaft isolieren)';
+    var fdiv = el('gfocus'); if (fdiv) fdiv.textContent = 'Klick: Details · Doppelklick: Nachbarn einblenden';
     var hops = el('ghops'); if (hops) hops.style.display = 'none';
   }
 }

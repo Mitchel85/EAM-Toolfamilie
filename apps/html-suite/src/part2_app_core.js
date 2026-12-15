@@ -1331,12 +1331,19 @@ function openModal(title, bodyHtml, footHtml) {
   m.removeAttribute('hidden');
 }
 
+var _CACHED_ADMBW_QS_RULES = null;
 function buildCurrentMdgRules() {
-  var rules = { elementStereotypes: [], connectorRules: [] };
   if (typeof KI !== 'undefined' && KI._mdgRules) {
     var mr = KI._mdgRules();
     if (mr && ((mr.elementStereotypes && mr.elementStereotypes.length) || (mr.connectorRules && mr.connectorRules.length))) return mr;
   }
+  if (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.qsRules && typeof EAMMDG !== 'undefined' && EAMMDG.expandCompactQsRules) {
+    if (!_CACHED_ADMBW_QS_RULES) {
+      _CACHED_ADMBW_QS_RULES = EAMMDG.expandCompactQsRules(ADMBW_DATA.qsRules);
+    }
+    return _CACHED_ADMBW_QS_RULES;
+  }
+  var rules = { elementStereotypes: [], connectorRules: [] };
   if (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp) {
     var seenEl = {};
     for (var v in ADMBW_DATA.vp) {
@@ -1350,6 +1357,21 @@ function buildCurrentMdgRules() {
     }
   }
   return rules;
+}
+
+function filterQsRows(sev, btn) {
+  var tbl = document.getElementById('qs-findings-tbl');
+  if (!tbl) return;
+  var rows = tbl.querySelectorAll('tbody tr');
+  for (var i = 0; i < rows.length; i++) {
+    var rs = rows[i].getAttribute('data-sev') || '';
+    rows[i].style.display = (!sev || sev === 'all' || rs === sev) ? '' : 'none';
+  }
+  var bar = document.getElementById('qs-filter-bar');
+  if (bar) {
+    var bs = bar.querySelectorAll('button');
+    for (var j = 0; j < bs.length; j++) bs[j].classList.toggle('pri', bs[j] === btn);
+  }
 }
 
 function openQsModal() {
@@ -1437,11 +1459,17 @@ function openQsModal() {
   var warnungen = findings.filter(function (f) { return f.severity === 'warning'; });
   var hinweise = findings.filter(function (f) { return f.severity === 'info'; });
 
-  var h = ['<div class="qs-dialog-body" style="max-height:62vh;overflow-y:auto">'];
-  h.push('<div class="qs-summary" style="margin-bottom:12px;padding:8px 12px;background:#f3f4f6;border-radius:6px;font-size:13px">');
+  var hasCustomMdg = !!(typeof KI !== 'undefined' && KI._mdgRules && KI._mdgRules() && ((KI._mdgRules().elementStereotypes && KI._mdgRules().elementStereotypes.length) || (KI._mdgRules().connectorRules && KI._mdgRules().connectorRules.length)));
+  var ruleLbl = isNativeArchimate
+    ? 'ArchiMate 3.2 Matrix'
+    : (hasCustomMdg ? 'Benutzer-MDG (XML)' : ((typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.qsRules) ? ('ADMBw ' + (ADMBW_DATA.qsRules.v || ADMBW_DATA.qsRules.version || '2026.11') + ' (' + ((ADMBW_DATA.qsRules.stats && ADMBW_DATA.qsRules.stats.elements) || 0) + ' Elem.- / ' + ((ADMBW_DATA.qsRules.stats && ADMBW_DATA.qsRules.stats.connectors) || 0) + ' Verb.-Stereotype, ' + fmt((ADMBW_DATA.qsRules.stats && ADMBW_DATA.qsRules.stats.connectorRulePairs) || 0) + ' Konnektorregeln)') : 'ADMBw-Basisreferenz'));
+
+  var h = ['<div class="qs-dialog-body" style="max-height:64vh;overflow-y:auto">'];
+  h.push('<div class="qs-summary" style="margin-bottom:10px;padding:8px 12px;background:#f3f4f6;border-radius:6px;font-size:13px">');
+  h.push('<div style="font-size:11.5px;color:#475569;margin-bottom:4px"><b>Regelwerk:</b> ' + esc(ruleLbl) + '</div>');
   h.push('<b>Ergebnis der Qualitätssicherung:</b> ');
   h.push('<span style="color:#dc2626;font-weight:bold;cursor:help" title="MDG-Regelverstöße (z. B. ungültiger Stereotyp oder unerlaubte Beziehung) — vor EA-Export korrigieren.">' + fehler.length + ' Fehler</span> · ');
-  h.push('<span style="color:#d97706;font-weight:bold;cursor:help" title="Inhaltliche Hinweise (z. B. Waisen = Elemente ohne Beziehung). Kein Export-Blocker — bei Bedarf per KI nachvernetzen oder bewusst stehen lassen.">' + warnungen.length + ' Warnungen</span> (davon ' + waisenCount + ' Waisen) · ');
+  h.push('<span style="color:#d97706;font-weight:bold;cursor:help" title="Inhaltliche Hinweise (z. B. Waisen = Elemente ohne Beziehung). Kein Export-Blocker.">' + warnungen.length + ' Warnungen</span> (davon ' + waisenCount + ' Waisen) · ');
   h.push('<span style="color:#2563eb;font-weight:bold;cursor:help" title="Reine Transparenz-Hinweise (z. B. fehlender Quellbeleg), kein Handlungszwang.">' + hinweise.length + ' Hinweise</span> (' + missingSourceCount + ' ohne Quellbeleg)');
   if (cov) {
     h.push(' · <span style="color:#0f766e;font-weight:bold">Textabdeckung: ' + cov.coverage_pct + '%</span> (' + cov.covered_segments + '/' + cov.content_segments + ' Absätze)');
@@ -1450,6 +1478,15 @@ function openQsModal() {
     h.push(' <button type="button" class="btn-sm" style="margin-left:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:600" title="Startet einen gezielten KI-Nachbesserungslauf, um isolierte Elemente MDG-konform zu verbinden." onclick="KI.connectOrphans()">🔗 Waisen per KI vernetzen</button>');
   }
   h.push('</div>');
+
+  if (findings.length) {
+    h.push('<div id="qs-filter-bar" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">' +
+      '<button type="button" class="btn-sm pri" data-sev="all" onclick="filterQsRows(this.dataset.sev,this)">Alle (' + findings.length + ')</button>' +
+      '<button type="button" class="btn-sm" data-sev="error" onclick="filterQsRows(this.dataset.sev,this)">Fehler (' + fehler.length + ')</button>' +
+      '<button type="button" class="btn-sm" data-sev="warning" onclick="filterQsRows(this.dataset.sev,this)">Warnungen (' + warnungen.length + ')</button>' +
+      '<button type="button" class="btn-sm" data-sev="info" onclick="filterQsRows(this.dataset.sev,this)">Hinweise (' + hinweise.length + ')</button>' +
+    '</div>');
+  }
 
   if (window.KI && typeof KI.checkViewsLeitfaden === 'function') {
     var vqs = KI.checkViewsLeitfaden();
@@ -1484,13 +1521,13 @@ function openQsModal() {
   if (!findings.length) {
     h.push('<div style="padding:20px;text-align:center;color:#16a34a;font-weight:bold">✓ Keine QS-Auffälligkeiten im Modell gefunden.</div>');
   } else {
-    h.push('<table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse">');
+    h.push('<table id="qs-findings-tbl" class="data-table" style="width:100%;font-size:12px;border-collapse:collapse">');
     h.push('<thead><tr style="background:#e5e7eb;text-align:left"><th style="padding:4px 8px">Schwere</th><th style="padding:4px 8px">Regel / Prüfung</th><th style="padding:4px 8px">Element</th><th style="padding:4px 8px">Meldung</th></tr></thead><tbody>');
     for (var fi = 0; fi < findings.length; fi++) {
       var it = findings[fi];
       var col = it.severity === 'error' ? '#dc2626' : (it.severity === 'warning' ? '#d97706' : '#2563eb');
       var bg = fi % 2 === 0 ? '#ffffff' : '#f9fafb';
-      h.push('<tr style="background:' + bg + ';border-bottom:1px solid #e5e7eb">');
+      h.push('<tr data-sev="' + esc(it.severity || '') + '" style="background:' + bg + ';border-bottom:1px solid #e5e7eb">');
       h.push('<td style="padding:4px 8px;font-weight:bold;color:' + col + '">' + esc(it.severity.toUpperCase()) + '</td>');
       h.push('<td style="padding:4px 8px"><code>' + esc(it.check || it.rule || '') + '</code></td>');
       h.push('<td style="padding:4px 8px"><b>' + esc(it.object_label || '') + '</b></td>');
@@ -2565,7 +2602,14 @@ function renderQuickBar() {
     h.push('</div>');
   }
 
-  qb.innerHTML = '<details style="cursor:pointer"><summary style="font-weight:700;color:var(--bw-blue);font-size:12px">⚡ Schnell-Einstieg (Einstiegs-Sichten, Hauptpakete &amp; häufigste Elementtypen) ein-/ausblenden</summary><div style="margin-top:7px;display:flex;flex-direction:column;gap:6px">' + h.join('') + '</div></details>';
+  var dl = el('eam-st-list');
+  if (dl) {
+    var opts = [];
+    for (i = 0; i < types.length; i++) opts.push('<option value="' + esc(types[i]) + '">');
+    dl.innerHTML = opts.join('');
+  }
+  qb.innerHTML = '<details style="cursor:pointer"><summary style="font-weight:700;color:var(--bw-blue);font-size:12px">⚡ Schnell-Einstieg &amp; Hilfe</summary><div style="margin-top:7px;display:flex;flex-direction:column;gap:6px">' + h.join('') +
+    '<div class="dim" style="margin-top:4px;line-height:1.5"><b>Tipps:</b> Mit <b>＋</b> mehrere Suchfelder kombinieren · Im Graph <b>Doppelklick</b> auf Knoten zeigt Nachbarn · Über <b>📋 Analysefragen</b> 33 ADMBw-Standardfragen sofort auswerten.</div></div></details>';
 }
 
 /* ================================================================
@@ -2804,7 +2848,7 @@ function openPackage(pid, stayInExplorer) {
   h.push(renderDistBar(pdata.els, 'vp-list'));
 
   /* 4. Elemente- & Beziehungstabellen */
-  h.push('<div class="vpfilterwrap"><input class="vpfilter" placeholder="🔍 Elemente &amp; Beziehungen in diesem Paket filtern (Name, Alias, Stereotype) …" oninput="filterRows(this)"></div>');
+  h.push('<div class="vpfilterwrap"><input class="vpfilter" list="eam-st-list" placeholder="🔍 Elemente &amp; Beziehungen in diesem Paket filtern (Name, Alias, Stereotype) …" oninput="filterRows(this)"><button type="button" class="ms-add" onclick="addTableFilter(this)" title="Weiteres Filterfeld ergänzen (ODER-verknüpft)">＋</button></div>');
   h.push('<h3>Elemente in diesem Paket (' + pdata.els.length + ')</h3>');
   if (!pdata.els.length) {
     h.push('<div class="hint">Keine Elemente in diesem Paket.</div>');
@@ -3011,7 +3055,7 @@ function openDiagramView(diagId, mode) {
 
   h.push(renderDistBar(ddata.els, 'vp-list'));
 
-  h.push('<div class="vpfilterwrap"><input class="vpfilter" placeholder="🔍 Tabellen dieser Sicht filtern (Name, Alias, Stereotype) …" oninput="filterRows(this)"></div>');
+  h.push('<div class="vpfilterwrap"><input class="vpfilter" list="eam-st-list" placeholder="🔍 Tabellen dieser Sicht filtern (Name, Alias, Stereotype) …" oninput="filterRows(this)"><button type="button" class="ms-add" onclick="addTableFilter(this)" title="Weiteres Filterfeld ergänzen (ODER-verknüpft)">＋</button></div>');
   h.push('<h3>Elemente auf dieser Sicht (' + ddata.els.length + ')</h3>');
   if (!ddata.els.length) {
     h.push('<div class="hint">Keine Modell-Elemente auf dieser Sicht platziert.</div>');
@@ -3073,33 +3117,380 @@ function zoomDiagSvg(diagId, factor, reset) {
   svg.setAttribute('height', String(Math.round(curH)));
 }
 
-/* ---------- Designumschaltung: Standard hell, Dunkel nur per Button ---------- */
-/* Designumschaltung: Standard hell, Wahl wird gespeichert (kein System-Dark mehr) */
-(function () {
-  try {
-    if (localStorage.getItem('eam-theme') === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
+/* ================================================================
+   VIEWPORT-SICHERE POPUP-/DROPDOWN-POSITIONIERUNG (Export & Mehr)
+   ================================================================ */
+(function initFixedDropdowns() {
+  function positionMenu(det) {
+    if (!det || !det.open) return;
+    var sum = det.querySelector('summary');
+    var menu = det.querySelector('.mb-more-menu');
+    if (!sum || !menu) return;
+    var r = sum.getBoundingClientRect();
+    menu.style.right = 'auto';
+    menu.style.bottom = 'auto';
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    var mw = menu.offsetWidth || 220;
+    var mh = menu.offsetHeight || 180;
+    var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 768;
+    var left = r.left;
+    if (left + mw > vw - 8) left = r.right - mw;
+    if (left < 8) left = 8;
+    if (left + mw > vw - 8) left = Math.max(8, vw - mw - 8);
+    var top = r.bottom + 4;
+    if (top + mh > vh - 8 && r.top - mh - 4 >= 8) {
+      top = r.top - mh - 4;
+    } else if (top + mh > vh - 8) {
+      top = Math.max(8, vh - mh - 8);
     }
-  } catch (e) {}
-  function sync() {
-    var b = document.getElementById('themeBtn');
-    if (!b) return;
-    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    b.textContent = dark ? '\u2600\uFE0F Helles Design' : '\u{1F319} Dunkles Design';
-    b.setAttribute('aria-pressed', dark ? 'true' : 'false');
-    b.title = dark ? 'Zur hellen Ansicht wechseln' : 'Zur dunklen Ansicht wechseln';
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = Math.round(top) + 'px';
   }
-  window.toggleTheme = function () {
-    var root = document.documentElement;
-    if (root.getAttribute('data-theme') === 'dark') {
-      root.removeAttribute('data-theme');
-      try { localStorage.setItem('eam-theme', 'light'); } catch (e) {}
-    } else {
-      root.setAttribute('data-theme', 'dark');
-      try { localStorage.setItem('eam-theme', 'dark'); } catch (e) {}
+  function repositionAll() {
+    var openDets = document.querySelectorAll('details.mb-more[open]');
+    for (var i = 0; i < openDets.length; i++) positionMenu(openDets[i]);
+  }
+  document.addEventListener('toggle', function (e) {
+    var det = e.target;
+    if (!det || !det.matches || !det.matches('details.mb-more')) return;
+    if (det.open) {
+      var all = document.querySelectorAll('details.mb-more[open]');
+      for (var i = 0; i < all.length; i++) {
+        if (all[i] !== det) all[i].open = false;
+      }
+      positionMenu(det);
+      requestAnimationFrame(function () { positionMenu(det); });
     }
-    sync();
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync);
-  else sync();
+  }, true);
+  document.addEventListener('click', function (e) {
+    var openDets = document.querySelectorAll('details.mb-more[open]');
+    for (var i = 0; i < openDets.length; i++) {
+      if (!openDets[i].contains(e.target)) openDets[i].open = false;
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      var openDets = document.querySelectorAll('details.mb-more[open]');
+      for (var i = 0; i < openDets.length; i++) openDets[i].open = false;
+    }
+  });
+  window.addEventListener('resize', repositionAll);
+  window.addEventListener('scroll', repositionAll, true);
+  window.positionFixedDropdowns = repositionAll;
 })();
+
+/* ================================================================
+   33 STANDARDISIERTE ADMBw-ANALYSEFRAGEN (kompakt & deterministisch)
+   ================================================================ */
+var _AQ_STATE = { q: '', mode: 'all', stakeholder: '', layer: '', cache: null };
+
+function aqLayerBadgeStyle(layer) {
+  var map = {
+    A: 'background:#FFD618;color:#2E2400',
+    C: 'background:#C8D300;color:#223000',
+    S: 'background:#CE8ABB;color:#3B0A2E',
+    L: 'background:#66B2E4;color:#082F49',
+    P: 'background:#EF7D00;color:#2B1400',
+    R: 'background:#C8C8C8;color:#1E293B'
+  };
+  return map[layer] || 'background:#EAF1F6;color:#004471';
+}
+
+function evalAnalysisQuestionData(q, quickOnly) {
+  var stSet = {}, relSet = {}, i, k;
+  var qSts = q.stereos || [];
+  for (i = 0; i < qSts.length; i++) stSet[String(qSts[i]).toLowerCase()] = true;
+  if (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp && q.vp) {
+    var vpParts = [q.vp].concat(String(q.vp).split('-'));
+    for (var vi = 0; vi < vpParts.length; vi++) {
+      var vpDef = ADMBW_DATA.vp[vpParts[vi]];
+      if (vpDef && vpDef.els) {
+        for (i = 0; i < vpDef.els.length; i++) stSet[String(vpDef.els[i]).toLowerCase()] = true;
+      }
+    }
+  }
+  var qRels = q.rels || [];
+  for (i = 0; i < qRels.length; i++) relSet[String(qRels[i]).toLowerCase()] = true;
+  var hasRelFilter = qRels.length > 0;
+
+  var els = [], elSet = {};
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    var o = OBJS[k];
+    if (o.type === 'Boundary' || /^proxyconn?ector$/i.test(o.st || '')) continue;
+    if (stSet[String(o.st || '').toLowerCase()]) {
+      els.push(o);
+      elSet[String(o.id)] = true;
+    }
+  }
+  var vpLow = String(q.vp || '').toLowerCase();
+  var vpRe = vpLow ? new RegExp('^' + vpLow.replace(/[^a-z0-9\-]/g, '') + '(?:[\s:_\-]|$)', 'i') : null;
+  var diags = [];
+  for (i = 0; i < DIAGS.length; i++) {
+    var d = DIAGS[i];
+    if ((d.prefix && String(d.prefix).toLowerCase() === vpLow) || (vpRe && vpRe.test(d.name || ''))) {
+      diags.push(d);
+    }
+  }
+  var rels = [];
+  for (i = 0; i < CONS.length; i++) {
+    var c = CONS[i];
+    var ca = String(c.a), cb = String(c.b);
+    var rstLow = String(c.st || c.type || '').toLowerCase();
+    var relMatch = hasRelFilter && relSet[rstLow];
+    if ((elSet[ca] && elSet[cb]) || (relMatch && (elSet[ca] || elSet[cb] || q.mode === 'rels'))) {
+      rels.push(c);
+      if (!quickOnly && q.mode === 'rels') {
+        if (!elSet[ca] && OBJS[ca] && OBJS[ca].type !== 'Boundary') { elSet[ca] = true; els.push(OBJS[ca]); }
+        if (!elSet[cb] && OBJS[cb] && OBJS[cb].type !== 'Boundary') { elSet[cb] = true; els.push(OBJS[cb]); }
+      }
+    }
+  }
+  if (quickOnly) {
+    return { elCount: els.length, relCount: rels.length, diagCount: diags.length };
+  }
+  els.sort(function (a, b) {
+    return (CONNCOUNT[String(b.id)] || 0) - (CONNCOUNT[String(a.id)] || 0) || (a.name || '').localeCompare(b.name || '', 'de');
+  });
+  var metaRows = [];
+  if ((q.mode === 'meta' || q.mode === 'status' || q.mode === 'version') && typeof DB !== 'undefined' && DB && DB.rows) {
+    var props = DB.rows('t_objectproperties') || [];
+    var seenM = {};
+    var metaRe = q.mode === 'status' ? /status|state|phase|reife|freigabe|stand/i : (q.mode === 'version' ? /version|release|datum|date|stand|history|change/i : /status|version|phase|method|author|framework|stand|reife|release|datum|klassif|owner|verantwort|meta/i);
+    for (i = 0; i < props.length && metaRows.length < 40; i++) {
+      var pr = props[i];
+      var pn = String(pr.Property || '');
+      var pv = String(pr.Value || '').trim();
+      if (!pv || !metaRe.test(pn)) continue;
+      var objM = OBJS[String(pr.Object_ID)] || OBJS[objKey ? objKey(pr.Object_ID) : String(pr.Object_ID)];
+      var mk = (objM ? objM.name : pr.Object_ID) + '|' + pn + '|' + pv;
+      if (seenM[mk]) continue;
+      seenM[mk] = true;
+      metaRows.push({ obj: objM ? objM.name : ('ID:' + pr.Object_ID), oid: objM ? objM.id : '', prop: pn, val: pv });
+    }
+  }
+  var compliance = null;
+  if (q.mode === 'compliance' && typeof DB !== 'undefined' && DB && typeof EAMMDG !== 'undefined') {
+    var isArch = !!(DB.__x && (DB.__x.nativeArchimate === true || String(DB.__x.technology || '').toLowerCase() === 'archimate 3.2'));
+    var qDb = stekaFilteredDb(DB);
+    var cf = isArch && EAMMDG.validateArchimate ? EAMMDG.validateArchimate(qDb) : (EAMMDG.validateModel ? EAMMDG.validateModel(qDb, buildCurrentMdgRules()) : []);
+    compliance = {
+      errors: cf.filter(function (x) { return x.severity === 'error'; }).length,
+      warnings: cf.filter(function (x) { return x.severity === 'warning'; }).length,
+      total: cf.length
+    };
+  }
+  return { els: els, rels: rels, diags: diags, metaRows: metaRows, compliance: compliance };
+}
+
+function openAnalysisQuestionsModal() {
+  if (typeof DB === 'undefined' || !DB) {
+    toast('Bitte zuerst eine Architekturdatei laden.');
+    return;
+  }
+  var list = (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.questions) ? ADMBW_DATA.questions : [];
+  if (!list.length) {
+    toast('Keine ADMBw-Analysefragen eingebettet.');
+    return;
+  }
+  _AQ_STATE.cache = {};
+  var stOpts = {}, lyOpts = {}, i;
+  for (i = 0; i < list.length; i++) {
+    var q = list[i];
+    _AQ_STATE.cache[q.nr] = evalAnalysisQuestionData(q, true);
+    if (q.stakeholder) stOpts[q.stakeholder] = true;
+    if (q.layer) lyOpts[q.layer] = true;
+  }
+  var h = [];
+  h.push('<div class="aq-bar">');
+  h.push('<input id="aq-search" placeholder="🔍 Frage, Viewpoint (z. B. L4, P1, C1) oder Stakeholder filtern …" value="' + esc(_AQ_STATE.q) + '" oninput="_AQ_STATE.q=this.value;renderAnalysisQuestionsList()">');
+  h.push('<button type="button" class="btn-sm' + (_AQ_STATE.mode === 'all' ? ' pri' : '') + '" data-m="all" onclick="setAqFilterMode(this.dataset.m,this)">Alle (' + list.length + ')</button>');
+  h.push('<button type="button" class="btn-sm' + (_AQ_STATE.mode === 'top' ? ' pri' : '') + '" data-m="top" onclick="setAqFilterMode(this.dataset.m,this)">★ Top</button>');
+  h.push('<button type="button" class="btn-sm' + (_AQ_STATE.mode === 'hits' ? ' pri' : '') + '" data-m="hits" onclick="setAqFilterMode(this.dataset.m,this)">✓ Mit Treffern</button>');
+  h.push('<select id="aq-st" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff" onchange="_AQ_STATE.stakeholder=this.value;renderAnalysisQuestionsList()"><option value="">Alle Stakeholder</option>');
+  Object.keys(stOpts).sort().forEach(function (st) {
+    h.push('<option value="' + esc(st) + '"' + (_AQ_STATE.stakeholder === st ? ' selected' : '') + '>' + esc(st) + '</option>');
+  });
+  h.push('</select>');
+  h.push('<select id="aq-ly" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff" onchange="_AQ_STATE.layer=this.value;renderAnalysisQuestionsList()"><option value="">Alle Schichten</option>');
+  ['A', 'C', 'S', 'L', 'P', 'R'].forEach(function (ly) {
+    if (lyOpts[ly]) h.push('<option value="' + ly + '"' + (_AQ_STATE.layer === ly ? ' selected' : '') + '>Schicht ' + ly + '</option>');
+  });
+  h.push('</select></div>');
+  h.push('<div id="aq-list" class="aq-list"></div>');
+  openModal('📋 33 ADMBw-Standard-Analysefragen', h.join(''), '<button class="btn-sm" onclick="modalClose()">Schließen</button>');
+  renderAnalysisQuestionsList();
+}
+
+function setAqFilterMode(m, btn) {
+  _AQ_STATE.mode = m || 'all';
+  var bar = btn && btn.parentNode;
+  if (bar) {
+    var bs = bar.querySelectorAll('button[data-m]');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('pri', bs[i] === btn);
+  }
+  renderAnalysisQuestionsList();
+}
+
+function renderAnalysisQuestionsList() {
+  var host = el('aq-list');
+  if (!host) return;
+  var list = (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.questions) ? ADMBW_DATA.questions : [];
+  var ql = String(_AQ_STATE.q || '').trim().toLowerCase();
+  var h = [];
+  for (var i = 0; i < list.length; i++) {
+    var q = list[i];
+    var c = (_AQ_STATE.cache && _AQ_STATE.cache[q.nr]) || { elCount: 0, relCount: 0, diagCount: 0 };
+    var hasHit = c.elCount > 0 || c.diagCount > 0 || q.mode === 'compliance' || q.mode === 'products';
+    if (_AQ_STATE.mode === 'top' && (q.rel || 0) < 2) continue;
+    if (_AQ_STATE.mode === 'hits' && !hasHit) continue;
+    if (_AQ_STATE.stakeholder && q.stakeholder !== _AQ_STATE.stakeholder) continue;
+    if (_AQ_STATE.layer && q.layer !== _AQ_STATE.layer) continue;
+    if (ql && (q.nr + ' ' + q.frage + ' ' + q.vp + ' ' + (q.vpLabel || '') + ' ' + (q.stakeholder || '')).toLowerCase().indexOf(ql) < 0) continue;
+    var stars = q.rel > 0 ? new Array(q.rel + 1).join('★') : '·';
+    var hitTxt = c.elCount + ' El.' + (c.diagCount ? (' · ' + c.diagCount + ' Sicht.') : '');
+    h.push('<button type="button" class="aq-item" data-nr="' + q.nr + '" onclick="modalClose();runAnalysisQuestion(Number(this.dataset.nr))">' +
+      '<span class="aq-nr">#' + q.nr + '</span>' +
+      '<span class="aq-vp" style="' + aqLayerBadgeStyle(q.layer) + '">' + esc(q.vp) + '</span>' +
+      '<span class="aq-main"><div class="aq-q">' + esc(q.frage) + '</div>' +
+      '<div class="aq-meta"><span class="aq-rel" title="Relevanz: ' + (q.rel || 0) + '">' + stars + '</span><span>' + esc(q.stakeholder || '') + '</span><span>' + esc(q.vpLabel || q.vp) + '</span></div></span>' +
+      '<span class="aq-hit' + (c.elCount === 0 && c.diagCount === 0 ? ' zero' : '') + '">' + esc(hitTxt) + '</span>' +
+    '</button>');
+  }
+  host.innerHTML = h.join('') || '<div class="hint">Keine Analysefrage passt zum aktuellen Filter.</div>';
+}
+
+function askAnalysisQuestionWithKi(nr) {
+  var list = (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.questions) ? ADMBW_DATA.questions : [];
+  var q = null;
+  for (var i = 0; i < list.length; i++) if (list[i].nr === nr) { q = list[i]; break; }
+  if (!q) return;
+  showView('qa');
+  var ta = el('qa-question');
+  if (ta) {
+    ta.value = q.frage + ' (ADMBw ' + (q.vpLabel || q.vp) + ', Fokus: ' + (q.stereos || []).slice(0, 6).join(', ') + ')';
+    ta.focus();
+  }
+}
+
+function runAnalysisQuestion(nr) {
+  var list = (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.questions) ? ADMBW_DATA.questions : [];
+  var q = null, i;
+  for (i = 0; i < list.length; i++) if (list[i].nr === nr) { q = list[i]; break; }
+  if (!q) return;
+  var data = evalAnalysisQuestionData(q, false);
+  CURDATA = { els: data.els, rels: data.rels, diags: data.diags };
+  EXPCTX = { fname: 'ADMBw_Frage_' + q.nr + '_' + q.vp, kind: 'ADMBw-Analysefrage', label: 'Frage #' + q.nr + ' (' + q.vp + '): ' + q.frage };
+  PRINTCTX = 'ADMBw-Analysefrage #' + q.nr + ' (' + q.vp + ')';
+  G.mode = 'vp'; G.root = null; G.built = false;
+
+  var hasVpDef = !!(typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp && ADMBW_DATA.vp[q.vp]);
+  var h = [];
+  h.push('<div class="crumb"><a href="javascript:openAnalysisQuestionsModal()">📋 ADMBw-Analysefragen</a> &nbsp;▸&nbsp; <b>Frage #' + q.nr + ' (' + esc(q.vp) + ')</b></div>');
+  h.push('<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px">' +
+    '<h2 style="margin:4px 0"><span class="aq-vp" style="' + aqLayerBadgeStyle(q.layer) + ';margin-right:6px;vertical-align:middle">' + esc(q.vp) + '</span>' + esc(q.frage) + '</h2>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+      '<button class="btn-sm" onclick="openAnalysisQuestionsModal()">📋 Weitere Frage</button>' +
+      (hasVpDef ? '<button class="btn-sm" data-vp="' + esc(q.vp) + '" onclick="openVP(this.dataset.vp)">✨ Viewpoint ' + esc(q.vp) + '</button>' : '') +
+      '<button class="btn-sm pri" data-nr="' + q.nr + '" onclick="askAnalysisQuestionWithKi(Number(this.dataset.nr))">🤖 Mit KI vertiefen</button>' +
+    '</div></div>');
+
+  /* Deterministische Kurzauswertung */
+  h.push('<div class="aq-ans-box">');
+  h.push('<b>Stakeholder:</b> ' + esc(q.stakeholder || '—') + ' &nbsp;·&nbsp; <b>Zentraler Viewpoint:</b> ' + esc(q.vpLabel || q.vp) + (q.rel > 0 ? (' &nbsp;·&nbsp; <b>Relevanz:</b> <span class="aq-rel">' + new Array(q.rel + 1).join('★') + '</span>') : '') + '<br>');
+  if (q.mode === 'compliance' && data.compliance) {
+    var cCol = data.compliance.errors === 0 ? '#15803d' : '#dc2626';
+    h.push('<b>ADMBw-Konformitätsstatus:</b> <span style="color:' + cCol + ';font-weight:700">' + data.compliance.errors + ' Regelverstöße (Fehler)</span> · ' + data.compliance.warnings + ' Warnungen · ' + data.els.length + ' Gleichbedeutungs-/Compliance-Elemente. ' +
+      '<button class="btn-sm" style="margin-left:6px" onclick="openQsModal()">⚡ Vollständige QS öffnen</button>');
+  } else if (q.mode === 'products') {
+    var vpFilled = 0, vpK;
+    if (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp) {
+      for (vpK in ADMBW_DATA.vp) if (ADMBW_DATA.vp.hasOwnProperty(vpK) && typeof VP_COUNTS !== 'undefined' && VP_COUNTS[vpK] && VP_COUNTS[vpK].els > 0) vpFilled++;
+    }
+    h.push('<b>Architekturprodukte im Modell:</b> <b>' + DIAGS.length + '</b> vorhandene Sichten/Diagramme · <b>' + vpFilled + '</b> befüllte ADMBw-Viewpoints · <b>' + data.els.length + '</b> Stakeholder-/Produkt-Elemente.');
+  } else if (data.els.length || data.rels.length || data.diags.length) {
+    h.push('<b>Sofort-Auswertung (ADMBw-konform):</b> <b>' + data.els.length + '</b> passende Elemente · <b>' + data.rels.length + '</b> relevante Beziehungen · <b>' + data.diags.length + '</b> zugeordnete Sichten gefunden.');
+  } else {
+    h.push('<b>Ergebnis:</b> Im geladenen Modell wurden noch keine Elemente der Stereotypen <code>' + esc((q.stereos || []).slice(0, 8).join(', ')) + '</code> oder Sichten mit Präfix <code>' + esc(q.vp) + '</code> gefunden.');
+  }
+  h.push('</div>');
+
+  h.push('<div class="vp-actions">');
+  h.push('<span class="vswitch">Ansicht: ' +
+    '<button id="btn-mode-list" class="on" data-m="list" onclick="setVPMode(this.dataset.m)">☰ Auswertung</button>' +
+    '<button id="btn-mode-graph" data-m="graph" onclick="setVPMode(this.dataset.m)">◉ Im Graph visualisieren</button>' +
+  '</span>');
+  h.push('<span class="vexport">' +
+    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Excel (.xlsx)</button>' +
+    '<button class="exp-png" onclick="exportCurrentPNG()">📸 PNG</button>' +
+    '<button onclick="exportElementsCSV()">⤓ CSV</button>' +
+    '<button onclick="exportPDF()">🖨 PDF</button>' +
+  '</span></div>');
+
+  h.push('<div id="vp-list">');
+  if (data.metaRows && data.metaRows.length) {
+    h.push('<h3>Gefundene Metadaten / Eigenschaften (' + data.metaRows.length + ')</h3>');
+    h.push('<table class="data"><thead><tr><th>Element</th><th>Eigenschaft</th><th>Wert</th></tr></thead><tbody>');
+    for (i = 0; i < data.metaRows.length; i++) {
+      var mr = data.metaRows[i];
+      h.push('<tr' + (mr.oid ? (' class="clickable" data-oid="' + esc(mr.oid) + '" onclick="openElement(this.dataset.oid)"') : '') + '><td><b>' + esc(mr.obj) + '</b></td><td><code>' + esc(mr.prop) + '</code></td><td>' + esc(shortLabel(mr.val, 140)) + '</td></tr>');
+    }
+    h.push('</tbody></table>');
+  }
+  if (data.diags.length) {
+    h.push('<h3>Zugeordnete Sichten / Diagramme (' + data.diags.length + ')</h3><div class="diag-cards">');
+    for (i = 0; i < data.diags.length && i < 18; i++) {
+      var dg = data.diags[i];
+      h.push('<div class="dcard"><div><div class="dcard-title" onclick="openDiagramView(' + dg.id + ')">🖼️ ' + esc(dg.name) + '</div><div class="dcard-path">📁 ' + esc(dg.pkgPath) + '</div></div>' +
+        '<div class="dcard-acts"><button class="btn-sm pri" onclick="openDiagramView(' + dg.id + ')">🔍 Öffnen</button><button class="btn-sm amber" onclick="exportDiagramPNG(' + dg.id + ')">📸 PNG</button></div></div>');
+    }
+    h.push('</div>');
+  }
+  h.push(renderDistBar(data.els, 'vp-list'));
+  h.push('<div class="vpfilterwrap"><input class="vpfilter" list="eam-st-list" placeholder="🔍 Ergebnis filtern (Name, Stereotyp, Beziehung, Paket) …" oninput="filterRows(this)"><button type="button" class="ms-add" onclick="addTableFilter(this)" title="Weiteres Filterfeld ergänzen (ODER-verknüpft)">＋</button></div>');
+
+  function pushRelTable() {
+    h.push('<h3>Relevante Beziehungen (' + data.rels.length + ')</h3>');
+    if (!data.rels.length) {
+      h.push('<div class="hint">Keine direkten Beziehungen für diese Abfrage gefunden.</div>');
+    } else {
+      h.push('<table class="data"><thead><tr><th>Quelle</th><th>Beziehung</th><th>Ziel</th></tr></thead><tbody>');
+      for (var ri = 0; ri < data.rels.length && ri < 250; ri++) {
+        var cn = data.rels[ri], oa = OBJS[cn.a], ob = OBJS[cn.b];
+        h.push('<tr class="clickable" data-oid="' + esc(cn.a) + '" onclick="openElement(this.dataset.oid)">' +
+          '<td><b>' + esc(oa ? oa.name : '?') + '</b> <span class="dim">«' + esc(oa ? oa.st : '') + '»</span></td>' +
+          '<td><code>' + esc(cn.st || cn.type || '→') + '</code></td>' +
+          '<td><b>' + esc(ob ? ob.name : '?') + '</b> <span class="dim">«' + esc(ob ? ob.st : '') + '»</span></td></tr>');
+      }
+      h.push('</tbody></table>');
+    }
+  }
+  function pushElTable() {
+    h.push('<h3>Passende Elemente (' + data.els.length + ')</h3>');
+    if (!data.els.length) {
+      h.push('<div class="hint">Keine passenden Elemente im Modell gefunden.</div>');
+    } else {
+      h.push('<table class="data"><thead><tr><th>Name</th><th>Stereotype</th><th>Alias</th><th>Paketpfad</th><th>Verb.</th></tr></thead><tbody>');
+      for (var ei = 0; ei < data.els.length && ei < 300; ei++) {
+        var oe = data.els[ei];
+        h.push('<tr class="clickable" data-oid="' + esc(oe.id) + '" onclick="openElement(this.dataset.oid)">' +
+          '<td><b>' + esc(oe.name || '(ohne Name)') + '</b></td>' +
+          '<td><code>' + esc(oe.st) + '</code></td>' +
+          '<td>' + esc(oe.alias) + '</td>' +
+          '<td class="dim">' + esc(oe.pkg) + '</td>' +
+          '<td><span class="b b-rel">' + (CONNCOUNT[String(oe.id)] || 0) + '</span></td></tr>');
+      }
+      h.push('</tbody></table>');
+    }
+  }
+  if (q.mode === 'rels') { pushRelTable(); pushElTable(); } else { pushElTable(); if (data.rels.length) pushRelTable(); }
+  h.push('</div>');
+  h.push('<div class="vp-graph" id="vp-graph" style="display:none"></div>');
+  el('vpbox').innerHTML = h.join('');
+  showView('vp');
+}
+
+
+

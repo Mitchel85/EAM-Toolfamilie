@@ -31,6 +31,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REGELWERK = ROOT / "knowledge" / "regelwerk.json"
 BESCHREIBUNGEN = ROOT / "knowledge" / "viewpoint-descriptions.json"
+QS_REGELN = ROOT / "knowledge" / "qs_rules_2026_11.json"
+ANALYSEFRAGEN = ROOT / "knowledge" / "admbw_analysefragen.json"
 #: Ziel je App. Beide Altwerkzeuge tragen denselben Datenblock.
 ZIELE = {
     "html-suite": ROOT / "apps" / "html-suite" / "src" / "part0_reader_data.js",
@@ -72,7 +74,12 @@ def _name(titel: str) -> str:
     return titel.split(" - ", 1)[1] if " - " in titel else titel
 
 
-def erzeuge(regelwerk: dict, beschreibungen: dict) -> dict:
+def erzeuge(
+    regelwerk: dict,
+    beschreibungen: dict,
+    qs_regeln: dict | None = None,
+    analysefragen: dict | None = None,
+) -> dict:
     viewpoints = regelwerk["viewpoints"]
 
     # --- vp
@@ -119,7 +126,12 @@ def erzeuge(regelwerk: dict, beschreibungen: dict) -> dict:
             regeln.sort(key=lambda r: (r["rel"], r["from"][0], r["to"][0]))
             topo[code] = regeln
 
-    return {
+    if qs_regeln is None and QS_REGELN.is_file():
+        qs_regeln = json.loads(QS_REGELN.read_text(encoding="utf-8"))
+    if analysefragen is None and ANALYSEFRAGEN.is_file():
+        analysefragen = json.loads(ANALYSEFRAGEN.read_text(encoding="utf-8"))
+
+    ergebnis = {
         "grid": {
             "cols": ["taxonomy", "structure", "connectivity", "processes", "states",
                      "sequences", "information", "constraints", "roadmap"],
@@ -129,6 +141,11 @@ def erzeuge(regelwerk: dict, beschreibungen: dict) -> dict:
         "vp": dict(sorted(vp.items())),
         "topo": dict(sorted(topo.items())),
     }
+    if qs_regeln:
+        ergebnis["qsRules"] = qs_regeln
+    if analysefragen:
+        ergebnis["questions"] = analysefragen.get("questions", [])
+    return ergebnis
 
 
 def als_js(daten: dict) -> str:

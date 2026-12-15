@@ -58,7 +58,7 @@ AUSLIEFERUNGEN = [
         "apps/html-suite/dist/EAM-AI-Suite.html",
         "EAM-AI-Suite.html",
         "EAM AI Suite v9.1 — eine HTML-Datei",
-        "Prosa oder Handbuch hinein, `.qea` (inkl. EA-Systemtabellen) heraus: virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (inkl. OA-Mapping & Drag & Drop), automatischer StEKa-Filter, live prüfen (Sichten-/Leitfaden-QS, ArchiMate-Matrix, Diff, Auto-Repair & Textabdeckung), per Chat with Data & SQL/Cypher befragen, per Sprache weiterbauen.",
+        "Prosa oder Handbuch hinein, `.qea` (inkl. EA-Systemtabellen) heraus: iterative Mehrfach-Suche, 33 standardisierte ADMBw-Analysefragen, virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (inkl. OA-Mapping & Drag & Drop), automatischer StEKa-Filter, vollständige ADMBw-2026.11-QS (ArchiMate-Matrix, Diff, Auto-Repair & Textabdeckung), Chat with Data & SQL/Cypher.",
     ),
     (
         "apps/html-suite/dist/EAM-AI-Suite.aspx",
@@ -70,7 +70,7 @@ AUSLIEFERUNGEN = [
         "apps/html-editor/dist/EAM-Suite.html",
         "EAM-Suite.html",
         "EAM Suite v8.6 — eine HTML-Datei",
-        "Bewusst einfache, 100 % KI-freie Browser-Suite: Modelle laden, ungenutzte StEKa-Standardelemente automatisch ausblenden, virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (mit Drag & Drop) anzeigen, Abhängigkeiten nachweisen, verschmelzen, vergleichen, bearbeiten und als neue `.qea` speichern.",
+        "Bewusst einfache, 100 % KI-freie Browser-Suite: Modelle laden, mit iterativer Mehrfach-Suche & 33 ADMBw-Analysefragen erkunden, ungenutzte StEKa-Elemente automatisch ausblenden, virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (mit Drag & Drop) anzeigen, Abhängigkeiten nachweisen, gegen ADMBw 2026.11 prüfen, verschmelzen, vergleichen, bearbeiten und als neue `.qea` speichern.",
     ),
     (
         "apps/html-editor/dist/EAM-Suite.aspx",
@@ -740,7 +740,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
     karten = [
         _karte(
             "EAM AI Suite", "KI · Browser",
-            "Aus Prosa, DOCX, PDF, CSV/TSV oder Bild iterativ EA-öffnungsfähige, MDG-geprüfte Modelle bauen; virtuelle ADMBw-Sichten & BPMN-Swimlanes mit Drag & Drop, automatischer StEKa-Filter, Abhängigkeits-Beweisketten, Chat & SQL/Cypher.",
+            "Aus Prosa, DOCX, PDF, CSV/TSV oder Bild iterativ EA-öffnungsfähige, ADMBw-2026.11-geprüfte Modelle bauen; iterative Mehrfach-Suche, 33 Analysefragen, virtuelle ADMBw-Sichten & BPMN-Swimlanes mit Drag & Drop, StEKa-Filter, Abhängigkeits-Beweisketten, Chat & SQL/Cypher.",
             "EAM-AI-Suite.html", "HTML herunterladen",
             groesse=groesse("EAM-AI-Suite.html"),
             slug="ai-suite",
@@ -748,7 +748,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
         ),
         _karte(
             "EAM Suite", "Offline · Ohne KI",
-            "Schlanke, 100 % KI-freie Oberfläche: bestehende Modelle (.qea, .xmi, .json, ArchiMate, .bpmn) erkunden, ungenutzte StEKa-Elemente automatisch ausblenden, virtuelle ADMBw-Sichten & BPMN-Swimlanes (mit Drag & Drop), Abhängigkeiten, QS & Bearbeiten.",
+            "Schlanke, 100 % KI-freie Oberfläche: bestehende Modelle (.qea, .xmi, .json, ArchiMate, .bpmn) mit iterativer Mehrfach-Suche & 33 Analysefragen erkunden, ungenutzte StEKa-Elemente ausblenden, virtuelle ADMBw-Sichten & BPMN-Swimlanes, Abhängigkeiten, ADMBw-2026.11-QS & Bearbeiten.",
             "EAM-Suite.html", "HTML herunterladen",
             groesse=groesse("EAM-Suite.html"),
             slug="suite",
