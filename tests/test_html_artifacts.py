@@ -260,12 +260,13 @@ def test_editor_issue_writer_schreibt_befunde_in_qea(gebaut: dict[str, dict], tm
         )
         env["MASC_QEA_PATH"] = str(mini_qea)
     ergebnis = subprocess.run(
-        ["node", "apps/html-editor/test_issue_writer.js"],
+        ["node", "--no-wasm-tier-up", "apps/html-editor/test_issue_writer.js"],
         cwd=ROOT,
         env=env,
         check=True,
         capture_output=True,
         text=True,
+        timeout=60,
     )
     daten = json.loads(ergebnis.stdout.strip().splitlines()[-1])
     assert daten["angelegt"] == 2

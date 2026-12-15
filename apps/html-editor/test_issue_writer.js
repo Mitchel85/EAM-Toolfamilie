@@ -66,5 +66,9 @@ global.window = global;
   const outDir = process.env.ISSUE_TEST_OUT_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'eam-issue-test-'));
   const out = path.join(outDir, 'masc_mit_issues.qea');
   fs.writeFileSync(out, Buffer.from(db.export()));
-  console.log(JSON.stringify({ angelegt: n, datei: out, bytes: fs.statSync(out).size }));
+  db.close();
+  process.stdout.write(
+    JSON.stringify({ angelegt: n, datei: out, bytes: fs.statSync(out).size }) + '\n',
+    () => process.exit(0)
+  );
 })().catch(e => { console.error('FEHLER:', e.message); process.exit(1); });
