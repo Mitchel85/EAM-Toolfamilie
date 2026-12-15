@@ -42,6 +42,8 @@ def run(*args: str) -> None:
 
 
 def write() -> None:
+    # Fuehrende Familien-Version (packages/core/pyproject.toml) zuerst weiterreichen.
+    run(sys.executable, "scripts/sync_version.py", "--write")
     # Ohne --mdg: build_knowledge.py liest packages/rules/CURRENT.
     run(sys.executable, "scripts/build_knowledge.py")
     run(sys.executable, "scripts/sync_vendor.py", "--write")
@@ -50,6 +52,7 @@ def write() -> None:
 
 
 def check() -> None:
+    run(sys.executable, "scripts/sync_version.py", "--check")
     run(sys.executable, "scripts/build_knowledge.py",
         "--check", "--check-provenance")
     # Die Vendor-Kopien entstehen beim Bauen; im frischen Klon fehlen sie.

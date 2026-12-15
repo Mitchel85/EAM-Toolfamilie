@@ -120,6 +120,7 @@ def render() -> str:
         "",
         "| Quelle | Wird zu | Mechanik | Prüfung |",
         "|---|---|---|---|",
+        "| `packages/core/pyproject.toml` | Familien-Version (`[project].version`) | `sync_version.py` & `{{VERSION}}`-Build | `test_version_unity.py` |",
         "| `packages/rules/CURRENT` | Dateiname der aktuellen MDG | `mdg_source.py` liest die Zeile | `test_parser_einheit.py` |",
         f"| `{MDG}` | `knowledge/admbw-*` | `build_knowledge.py` | `--check --check-provenance` |",
         "| `packages/rules/mdg_parser.py` + `documents.py` | `knowledge/admbw-*` | Parser → Dokumente | `check_single_source.py` |",

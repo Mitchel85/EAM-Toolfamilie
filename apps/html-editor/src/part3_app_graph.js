@@ -1,4 +1,4 @@
-/* EAM Suite v8.6 — Teil 2: Globale Suche, Viewpoints, Steckbrief, Interaktives Diagramm & Prägnanter Graph */
+/* EAM Suite — Teil 2: Globale Suche, Viewpoints, Steckbrief, Interaktives Diagramm & Prägnanter Graph */
 
 /* ---------- Statistik pro ADMBw-Viewpoint ---------- */
 function computeStats() {

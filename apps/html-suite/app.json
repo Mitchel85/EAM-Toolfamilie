@@ -1,10 +1,10 @@
 {
   "productName": "EAM AI Suite",
-  "version": "9.1",
+  "version": "2.0.0",
   "sourceRepo": "Mitchel85/EAM-AI-Suite",
   "sourceCommit": "897058d",
   "sourceNote": "Quellstand; ADMBW_DATA (inkl. ADMBw 2026.11 QS-Regelwerk & 33 Analysefragen) wird beim Bauen erzeugt",
-  "sourceTreeSha256": "7c8e48f971ab80e9073f94a4a9a27e09f361f7ca6d09aadf66d06de0c8306757",
+  "sourceTreeSha256": "b7955b169a258114d9bf7df5fe282d5258a23a4ba8e402da5918c6e3be19b898",
   "buildScript": "src/build_release.py",
   "sourceOutput": "EAM-AI-Suite.html",
   "sourceAspx": "EAM-AI-Suite.aspx",

@@ -17,13 +17,16 @@ Knopf in der ausgelieferten Datei wirkungslos.
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
 SRC = HERE / "index.html"
 OUT = HERE / "dist" / "ADMBw-Extraktor.html"
 PROMPT = HERE.parent / "ADMBw-Prompt.md"
 PLATZHALTER = "{{MASTER_PROMPT}}"
+VERSION_PLATZHALTER = "{{VERSION}}"
 
 
 def lade_prompt() -> str:
@@ -42,7 +45,11 @@ def baue() -> Path:
     html = SRC.read_text(encoding="utf-8")
     if PLATZHALTER not in html:
         raise SystemExit(f"Platzhalter {PLATZHALTER} fehlt in {SRC}")
-    html = html.replace(PLATZHALTER, lade_prompt(), 1)
+    if VERSION_PLATZHALTER not in html:
+        raise SystemExit(f"Platzhalter {VERSION_PLATZHALTER} fehlt in {SRC}")
+    with (ROOT / "packages" / "core" / "pyproject.toml").open("rb") as fh:
+        family_version = str(tomllib.load(fh)["project"]["version"]).strip()
+    html = html.replace(PLATZHALTER, lade_prompt(), 1).replace(VERSION_PLATZHALTER, family_version)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(html, encoding="utf-8", newline="\n")

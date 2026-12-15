@@ -1076,7 +1076,7 @@ var STDIMPORT = (function () {
 
   /* ================= Fassade ================= */
   return {
-    version: 'v1.0',
+    version: 'v{{VERSION}}',
     pickFile: pickFile,
     openAsModel: openAsModel,
     check: check,

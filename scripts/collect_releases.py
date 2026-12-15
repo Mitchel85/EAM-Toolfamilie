@@ -57,7 +57,7 @@ AUSLIEFERUNGEN = [
     (
         "apps/html-suite/dist/EAM-AI-Suite.html",
         "EAM-AI-Suite.html",
-        "EAM AI Suite v9.1 — eine HTML-Datei",
+        "EAM AI Suite — eine HTML-Datei",
         "Prosa oder Handbuch hinein, `.qea` (inkl. EA-Systemtabellen) heraus: iterative Mehrfach-Suche, 33 standardisierte ADMBw-Analysefragen, virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (inkl. OA-Mapping & Drag & Drop), automatischer StEKa-Filter, vollständige ADMBw-2026.11-QS (ArchiMate-Matrix, Diff, Auto-Repair & Textabdeckung), Chat with Data & SQL/Cypher.",
     ),
     (
@@ -69,31 +69,31 @@ AUSLIEFERUNGEN = [
     (
         "apps/html-editor/dist/EAM-Suite.html",
         "EAM-Suite.html",
-        "EAM Suite v8.6 — eine HTML-Datei",
+        "EAM Suite — eine HTML-Datei",
         "Bewusst einfache, 100 % KI-freie Browser-Suite: Modelle laden, mit iterativer Mehrfach-Suche & 33 ADMBw-Analysefragen erkunden, ungenutzte StEKa-Elemente automatisch ausblenden, virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (mit Drag & Drop) anzeigen, Abhängigkeiten nachweisen, gegen ADMBw 2026.11 prüfen, verschmelzen, vergleichen, bearbeiten und als neue `.qea` speichern.",
     ),
     (
         "apps/html-editor/dist/EAM-Suite.aspx",
         "EAM-Suite.aspx",
-        "EAM Suite v8.6 — SharePoint-Fassung",
+        "EAM Suite — SharePoint-Fassung",
         "Dieselbe KI-freie EAM Suite als ASPX mit UTF-8-BOM für SharePoint/IIS.",
     ),
     (
         "apps/html-editor/dist/EAM-Suite-en.html",
         "EAM-Suite-en.html",
-        "EAM Suite v8.6 — englische Fassung",
+        "EAM Suite — englische Fassung",
         "Dieselbe App mit englischer Oberfläche; Modellinhalte und Dateiformat bleiben unverändert.",
     ),
     (
         "apps/html-sichten-archiv/dist/Sichten-Archiv.html",
         "Sichten-Archiv.html",
-        "Sichten-Archiv v1.0 — eine HTML-Datei",
+        "Sichten-Archiv — eine HTML-Datei",
         "Sichten und Layout aus einer `.qea` in ein `.archiv` auslagern und verlustfrei zurückspielen.",
     ),
     (
         "apps/html-sichten-archiv/dist/Sichten-Archiv.aspx",
         "Sichten-Archiv.aspx",
-        "Sichten-Archiv v1.0 — SharePoint-Fassung",
+        "Sichten-Archiv — SharePoint-Fassung",
         "Dieselbe Anwendung als ASPX mit BOM für SharePoint/IIS.",
     ),
     (
@@ -706,9 +706,12 @@ def _menschlich(n: int) -> str:
 def _karte(titel: str, badge: str, text: str, datei: str, label: str,
            schritte: list[str] | None = None, extra: str = "", groesse: str = "",
            slug: str = "", weitere: list[tuple[str, str]] | None = None,
-           seiten: str = "", muted_badge: bool = False) -> str:
+           seiten: str = "", muted_badge: bool = False, version: str = "") -> str:
     del schritte  # bewusst keine redundanten 1-2-3-Listen mehr in den Karten
-    meta = html.escape(datei) + (f" &middot; {html.escape(groesse)}" if groesse else "")
+    meta_teile = ([f"v{html.escape(version)}"] if version else []) + [html.escape(datei)]
+    if groesse:
+        meta_teile.append(html.escape(groesse))
+    meta = " &middot; ".join(meta_teile)
     kennung = f' id="{html.escape(slug)}"' if slug else ""
     badge_cls = "badge badge-muted" if muted_badge else "badge"
     aktionen: list[str] = []
@@ -745,6 +748,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
             groesse=groesse("EAM-AI-Suite.html"),
             slug="ai-suite",
             seiten=SEITEN + "eam-ai-suite/",
+            version=version,
         ),
         _karte(
             "EAM Suite", "Offline · Ohne KI",
@@ -754,6 +758,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
             slug="suite",
             seiten=SEITEN + "eam-suite/",
             muted_badge=True,
+            version=version,
         ),
         _karte(
             "BPMN Studio", "Prozesse · L3 ↔ L4",
@@ -762,6 +767,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
             groesse=groesse("BPMN-Studio.html"),
             slug="bpmn",
             seiten=SEITEN + "bpmn-studio/",
+            version=version,
         ),
         _karte(
             "ADMBw Extraktor", "MDG-Regelwerk",
@@ -772,6 +778,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
             weitere=[("admbw-extraktor.py", "Python-Skript")],
             seiten=SEITEN + "admbw-extraktor/",
             muted_badge=True,
+            version=version,
         ),
         _karte(
             "Sichten-Archiv", "Sichten · SHA-256",
@@ -781,6 +788,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
             slug="sichten-archiv",
             seiten=SEITEN + "sichten-archiv/",
             muted_badge=True,
+            version=version,
         ),
         _karte(
             "EAM Analyzer", "Open WebUI & MCP",
@@ -790,6 +798,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
             slug="qea-analyzer",
             weitere=[("eam-qea-mcp-server.py", "MCP-Server")],
             muted_badge=True,
+            version=version,
         ),
     ]
     python_karten = [
@@ -800,13 +809,14 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
             extra='<pre class="cmd"><code>pip install ./eam-ai-suite-python &amp;&amp; eam-ai serve</code></pre>',
             groesse=groesse("eam-ai-suite-python.zip"),
             slug="python",
+            version=version,
         ),
         f"""<article class="card" id="container">
   <div>
     <span class="badge">Container &middot; Auto-Sync</span>
     <h3>Docker-Image (GHCR)</h3>
     <p>Fertiger Webdienst inkl. <code>eam-ai</code>-CLI und Regelwerk ohne lokale Python-Installation; baut bei jedem grünen Push auf <code>main</code> automatisch neu.</p>
-    <div class="meta">ghcr.io/mitchel85/eam-toolfamilie:latest &middot; Tag v{html.escape(version)}</div>
+    <div class="meta">v{html.escape(version)} &middot; ghcr.io/mitchel85/eam-toolfamilie:latest</div>
     <pre class="cmd"><code>docker run --rm -p 8080:8080 ghcr.io/mitchel85/eam-toolfamilie:latest</code></pre>
   </div>
   <div class="actions">
@@ -823,6 +833,7 @@ def schreibe_startseite(dist: Path, version: str) -> Path:
                 ("eam_ai_suite_openwebui.py", "Tool (.py)"),
                 ("eam_ai_suite_pipe.py", "Pipe (.py)"),
             ],
+            version=version,
         ),
     ]
     ziel = dist / STARTSEITE

@@ -1,4 +1,4 @@
-/* ADMBw QEA Analyzer v4.0 — Teil 1: Kern, Suche, Paket-Explorer, Sichten-Katalog, PNG- & XLSX-Export */
+/* EAM Suite — Teil 1: Kern, Suche, Paket-Explorer, Sichten-Katalog, PNG- & XLSX-Export */
 /* global qeaOpen, ADMBW_DATA */
 
 var DB = null, OBJS = {}, CONS = [], PKG = {}, PKG_ROOTS = [], PKG_OPEN = {};
@@ -332,7 +332,7 @@ function exportDataAsXLSX(els, rels, contextLabel, contextKind, fnameBase) {
   var i, o, c;
   var ovRows = [
     ['Eigenschaft', 'Wert'],
-    ['Anwendung', 'ADMBw QEA Analyzer v4.0'],
+    ['Anwendung', 'EAM Suite v{{VERSION}}'],
     ['Exportierte Sicht / Bereich', contextLabel || 'Architektur-Auswertung'],
     ['Art des Exports', contextKind || 'Sicht'],
     ['Geladenes Modell (.qea)', MODELLNAME || '—'],
@@ -617,7 +617,7 @@ function exportElementsCSV() {
   }
   var lines = [];
   lines.push('sep=;');
-  lines.push('ADMBw QEA Analyzer — Elemente;' + csvQ(EXPCTX.label));
+  lines.push('EAM Suite — Elemente;' + csvQ(EXPCTX.label));
   lines.push('Umfang;' + csvQ(EXPCTX.kind));
   lines.push('Modell;' + csvQ(MODELLNAME));
   lines.push('Export;' + csvQ(dateTimeDE()));
@@ -628,13 +628,13 @@ function exportElementsCSV() {
     for (var j = 0; j < r.length; j++) out.push(csvQ(r[j]));
     lines.push(out.join(';'));
   }
-  downloadText('ADMBw_QEA-Analyzer_' + safeName(EXPCTX.fname) + '_Elemente_' + safeName(MODELLNAME) + '_' + dateStamp() + '.csv', '\ufeff' + lines.join('\r\n'));
+  downloadText('EAM_Suite_' + safeName(EXPCTX.fname) + '_Elemente_' + safeName(MODELLNAME) + '_' + dateStamp() + '.csv', '\ufeff' + lines.join('\r\n'));
 }
 function exportRelsCSV() {
   if (!EXPCTX) return;
   var lines = [], i;
   lines.push('sep=;');
-  lines.push('ADMBw QEA Analyzer — Beziehungen;' + csvQ(EXPCTX.label));
+  lines.push('EAM Suite — Beziehungen;' + csvQ(EXPCTX.label));
   lines.push('Umfang;' + csvQ(EXPCTX.kind));
   lines.push('Modell;' + csvQ(MODELLNAME));
   lines.push('Export;' + csvQ(dateTimeDE()));
@@ -645,7 +645,7 @@ function exportRelsCSV() {
     var a = OBJS[c.a], b = OBJS[c.b];
     lines.push([csvQ(a ? a.name : '?'), csvQ(a ? a.st : ''), csvQ(c.st), csvQ(b ? b.name : '?'), csvQ(b ? b.st : '')].join(';'));
   }
-  downloadText('ADMBw_QEA-Analyzer_' + safeName(EXPCTX.fname) + '_Beziehungen_' + safeName(MODELLNAME) + '_' + dateStamp() + '.csv', '\ufeff' + lines.join('\r\n'));
+  downloadText('EAM_Suite_' + safeName(EXPCTX.fname) + '_Beziehungen_' + safeName(MODELLNAME) + '_' + dateStamp() + '.csv', '\ufeff' + lines.join('\r\n'));
 }
 function exportPDF() {
   updatePrintMeta();
@@ -654,7 +654,7 @@ function exportPDF() {
 function updatePrintMeta() {
   var m = el('printmeta');
   if (!m) return;
-  m.innerHTML = '<div class="pm-title">ADMBw QEA Analyzer</div>' +
+  m.innerHTML = '<div class="pm-title">EAM Suite v{{VERSION}}</div>' +
     '<div class="pm-sub">' + esc(PRINTCTX || '—') + ' &nbsp;·&nbsp; Modell: ' + esc(MODELLNAME) + ' &nbsp;·&nbsp; Stand: ' + esc(dateTimeDE()) + '</div>';
 }
 

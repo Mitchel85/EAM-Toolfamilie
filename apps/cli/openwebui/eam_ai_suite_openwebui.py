@@ -2,7 +2,7 @@
 title: EAM AI Suite Python — Open WebUI Tool
 author: Michael Estel (EAM Toolfamilie)
 author_url: https://github.com/Mitchel85/EAM-Toolfamilie
-version: 1.0.0
+version: 2.0.0
 license: MIT
 description: >-
   Bindet die EAM AI Suite Python (CLI, WebUI & Container) direkt in Open WebUI ein:

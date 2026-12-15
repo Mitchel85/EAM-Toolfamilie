@@ -1,6 +1,6 @@
 {
   "name": "eam-ai-suite",
-  "version": "9.1.0",
+  "version": "2.0.0",
   "private": true,
   "description": "EAM AI Suite — eigenständige HTML-Auslieferung aus dem Altwerkzeug",
   "main": "dist/EAM-AI-Suite.html",

@@ -2,7 +2,7 @@
 title: EAM AI Suite (7-Stufen-Architekt) — Open WebUI Pipe
 author: Michael Estel (EAM Toolfamilie)
 author_url: https://github.com/Mitchel85/EAM-Toolfamilie
-version: 1.0.0
+version: 2.0.0
 license: MIT
 description: >-
   Erscheint in Open WebUI als eigenes Modell ('EAM AI Suite'). Verarbeitet Prosa

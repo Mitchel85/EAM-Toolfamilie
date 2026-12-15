@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,10 +43,18 @@ def main() -> int:
     wasm_b64 = base64.b64encode(WASM.read_bytes()).decode("ascii")
 
     assert "</script" not in glue.lower(), "sql.js-Glue enthält '</script'"
+    with (REPO / "packages" / "core" / "pyproject.toml").open("rb") as fh:
+        family_version = str(tomllib.load(fh)["project"]["version"]).strip()
+    assert "{{VERSION}}" in html, "'{{VERSION}}'-Platzhalter fehlt in app.html"
     assert "__SQLJS_GLUE__" in html and "__WASM_B64__" in html, "Platzhalter fehlen in app.html"
     assert "<%" not in html, "'<%' im HTML-Inhalt gefunden"
 
-    voll = html.replace("__SQLJS_GLUE__", glue.strip()).replace("__WASM_B64__", wasm_b64)
+    voll = (
+        html.replace("{{VERSION}}", family_version)
+        .replace("__SQLJS_GLUE__", glue.strip())
+        .replace("__WASM_B64__", wasm_b64)
+    )
+    assert "{{VERSION}}" not in voll, "unaufgeloeste '{{VERSION}}'-Platzhalter"
     assert "<%" not in voll, "'<%' nach dem Einsetzen gefunden"
 
     # Jeden Skriptblock syntaktisch prüfen.

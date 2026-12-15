@@ -1,7 +1,12 @@
 # Herkunft der HTML-Auslieferungen
 
-Stand 24.10.2026. Jede HTML-Datei wird aus ihrem eigenen Altstand gebaut.
-`app.json` im App-Ordner ist die maschinenlesbare Fassung dieser Tabelle.
+Historischer Uebernahmestand (24.10.2026). Jede HTML-Datei wird aus ihrem eigenen Quellstand gebaut;
+`app.json` im App-Ordner ist die maschinenlesbare Fassung.
+
+> **Einheitliche Versionierung (ab `v2.0.0`, 15.12.2026):** Die in der Tabelle unten genannten Altnummern
+> (`9.1`, `8.6`, `1.0`, `3.14.0`) dokumentieren nur die historische Herkunft vor der Vereinheitlichung.
+> Alle Werkzeuge, `app.json`-/`package.json`-Manifeste, GitHub Pages, Releases und Container tragen
+> einheitlich die Familien-Version aus `packages/core/pyproject.toml` (geprueft via `scripts/sync_version.py`).
 
 | App | Alt-Repo | Commit | Anpassung in der Kopie | Ausgabe |
 |---|---|---|---|---|

@@ -1,10 +1,10 @@
 {
   "productName": "Sichten-Archiv",
-  "version": "1.0",
+  "version": "2.0.0",
   "sourceRepo": "Mitchel85/EAM-Toolfamilie",
   "sourceCommit": "1ef12b3",
   "sourceNote": "Einzeldatei-Werkzeug: Sichten und Layout aus einer .qea auslagern und verlustfrei zurückspielen",
-  "sourceTreeSha256": "6c3c5d459da2c53c78d4eadaca46c3073a46a03f1bfcdd649927b44e0db15fb5",
+  "sourceTreeSha256": "483adcf0314e79cb57a7aed48b9935e1978a3d3e1f18eb56796c91fdd32826bd",
   "buildScript": "src/build_release.py",
   "sourceOutput": "Sichten-Archiv.html",
   "sourceAspx": "Sichten-Archiv.aspx",

@@ -8,6 +8,7 @@ Werkzeug geaendert, nur hier anpassen und das Bild neu erzeugen:
 """
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -67,14 +68,22 @@ ZUSATZ = ("zusätzlich", "Chat with Data", "Fragen & Rückweg")
 
 #: (Titel, Untertitel, sieben Schritte, Chat/Rueckweg)
 #: "voll", "teil", "nein", "chat"
+def _core_version() -> str:
+    pyproject = ROOT / "packages" / "core" / "pyproject.toml"
+    if pyproject.is_file():
+        with pyproject.open("rb") as fh:
+            return str(tomllib.load(fh)["project"]["version"]).strip()
+    return ""
+
+
 ZEILEN = [
-    ("EAM AI Suite", "HTML · 9.1 · Bauen, Diff/Undo, Auto-Repair & Chat",
+    ("EAM AI Suite", "HTML · ADMBw-2026.11-QS, 33 Analysefragen, Diff/Undo & Chat",
      ["voll", "voll", "voll", "voll", "voll", "voll", "voll"], "chat"),
     ("EAM AI Suite Python", "CLI, WebUI & Stdlib-MCP · Diff, Repair & Weiterbau",
      ["voll", "voll", "voll", "voll", "voll", "voll", "voll"], "chat"),
-    ("EAM Suite", "HTML · 8.6 · ohne KI (Auto-QS, Matrix, Diff & Repair)",
+    ("EAM Suite", "HTML · ohne KI (ADMBw-2026.11-QS, 33 Fragen, Diff & Repair)",
      ["voll", "voll", "nein", "nein", "voll", "voll", "voll"], "nein"),
-    ("Sichten-Archiv", "HTML · 1.0 + Python · SHA-256 Sichten-Transfer",
+    ("Sichten-Archiv", "HTML + Python · SHA-256 Sichten-Transfer",
      ["nein", "nein", "nein", "nein", "nein", "teil", "teil"], "nein"),
     ("BPMN Studio", "HTML + Python · BPMN 2.0, L4-Regeln & L3-Katalogbrücke",
      ["nein", "teil", "voll", "voll", "voll", "voll", "voll"], "nein"),
@@ -101,7 +110,9 @@ def main() -> int:
     bild = Image.new("RGB", (WEIT, HOCH), "white")
     draw = ImageDraw.Draw(bild)
 
-    draw.text((80, 48), "EAM TOOLFAMILIE", font=font(22, True), fill=MUTED)
+    ver = _core_version()
+    eyebrow = f"EAM TOOLFAMILIE · v{ver}" if ver else "EAM TOOLFAMILIE"
+    draw.text((80, 48), eyebrow, font=font(22, True), fill=MUTED)
     draw.text((80, 82), "Ein Workflow, sieben Werkzeuge", font=font(50, True), fill=NAVY)
     draw.text(
         (80, 148),

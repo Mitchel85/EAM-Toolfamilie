@@ -86,6 +86,13 @@ REGELN: tuple[dict[str, object], ...] = (
         "hinweis": "Browser-Parser ist eigenständig; keine Python-Regelwerk-Kante.",
     },
     {
+        "id": "version",
+        "pfade": ("packages/core/pyproject.toml", "scripts/sync_version.py"),
+        "zellen": ("alle", "dist"),
+        "befehl": "python3 scripts/propagate.py --all && python3 -m pytest -q",
+        "hinweis": "Familien-Version geaendert: alle Manifeste, HTML-Apps, Pages & Container neu bauen.",
+    },
+    {
         "id": "python-kern",
         "pfade": ("packages/core/*",),
         "zellen": ("apps/cli", "apps/mcp", "dist"),

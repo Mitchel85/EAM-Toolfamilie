@@ -13,41 +13,44 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+with (ROOT / "packages" / "core" / "pyproject.toml").open("rb") as _fh:
+    FAMILY_VERSION = str(tomllib.load(_fh)["project"]["version"]).strip()
 APPS = {
     "html-suite": {
         "product": "KI-Modellierung & Analyse-Unterstützung",
-        "version": "v9.1",
+        "version": f"v{FAMILY_VERSION}",
         "title": "KI-Modellierung &amp; Analyse-Unterstützung (NAFv4 / ADMBw)",
-        "bytes": 4_122_725,
+        "bytes": 4_122_712,
         "min_size": 3_000_000,
         "max_size": 4_200_000,
         "markers": ("window.KI", "var EDIT =", "var MERGE", "var STDIMPORT =", "function openAny(", "function exportXmi(", "syncToApp", "applyLive", "testApi", "projectVirtualViewJS", "runJsImpactAnalysis", "openBpmnView", "applyStekaFilter", "toggleIncludeUnusedSteka", "openAnalysisQuestionsModal", "addGlobalSearchField", "graphExpandNeighbors", "initFixedDropdowns", "expandCompactQsRules"),
-        "forbidden": ("auf dem Handy", "Dunkles Design", "toggleTheme", "themeBtn"),
+        "forbidden": ("auf dem Handy", "Dunkles Design", "toggleTheme", "themeBtn", "v9.1", "{{VERSION}}"),
     },
     "html-editor": {
         "product": "EAM Suite",
-        "version": "v8.6",
+        "version": f"v{FAMILY_VERSION}",
         "title": "EAM Suite — QEA-Architekturen analysieren, erkunden, bearbeiten &amp; exportieren",
-        "bytes": 1_830_795,
+        "bytes": 1_830_729,
         "min_size": 1_000_000,
         "max_size": 2_000_000,
         "markers": ("var EDIT =", "var MERGE", "var ISSUE =", "var STDIMPORT =", "function openAny(", "function exportXmi(", "projectVirtualViewJS", "runJsImpactAnalysis", "openBpmnView", "applyStekaFilter", "toggleIncludeUnusedSteka", "openAnalysisQuestionsModal", "addGlobalSearchField", "graphExpandNeighbors", "initFixedDropdowns", "expandCompactQsRules"),
-        "forbidden": ("window.KI", "var DIAG =", "BPMN.modus", "part7_bpmn", "buildArchitectureWithViews", "Textabdeckung prüfen", "onCoverageFileChosen", "openSourceRefModal", "missingSourceRef", "auf dem Handy", "Dunkles Design", "toggleTheme", "themeBtn"),
+        "forbidden": ("window.KI", "var DIAG =", "BPMN.modus", "part7_bpmn", "buildArchitectureWithViews", "Textabdeckung prüfen", "onCoverageFileChosen", "openSourceRefModal", "missingSourceRef", "auf dem Handy", "Dunkles Design", "toggleTheme", "themeBtn", "v8.6", "v9.1", "ADMBw QEA Analyzer v4.0", "{{VERSION}}"),
     },
     "html-sichten-archiv": {
         "product": "Sichten-Archiv",
-        "version": "v1.0",
+        "version": f"v{FAMILY_VERSION}",
         "title": "Sichten-Archiv — QEA verkleinern ohne Datenverlust",
-        "bytes": 952_631,
+        "bytes": 952_633,
         "min_size": 700_000,
         "max_size": 1_500_000,
         "markers": ("Sichten-Archiv", "t_diagram", "t_diagramobjects", "t_diagramlinks"),
-        "forbidden": ("window.KI",),
+        "forbidden": ("window.KI", "{{VERSION}}"),
     },
 }
 

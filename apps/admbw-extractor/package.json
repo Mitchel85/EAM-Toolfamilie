@@ -1,6 +1,6 @@
 {
   "name": "eam-admbw-extractor",
-  "version": "2.5.0",
+  "version": "2.0.0",
   "private": true,
   "description": "EAM AI ADMBw Extractor — Prosa zu Stereotypen und Beziehungen",
   "main": "ADMBw-Prompt.md",

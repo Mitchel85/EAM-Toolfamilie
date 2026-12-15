@@ -1,6 +1,6 @@
 {
   "name": "eam-ai-cli",
-  "version": "3.9.0",
+  "version": "2.0.0",
   "private": true,
   "description": "EAM AI Suite Python — Kommandozeile und Webdienst",
   "main": "eam-ai",

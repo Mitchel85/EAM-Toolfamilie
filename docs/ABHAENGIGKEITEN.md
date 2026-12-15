@@ -38,23 +38,24 @@ Eine Zelle ist ein Ordner mit `package.json`. `dependencies` sind Laufzeit-,
 
 | Zelle | Name | Version | Abhängigkeiten |
 |---|---|---|---|
-| `packages/rules` | @mitchel85/eam-rules | 2.5.0 | — |
-| `packages/core` | @mitchel85/eam-core | 1.0.0 | `@mitchel85/eam-rules` |
-| `packages/bpmn` | @mitchel85/eam-bpmn | 3.14.0 | `@mitchel85/eam-core` |
-| `vendor` | @mitchel85/eam-vendor | 1.0.0 | — |
-| `apps/html-suite` | eam-ai-suite | 9.1.0 | `@mitchel85/eam-vendor` |
-| `apps/html-editor` | eam-suite | 8.6 | `@mitchel85/eam-vendor` |
-| `apps/html-sichten-archiv` | eam-sichten-archiv | 1.0.0 | `@mitchel85/eam-vendor` |
+| `packages/rules` | @mitchel85/eam-rules | 2.0.0 | — |
+| `packages/core` | @mitchel85/eam-core | 2.0.0 | `@mitchel85/eam-rules` |
+| `packages/bpmn` | @mitchel85/eam-bpmn | 2.0.0 | `@mitchel85/eam-core` |
+| `vendor` | @mitchel85/eam-vendor | 2.0.0 | — |
+| `apps/html-suite` | eam-ai-suite | 2.0.0 | `@mitchel85/eam-vendor` |
+| `apps/html-editor` | eam-suite | 2.0.0 | `@mitchel85/eam-vendor` |
+| `apps/html-sichten-archiv` | eam-sichten-archiv | 2.0.0 | `@mitchel85/eam-vendor` |
 | `apps/admbw-extractor/html` | eam-admbw-extractor-html | 2.0.0 | — |
-| `apps/bpmn-studio` | eam-bpmn-studio | 3.14.0 | — |
-| `apps/mcp` | eam-mcp | 3.9.0 | `@mitchel85/eam-core` |
-| `apps/admbw-extractor` | eam-admbw-extractor | 2.5.0 | `@mitchel85/eam-rules` |
-| `apps/cli` | eam-ai-cli | 3.9.0 | `@mitchel85/eam-core`, `@mitchel85/eam-rules` |
+| `apps/bpmn-studio` | eam-bpmn-studio | 2.0.0 | — |
+| `apps/mcp` | eam-mcp | 2.0.0 | `@mitchel85/eam-core` |
+| `apps/admbw-extractor` | eam-admbw-extractor | 2.0.0 | `@mitchel85/eam-rules` |
+| `apps/cli` | eam-ai-cli | 2.0.0 | `@mitchel85/eam-core`, `@mitchel85/eam-rules` |
 
 ## 2. Kanonische Quellen
 
 | Quelle | Wird zu | Mechanik | Prüfung |
 |---|---|---|---|
+| `packages/core/pyproject.toml` | Familien-Version (`[project].version`) | `sync_version.py` & `{{VERSION}}`-Build | `test_version_unity.py` |
 | `packages/rules/CURRENT` | Dateiname der aktuellen MDG | `mdg_source.py` liest die Zeile | `test_parser_einheit.py` |
 | `packages/rules/NAFv4-ADMBw-MDG-2026.05.xml` | `knowledge/admbw-*` | `build_knowledge.py` | `--check --check-provenance` |
 | `packages/rules/mdg_parser.py` + `documents.py` | `knowledge/admbw-*` | Parser → Dokumente | `check_single_source.py` |
@@ -75,6 +76,7 @@ Eine Zelle ist ein Ordner mit `package.json`. `dependencies` sind Laufzeit-,
 | `apps/html-editor/*` | `apps/html-editor`, `dist` | `python3 scripts/build_legacy_app.py apps/html-editor && python3 scripts/propagate.py --release` |
 | `apps/html-sichten-archiv/*` | `apps/html-sichten-archiv`, `dist` | `python3 scripts/build_legacy_app.py apps/html-sichten-archiv && python3 scripts/propagate.py --release` |
 | `apps/admbw-extractor/html/*` | `apps/admbw-extractor/html`, `dist` | `python3 apps/admbw-extractor/html/build.py && python3 scripts/propagate.py --release` |
+| `packages/core/pyproject.toml`<br>`scripts/sync_version.py` | `alle`, `dist` | `python3 scripts/propagate.py --all && python3 -m pytest -q` |
 | `packages/core/*` | `apps/cli`, `apps/mcp`, `dist` | `python3 scripts/propagate.py --build` |
 | `apps/mcp/*` | `apps/mcp`, `dist` | `python3 scripts/propagate.py --release` |
 | `apps/cli/*`<br>`apps/cli/openwebui/*` | `apps/cli`, `dist` | `python3 -m pytest -q tests/test_openwebui_suite.py && python3 scripts/propagate.py --release` |

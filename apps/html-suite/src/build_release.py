@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Baut EAM-AI-Suite.html und .aspx (v9.1, Standalone-Repo).
+"""Baut EAM-AI-Suite.html und .aspx (Familien-Version aus packages/core/pyproject.toml).
 
 Aufbau der Einzeldatei:
   part1_head_body.html
@@ -24,6 +24,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO, "src")
@@ -116,6 +117,13 @@ full_html = (
     "<script>\n" + part10.rstrip() + "\n</script>\n" +
     "</body>\n</html>\n"
 )
+
+# Einheitliche Familien-Version aus packages/core/pyproject.toml einsetzen
+with open(os.path.join(_wurzel, "packages", "core", "pyproject.toml"), "rb") as _fh:
+    _family_version = str(tomllib.load(_fh)["project"]["version"]).strip()
+assert "{{VERSION}}" in full_html, "Fehler: '{{VERSION}}'-Platzhalter fehlt!"
+full_html = full_html.replace("{{VERSION}}", _family_version)
+assert "{{VERSION}}" not in full_html, "Fehler: unaufgeloeste '{{VERSION}}'-Platzhalter!"
 
 # ASPX-Sicherheit: keine Server-Direktiven im Inhalt
 assert "<%" not in full_html, "Fehler: '<%' im HTML-Inhalt gefunden!"

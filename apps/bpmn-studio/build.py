@@ -26,6 +26,7 @@ import hashlib
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,7 +43,8 @@ DIST = HERE / "dist" / "BPMN-Studio.html"
 # <!DOCTYPE html> — keine <%@ %>-Direktive, sonst verweigert ASP.NET den Start.
 ASPY = HERE / "dist" / "BPMN-Studio.aspx"
 
-VERSION = "3.14.0"
+with (ROOT / "packages" / "core" / "pyproject.toml").open("rb") as _fh:
+    VERSION = str(tomllib.load(_fh)["project"]["version"]).strip()
 BPMN_JS_VERSION = "18.31.1"
 
 MIME = {

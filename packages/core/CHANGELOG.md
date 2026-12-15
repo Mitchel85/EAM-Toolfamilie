@@ -1,8 +1,32 @@
 # Changelog
 
-Alle Aenderungen am Lieferumfang. Die Version steht an genau drei Stellen und
-wird von `tests/test_packaging.py` gegeneinander geprueft:
-`eam_ai.__version__`, `pyproject.toml` und diese Datei.
+Alle Aenderungen am Lieferumfang. Fuehrende Quelle fuer die gemeinsame
+Familien-Version ist `packages/core/pyproject.toml`; `scripts/sync_version.py`
+und `tests/test_version_unity.py` halten Python-Kern, alle `package.json`-/
+`app.json`-Manifeste, HTML-Apps, GitHub Pages, Container-Tags und diese Datei
+synchron.
+
+## 2.0.0 - 2026-12-15
+
+### Einheitliche Familien-Version `v2.0.0` & Browser-Suite-Umbau (ADMBw 2026.11)
+
+- **Einheitliche Versionierung (`scripts/sync_version.py`, `tests/test_version_unity.py`):**
+  `packages/core/pyproject.toml` ist einzige Quelle der Wahrheit fuer alle
+  12 Zellen (`package.json`), 5 App-Manifeste (`app.json`), alle HTML-/ASPX-Apps
+  (per `{{VERSION}}`-Platzhalter beim Bauen), Open-WebUI-Skripte, GitHub Pages
+  (`START-HIER.html`), GitHub Releases und GHCR-Container-Tags. Historische
+  Einzelnummern (`v9.1`, `v8.6`, `3.14.0`, `v1.0`, `v4.0`) sind vollstaendig
+  entfernt.
+- **EAM AI Suite & EAM Suite (DE/EN):**
+  - Iterative Mehrfach-Suche (`+`) in globaler Suche, Tabellen-Filter und Graph
+    (inkl. `maxN`-Steuerung) ohne UI-Ueberladung.
+  - Graph-Doppelklick zum Aufklappen direkter Nachbarn repariert.
+  - Export- und Mehrfachauswahl-Popups direkt am ausloesenden Button (`position:fixed`).
+  - 33 standardisierte ADMBw-Analysefragen kompakt im Analysefragen-Modal.
+  - Dunkles Design vollstaendig entfernt und Oberflaeche entschlackt (QuickBar).
+  - QS-Pruefung auf das vollstaendige Regelwerk `ADMBw_rules_2026.11` umgestellt
+    (189 Element-, 147 Konnektor-Stereotype, 108.464 Konnektorregeln, 295 Property-Regeln
+    inkl. Richtungspruefung und Auto-Repair).
 
 ## 1.0.0 - 2026-11-27
 

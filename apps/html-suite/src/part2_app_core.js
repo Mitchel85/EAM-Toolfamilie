@@ -1,4 +1,4 @@
-/* EAM AI Suite v9.1 — Teil 1: Kern, Suche, Paket-Explorer, Sichten-Katalog, PNG- & XLSX-Export */
+/* EAM AI Suite — Teil 1: Kern, Suche, Paket-Explorer, Sichten-Katalog, PNG- & XLSX-Export */
 /* global qeaOpen, ADMBW_DATA */
 
 var DB = null, OBJS = {}, CONS = [], PKG = {}, PKG_ROOTS = [], PKG_OPEN = {};
@@ -337,7 +337,7 @@ function exportDataAsXLSX(els, rels, contextLabel, contextKind, fnameBase) {
   var i, o, c;
   var ovRows = [
     ['Eigenschaft', 'Wert'],
-    ['Anwendung', 'EAM AI Suite v9.1'],
+    ['Anwendung', 'EAM AI Suite v{{VERSION}}'],
     ['Exportierte Sicht / Bereich', contextLabel || 'Architektur-Auswertung'],
     ['Art des Exports', contextKind || 'Sicht'],
     ['Geladenes Modell (.qea)', MODELLNAME || '—'],

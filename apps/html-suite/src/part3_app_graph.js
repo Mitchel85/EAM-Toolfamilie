@@ -1,4 +1,4 @@
-/* EAM AI Suite v9.1 — Teil 2: Globale Suche, Viewpoints, Steckbrief, Interaktives Diagramm & Prägnanter Graph */
+/* EAM AI Suite — Teil 2: Globale Suche, Viewpoints, Steckbrief, Interaktives Diagramm & Prägnanter Graph */
 
 /* ---------- Statistik pro ADMBw-Viewpoint ---------- */
 function computeStats() {

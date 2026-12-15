@@ -1,5 +1,5 @@
 /* ============================================================================
-   EAM AI Suite v9.1 (KI-Edition) — Teil 7: RÜCKWEG (Frage & Antwort über die .qea)
+   EAM AI Suite (KI-Edition) — Teil 7: RÜCKWEG (Frage & Antwort über die .qea)
    ----------------------------------------------------------------------------
    Getrennter Pfad zum KI-Architekten (Teil 6):
 

@@ -1,5 +1,5 @@
 /* ============================================================================
-   EAM AI Suite v9.1 (Edit-Edition) — Teil 5: BEARBEITEN + SPEICHERN
+   EAM AI Suite (Edit-Edition) — Teil 5: BEARBEITEN + SPEICHERN
    ----------------------------------------------------------------------------
    Vorgemerkte Änderungen werden beim Speichern mit einer eingebetteten
    SQLite-Engine (sql.js, MIT-Lizenz, https://github.com/sql-js/sql.js) in eine
@@ -1528,7 +1528,7 @@ var EDIT = (function () {
 
   /* ================= Export der Fassade ================= */
   return {
-    version: 'v5.0',
+    version: 'v{{VERSION}}',
     setSource: setSource,
     addSource: addSource,
     setSourceCount: setSourceCount,

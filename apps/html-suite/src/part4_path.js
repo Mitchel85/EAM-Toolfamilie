@@ -1,4 +1,4 @@
-/* EAM AI Suite v9.1 — Teil 4: Verbindungs- und Pfadanalyse (experimentell)
+/* EAM AI Suite — Teil 4: Verbindungs- und Pfadanalyse (experimentell)
    Angelehnt an webbasierte Architektur-Informationssysteme.
    Findet die Verbindungskette zwischen zwei Elementen über t_connector-Beziehungen,
    visualisiert sie als Schritt-Kette, Tabelle und Graph und diagnostiziert fehlende
@@ -690,7 +690,7 @@ function pathExportXLSX() {
 
   var ovRows = [
     ['Eigenschaft', 'Wert'],
-    ['Anwendung', 'EAM AI Suite v9.1'],
+    ['Anwendung', 'EAM AI Suite v{{VERSION}}'],
     ['Funktion', 'Verbindungs-/Pfadanalyse'],
     ['Start-Element', o.s ? o.s.name : '—'],
     ['Start-Stereotype', o.s ? o.s.st : ''],
