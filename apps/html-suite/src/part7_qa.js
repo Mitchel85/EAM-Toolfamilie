@@ -470,19 +470,19 @@ var QA = (function () {
 
   /* ------------------------------ KI-Konfiguration (bestehend, nur lesend) ------------------------------ */
   function cfg() {
-    var c = { base: 'https://api.deepseek.com/v1', model: 'deepseek-flash', key: '' };
+    var c = { base: '', model: '', key: '' };
     if (window.KI && typeof KI.cfg === 'function') {
       try {
         var k = KI.cfg();
-        if (k) { c.base = k.base || c.base; c.model = k.model || c.model; c.key = k.key || ''; }
+        if (k) { c.base = k.base || ''; c.model = k.model || ''; c.key = k.key || ''; }
       } catch (e) { }
     }
-    if (!c.key) {
+    if (!c.base || !c.model) {
       try {
         var raw = localStorage.getItem('amki_settings');
         if (raw) {
           var j = JSON.parse(raw);
-          if (j) { c.base = c.base || j.base; c.model = c.model || j.model; c.key = s(j.key); }
+          if (j) { c.base = c.base || s(j.base); c.model = c.model || s(j.model); }
         }
       } catch (e2) { }
     }
@@ -490,7 +490,7 @@ var QA = (function () {
   }
   function cfgText() {
     var c = cfg();
-    return c.base + ' · Modell ' + c.model + ' · Schlüssel ' + (c.key ? 'hinterlegt' : 'nicht hinterlegt (nur lokale Beschreibung)');
+    return (c.base || 'Endpunkt nicht konfiguriert') + ' · Modell ' + (c.model || '–') + ' · Schlüssel ' + (c.key ? 'hinterlegt' : 'nicht hinterlegt (nur lokale Beschreibung)');
   }
 
   function askKi(c, system, user) {

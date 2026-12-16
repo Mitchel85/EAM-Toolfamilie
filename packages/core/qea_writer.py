@@ -373,6 +373,8 @@ class Element:
     xref_tags: tuple[tuple[str, str], ...] = ()
     object_id: int = 0
     tpos: int = 0
+    #: EA-Objekt-Untertyp: 0 = normal, 8 = Composite-Element (Doppelklick oeffnet DefaultDiagram).
+    ntype: int = 0
 
 
 @dataclass
@@ -430,6 +432,9 @@ class Diagram:
     stereotype: str = ""
     is_default: bool = False
     parent_name: str = ""
+    parent_object_id: int = 0
+    composite_object_id: int = 0
+    composite_client_guid: str = ""
     members: tuple[DiagramMembership, ...] = ()
     guid: str = ""
     diagram_id: int = 0
@@ -445,8 +450,10 @@ class ModelPlan:
     object_tags: list[tuple[int, str, str, str]] = field(default_factory=list)
     # (connector_id, property, value, guid)
     connector_tags: list[tuple[int, str, str, str]] = field(default_factory=list)
-    # (xref_id, xref_name, xref_type, description, client_guid)
-    xrefs: list[tuple[str, str, str, str, str]] = field(default_factory=list)
+    # (xref_id, xref_name, xref_type, description, client_guid, supplier_guid, visibility)
+    xrefs: list[tuple[str, str, str, str | None, str, str | None, str | None]] = field(
+        default_factory=list
+    )
     # Sichten. Der Writer legt keine Geometrie fest -- er schreibt nur, was im
     # IR belegt ist. Leere Geometrie ist erlaubt: EA ordnet beim ersten
     # Oeffnen an (Auto Layout), die Sicht und ihre Mitglieder stehen aber.
@@ -873,10 +880,11 @@ def plan_model(ir: Any, *, allow_empty: bool = False) -> ModelPlan:
             )
     connector_tags.sort(key=lambda row: (row[0], row[1]))
 
-    # t_xref: Stereotyp-Eintraege (EA-Konvention @STEREO;Name=...;FQName=...;@ENDSTEREO;)
-    # und CustomProperties (Tagged Values, die EA nicht in t_objectproperties haelt).
-    # Tupel: (XrefID, Name, Type, Description, Client)
-    xrefs: list[tuple[str, str, str, str, str]] = []
+    # t_xref: Stereotyp-Eintraege (EA-Konvention @STEREO;Name=...;FQName=...;@ENDSTEREO;),
+    # CustomProperties (Tagged Values in t_xref) sowie DefaultDiagram-Links fuer
+    # native EA-Composite-Navigation (NType=8 + Client=Element-GUID, Supplier=Diagramm-GUID).
+    # Tupel: (XrefID, Name, Type, Description, Client, Supplier, Visibility)
+    xrefs: list[tuple[str, str, str, str | None, str, str | None, str | None]] = []
     for package in packages:
         if package.stereotype:
             xrefs.append(
@@ -886,6 +894,8 @@ def plan_model(ir: Any, *, allow_empty: bool = False) -> ModelPlan:
                     "element property",
                     _stereo_description(package.stereotype, profile),
                     package.guid,
+                    None,
+                    None,
                 )
             )
     for element in elements:
@@ -897,6 +907,8 @@ def plan_model(ir: Any, *, allow_empty: bool = False) -> ModelPlan:
                     "element property",
                     _stereo_description(element.stereotype, profile),
                     element.guid,
+                    None,
+                    None,
                 )
             )
         for prop, value in sorted(element.xref_tags):
@@ -907,6 +919,8 @@ def plan_model(ir: Any, *, allow_empty: bool = False) -> ModelPlan:
                     "element property",
                     _custom_prop_description(prop, value),
                     element.guid,
+                    None,
+                    None,
                 )
             )
     for connector in connectors:
@@ -918,12 +932,10 @@ def plan_model(ir: Any, *, allow_empty: bool = False) -> ModelPlan:
                     "connector property",
                     _stereo_description(connector.stereotype, profile),
                     connector.guid,
+                    None,
+                    None,
                 )
             )
-    xrefs.sort(key=lambda row: (row[4], row[2], row[1], row[3]))
-    _check_unique(
-        [r[0] for r in xrefs], "t_xref.XrefID (GUID-Kollision zwischen Stereotyp-Eintraegen)"
-    )
 
     _check_unique([p.guid for p in packages], "t_package.ea_guid")
     _check_unique([e.guid for e in elements], "t_object.ea_guid (Elemente)")
@@ -937,10 +949,42 @@ def plan_model(ir: Any, *, allow_empty: bool = False) -> ModelPlan:
     _assign_guids(
         diagrams,
         base_key=lambda d: f"Diagram|{d.package_path}|{d.name}",
-        content_key=lambda d: (d.diagram_type, d.mdg_viewpoint, d.notes, d.members),
+        content_key=lambda d: (
+            d.diagram_type,
+            d.mdg_viewpoint,
+            d.notes,
+            d.parent_object_id,
+            d.composite_object_id,
+            d.members,
+        ),
         set_guid=lambda d, g: setattr(d, "guid", g),
     )
     _check_unique([d.guid for d in diagrams], "t_diagram.ea_guid")
+
+    # Native EA-Composite-Navigation (getrennt von Eigentuemerschaft t_diagram.ParentID):
+    # Markiert das Ziel-Element mit t_object.NType = 8 und traegt den EA-kompatiblen
+    # DefaultDiagram-Verweis in t_xref ein (Client = Element-GUID, Supplier = Diagramm-GUID).
+    elements_by_id = {e.object_id: e for e in elements}
+    for diagram in diagrams:
+        if diagram.composite_object_id:
+            target_el = elements_by_id[diagram.composite_object_id]
+            target_el.ntype = 8
+            xrefs.append(
+                (
+                    _format_guid(f"xref|DefaultDiagram|{target_el.guid}|{diagram.guid}"),
+                    "DefaultDiagram",
+                    "element property",
+                    None,
+                    target_el.guid,
+                    diagram.guid,
+                    "Public",
+                )
+            )
+
+    xrefs.sort(key=lambda row: (row[4], row[2], row[1], row[3] or "", row[5] or ""))
+    _check_unique(
+        [r[0] for r in xrefs], "t_xref.XrefID (GUID-Kollision zwischen t_xref-Eintraegen)"
+    )
 
     return ModelPlan(
         profile=profile,
@@ -950,7 +994,7 @@ def plan_model(ir: Any, *, allow_empty: bool = False) -> ModelPlan:
         object_tags=object_tags,
         connector_tags=connector_tags,
         xrefs=xrefs,
-        diagrams=sorted(diagrams, key=lambda d: (d.package_path, d.name)),
+        diagrams=sorted(diagrams, key=lambda d: (d.package_path, d.parent_object_id, d.name)),
     )
 
 
@@ -965,10 +1009,84 @@ _DIAGRAM_KEYS = {
     "default",
     "is_default",
     "parent",
+    "composite",
     "members",
     "guid",
 }
 _DIAGRAM_MEMBER_KEYS = {"element", "left", "top", "right", "bottom", "sequence"}
+_COMPOSITE_UNSUPPORTED_TYPES = frozenset({"Package", "Note", "Text", "Boundary", "DiagramFrame"})
+
+
+def _resolve_diagram_element_ref(
+    raw_ref: Any,
+    what: str,
+    *,
+    diagram_package: str,
+    index: Mapping[tuple[str, str], list[Element]],
+    by_guid: Mapping[str, Element],
+    by_name: Mapping[str, list[Element]],
+    packages: Mapping[str, Package],
+    kind_label: str,
+) -> Element:
+    """Loest eine Element-Referenz fuer Diagramm-Parent oder Composite eindeutig auf.
+
+    Unterstuetzt die bestehenden IR-Referenzkonventionen:
+    - ``<paketpfad>::<elementname>[#<n>]`` (wie Kantenendpunkte)
+    - Element-GUID (mit oder ohne geschweifte Klammern)
+    - eindeutiger Kurzname im selben Paket (oder modellweit, wenn eindeutig)
+
+    Paketpfade, unbekannte oder mehrdeutige Referenzen werden laut abgelehnt.
+    """
+    text = _text(raw_ref, what, allow_empty=False).strip()
+    if "::" in text:
+        resolved = _resolve_ref(text, what, index, packages)
+        if resolved.element is None:  # pragma: no cover
+            _fail(f"{what}: Referenz {text!r} zeigt auf kein Element")
+        return resolved.element
+
+    # GUID-Referenz (mit oder ohne geschweifte Klammern)
+    guid_key = text.upper()
+    if guid_key in by_guid:
+        return by_guid[guid_key]
+    if not (guid_key.startswith("{") and guid_key.endswith("}")):
+        braced = "{" + guid_key + "}"
+        if braced in by_guid:
+            return by_guid[braced]
+    if text.startswith("{") and text.endswith("}"):
+        _fail(f"{what}: Element-GUID {text!r} steht nicht im IR")
+
+    # Paketpfad ist kein Element-Parent und kein Composite-Ziel
+    normalized_pkg = "/".join(seg.strip() for seg in text.split("/") if seg.strip())
+    if normalized_pkg in packages:
+        _fail(
+            f"{what}: Paket {text!r} ist kein gueltiges {kind_label} "
+            "(Paket-Zugehoerigkeit ueber 'package' angeben; Element-Referenz als '<paket>::<name>' oder GUID)"
+        )
+
+    # Eindeutiger Kurzname: zuerst im Diagrammpaket, dann modellweit
+    local_hits = index.get((diagram_package, text))
+    if local_hits is not None:
+        if len(local_hits) > 1:
+            forms = ", ".join(
+                f"{diagram_package}::{text}#{pos}" for pos in range(1, len(local_hits) + 1)
+            )
+            _fail(
+                f"{what}: Referenz {text!r} ist mehrdeutig ({len(local_hits)} gleichnamige Elemente "
+                f"in {diagram_package!r}) -- eindeutig mit {forms}"
+            )
+        return local_hits[0]
+
+    global_hits = by_name.get(text)
+    if global_hits:
+        if len(global_hits) > 1:
+            forms = ", ".join(sorted({f"{e.package_path}::{e.name}" for e in global_hits}))
+            _fail(
+                f"{what}: Referenz {text!r} ist mehrdeutig ({len(global_hits)} gleichnamige Elemente) "
+                f"-- eindeutig mit {forms}"
+            )
+        return global_hits[0]
+
+    _fail(f"{what}: Referenz {text!r} zeigt auf kein deklariertes Element")
 
 
 def _read_diagrams(
@@ -976,25 +1094,29 @@ def _read_diagrams(
     packages: Mapping[str, "Package"],
     elements: Sequence["Element"],
 ) -> list["Diagram"]:
-    """Sichten aus dem IR lesen und ihre Mitglieder pruefen.
+    """Sichten aus dem IR lesen und ihre Mitglieder, Eigentuemer und Composite-Links pruefen.
 
-    ``members[].element`` ist eine Element-Referenz wie im IR ueblich
-    (``<paketpfad>::<name>``). Unbekannte Elemente sind ein Fehler: eine Sicht
-    mit einem Element, das es nicht gibt, ist keine Sicht.
+    ``members[].element``, ``parent`` und ``composite`` (falls Referenz) nutzen
+    die bestehenden IR-Referenzkonventionen (``<paketpfad>::<name>[#<n>]`` oder
+    Element-GUID). Unbekannte oder mehrdeutige Referenzen sind ein harter Fehler.
     """
     raw = ir.get("diagrams", [])
     if raw is None:
         raw = []
     if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
         _fail("diagrams: Liste erwartet")
+    index = _element_index(elements)
     by_guid = {e.guid.upper(): e for e in elements}
     by_ref: dict[str, list["Element"]] = {}
+    by_name: dict[str, list["Element"]] = {}
     for element in elements:
         by_ref.setdefault(f"{element.package_path}::{element.name}", []).append(element)
+        by_name.setdefault(element.name, []).append(element)
 
     out: list[Diagram] = []
-    for index, item in enumerate(raw):
-        what = f"diagrams[{index}]"
+    composite_owners: dict[int, str] = {}
+    for index_pos, item in enumerate(raw):
+        what = f"diagrams[{index_pos}]"
         entry = _mapping(item, what)
         _check_keys(entry, _DIAGRAM_KEYS, what)
         name = _text(entry.get("name"), f"{what}.name", allow_empty=False)
@@ -1008,6 +1130,77 @@ def _read_diagrams(
         is_default = entry.get("default", entry.get("is_default", False))
         if not isinstance(is_default, bool):
             _fail(f"{what}.default: Wahrheitswert erwartet")
+
+        # 1) Diagramm-Eigentuemerschaft (t_diagram.ParentID)
+        parent_el: Element | None = None
+        parent_name = ""
+        raw_parent = entry.get("parent")
+        if raw_parent is not None:
+            raw_parent_text = _text(raw_parent, f"{what}.parent", default="").strip()
+            if raw_parent_text:
+                parent_el = _resolve_diagram_element_ref(
+                    raw_parent_text,
+                    f"{what}.parent",
+                    diagram_package=package_path,
+                    index=index,
+                    by_guid=by_guid,
+                    by_name=by_name,
+                    packages=packages,
+                    kind_label="Element-Parent",
+                )
+                if parent_el.package_path != package_path:
+                    _fail(
+                        f"{what}.parent: Eltern-Element {parent_el.package_path}::{parent_el.name} "
+                        f"liegt in Paket {parent_el.package_path!r}, Sicht aber in {package_path!r} -- "
+                        "Eigentuemerschaft erfordert dasselbe Paket "
+                        "(fuer paketuebergreifende Navigation 'composite' ohne 'parent' verwenden)"
+                    )
+                parent_name = f"{parent_el.package_path}::{parent_el.name}"
+
+        # 2) Native EA-Composite-Navigation (getrennt von Eigentuemerschaft)
+        composite_el: Element | None = None
+        raw_composite = entry.get("composite")
+        if raw_composite is None or raw_composite is False:
+            composite_el = None
+        elif raw_composite is True:
+            if parent_el is None:
+                _fail(
+                    f"{what}.composite: true erfordert ein gesetztes 'parent'-Element "
+                    "(oder eine explizite Element-Referenz)"
+                )
+            composite_el = parent_el
+        elif isinstance(raw_composite, str):
+            raw_comp_text = raw_composite.strip()
+            if raw_comp_text:
+                composite_el = _resolve_diagram_element_ref(
+                    raw_comp_text,
+                    f"{what}.composite",
+                    diagram_package=package_path,
+                    index=index,
+                    by_guid=by_guid,
+                    by_name=by_name,
+                    packages=packages,
+                    kind_label="Composite-Element",
+                )
+        else:
+            _fail(
+                f"{what}.composite: Wahrheitswert oder Element-Referenz erwartet, "
+                f"gefunden {type(raw_composite).__name__}"
+            )
+
+        if composite_el is not None:
+            if composite_el.ea_type in _COMPOSITE_UNSUPPORTED_TYPES:
+                _fail(
+                    f"{what}.composite: Element-Typ {composite_el.ea_type!r} "
+                    "unterstuetzt keine native Composite-Navigation"
+                )
+            previous = composite_owners.get(composite_el.object_id)
+            if previous is not None:
+                _fail(
+                    f"{what}.composite: Element {composite_el.package_path}::{composite_el.name} "
+                    f"hat bereits die Composite-Sicht {previous!r} -- EA erlaubt nur ein DefaultDiagram je Element"
+                )
+            composite_owners[composite_el.object_id] = name
 
         members: list[DiagramMembership] = []
         raw_members = entry.get("members", []) or []
@@ -1052,14 +1245,17 @@ def _read_diagrams(
                 notes=_free_text(entry.get("notes"), f"{what}.notes"),
                 stereotype=_text(entry.get("stereotype"), f"{what}.stereotype", default=""),
                 is_default=is_default,
-                parent_name=_text(entry.get("parent"), f"{what}.parent", default=""),
+                parent_name=parent_name,
+                parent_object_id=parent_el.object_id if parent_el is not None else 0,
+                composite_object_id=composite_el.object_id if composite_el is not None else 0,
+                composite_client_guid=composite_el.guid if composite_el is not None else "",
                 members=tuple(members),
                 guid=_optional_guid(entry.get("guid"), f"{what}.guid"),
             )
         )
-    names = [(d.package_path, d.name.casefold()) for d in out]
+    names = [(d.package_path, d.parent_object_id, d.name.casefold()) for d in out]
     if len(set(names)) != len(names):
-        _fail("diagrams: Name je Paket doppelt -- EA zeigt sonst zwei gleiche Sichten")
+        _fail("diagrams: Name je Paket/Eigentuemer doppelt -- EA zeigt sonst zwei gleiche Sichten")
     return out
 
 
@@ -1683,7 +1879,7 @@ _INSERT_COLUMNS: dict[str, tuple[str, ...]] = {
     ),
     "t_objectproperties": ("PropertyID", "Object_ID", "Property", "Value", "Notes", "ea_guid"),
     "t_connectortag": ("PropertyID", "ElementID", "Property", "VALUE", "NOTES", "ea_guid"),
-    "t_xref": ("XrefID", "Name", "Type", "Description", "Client"),
+    "t_xref": ("XrefID", "Name", "Type", "Visibility", "Description", "Client", "Supplier"),
     "usys_system": ("Property", "Value"),
     "t_diagram": (
         "Diagram_ID",
@@ -1835,7 +2031,7 @@ def _object_rows(plan: ModelPlan, package_ids: Mapping[str, int]) -> list[tuple[
             element.notes,
             package_ids[element.package_path],
             element.stereotype,
-            0,
+            element.ntype,
             None,
             element.status,
             element.tpos,
@@ -1920,7 +2116,7 @@ def _diagram_rows(plan: ModelPlan, package_ids: Mapping[str, int]) -> list[tuple
             (
                 diagram.diagram_id,
                 package_ids[diagram.package_path],
-                0,
+                diagram.parent_object_id,
                 diagram.diagram_type,
                 diagram.name,
                 FIXED_VERSION,
@@ -2068,8 +2264,8 @@ def _write_file(plan: ModelPlan, target: Path) -> None:
                     con,
                     "t_xref",
                     [
-                        (xref_id, xref_name, xref_type, description, client)
-                        for xref_id, xref_name, xref_type, description, client in plan.xrefs
+                        (xref_id, xref_name, xref_type, visibility, description, client, supplier)
+                        for xref_id, xref_name, xref_type, description, client, supplier, visibility in plan.xrefs
                     ],
                 )
                 # Sichten: erst die Koepfe (t_diagram), dann die Mitglieder.

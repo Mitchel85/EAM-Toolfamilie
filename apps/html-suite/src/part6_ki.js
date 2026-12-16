@@ -131,6 +131,8 @@
     rules.elementNames = Object.keys(rules.elementStereo);
     rules.connectorNames = Object.keys(rules.connectorStereo);
     // UIToolboxes: Viewpoint -> erlaubte Stereotypen
+    // Echte EA-MDGs tragen Eintraege in <Tag name="Profil::Stereotyp(UML::Metaklasse)"/>;
+    // synthetische Auszuege teils direkt als <Stereotype name="...">.
     rules.toolbox = {};
     var tbs = root.getElementsByTagName('UIToolboxes');
     if (tbs.length) {
@@ -139,12 +141,23 @@
         var tdoc = tbProfs[t].getElementsByTagName('Documentation');
         var tname = tdoc.length && tdoc[0].getAttribute('name') ? tdoc[0].getAttribute('name') : '';
         var used = [];
+        var ttags = tbProfs[t].getElementsByTagName('Tag');
+        for (var tg = 0; tg < ttags.length; tg++) {
+          var tagName = (ttags[tg].getAttribute('name') || '').trim();
+          var tm = /^(?:[^:(]+::)?([^(]+)\([^)]*\)\s*$/.exec(tagName);
+          if (tm) {
+            var stName = tm[1].trim();
+            if (stName && used.indexOf(stName) < 0) used.push(stName);
+          }
+        }
         var tcontent = tbProfs[t].getElementsByTagName('Content');
         if (tcontent.length) {
           var tstereos = tcontent[0].getElementsByTagName('Stereotype');
           for (var ts = 0; ts < tstereos.length; ts++) {
-            var tn = tstereos[ts].getAttribute('name');
-            if (tn && used.indexOf(tn) < 0) used.push(tn);
+            var tn = (tstereos[ts].getAttribute('name') || '').trim();
+            if (tn && (rules.elementStereo[tn] || rules.connectorStereo[tn] || !used.length) && used.indexOf(tn) < 0) {
+              used.push(tn);
+            }
           }
         }
         if (tname) rules.toolbox[tname] = used;
@@ -247,19 +260,28 @@
     });
     return v;
   }
-  /* Viewpoint-Abdeckung aus MDG-Toolbox (stereotype -> Codes) */
+  /* Viewpoint-Abdeckung aus MDG-Toolbox (stereotype -> Codes) + Sichten */
   function mdgCoverage(ir) {
     if (!S.mdg || !S.mdg.toolbox) return null;
     var inv = {};
     for (var k in S.mdg.toolbox) {
-      var m = String(k).match(/([CSLPA]R?\d+)/);
-      var code = m ? m[1] : null;
+      var m = String(k).match(/\b([CSLPAR])([rR]|\d+)\b/);
+      var code = m ? (m[1] + (m[2] === 'R' ? 'r' : m[2])) : null;
       if (!code) continue;
       S.mdg.toolbox[k].forEach(function (sname) { (inv[sname] = inv[sname] || []); if (inv[sname].indexOf(code) < 0) inv[sname].push(code); });
     }
     var cov = {};
     (ir.elements || []).forEach(function (e) {
       (inv[e.stereotype] || []).forEach(function (code) { cov[code] = (cov[code] || 0) + 1; });
+    });
+    (ir.diagrams || []).forEach(function (d) {
+      if (d && d.code) {
+        var dm = String(d.code).match(/^([CSLPAR])([rR]|\d+)/);
+        if (dm) {
+          var dc = dm[1] + (dm[2] === 'R' ? 'r' : dm[2]);
+          if (!cov[dc]) cov[dc] = (d.elements && d.elements.length) ? d.elements.length : 1;
+        }
+      }
     });
     return cov;
   }
@@ -1567,9 +1589,10 @@
   /* ---------- Ergebnis-Rendering ---------- */
   function renderResult(ir, voc) {
     el('ki-output').style.display = 'block';
-    var coverage = ir.mdgCoverage || ir.coverage;
+    var hasMdgCov = !!(ir.mdgCoverage && Object.keys(ir.mdgCoverage).length);
+    var coverage = hasMdgCov ? ir.mdgCoverage : ir.coverage;
     var codes = Object.keys(coverage || {}).sort();
-    var covLabel = ir.mdgCoverage ? 'MDG-Viewpoints' : 'ADMBw-Abdeckung';
+    var covLabel = hasMdgCov ? 'MDG-Viewpoints' : 'ADMBw-Abdeckung';
     var statHtml = '<b>' + esc(ir.name) + '</b> · ' + ir.elements.length + ' Elemente · ' + ir.connectors.length + ' Beziehungen · ' + ir.packages.length + ' Pakete · ' + ir.diagrams.length + ' Sichten' +
       '<br><span class="dim">' + covLabel + ': ' + codes.length + ' Viewpoints angesprochen (' + (codes.length ? codes.join(', ') : 'keine') + ')</span>';
     if (ir.validation && !ir.validation.noMdg) {

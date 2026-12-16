@@ -838,8 +838,8 @@
                   <option value="deepseek">DeepSeek</option>
                 </select>
               </label>
-              <label class="ki-field"><span>Basis-URL</span><input type="text" id="ki-base" value="https://api.deepseek.com/v1" spellcheck="false"></label>
-              <label class="ki-field"><span>Modell</span><div style="display:flex;gap:4px;"><input type="text" id="ki-model" list="ki-model-list" value="deepseek-flash" spellcheck="false" style="flex:1;min-width:0;"><button type="button" class="btn-sm" id="ki-model-clear" title="Modellfeld leeren für alle Vorschläge" style="padding:2px 6px;">✕</button></div><datalist id="ki-model-list"></datalist></label>
+              <label class="ki-field"><span>Basis-URL</span><input type="text" id="ki-base" value="" placeholder="https://…/v1" spellcheck="false"></label>
+              <label class="ki-field"><span>Modell</span><div style="display:flex;gap:4px;"><input type="text" id="ki-model" list="ki-model-list" value="" placeholder="z. B. gpt-4o-mini, deepseek-chat" spellcheck="false" style="flex:1;min-width:0;"><button type="button" class="btn-sm" id="ki-model-clear" title="Modellfeld leeren für alle Vorschläge" style="padding:2px 6px;">✕</button></div><datalist id="ki-model-list"></datalist></label>
               <label class="ki-field"><span>API-Schlüssel</span><input type="password" id="ki-key" placeholder="sk-…" autocomplete="off"></label>
             </div>
             <div class="ki-row" style="margin-top:8px;gap:8px;align-items:center">
@@ -847,7 +847,7 @@
               <button type="button" class="btn-sm" id="ki-models-btn" onclick="KI.fetchModels()">↻ Modelle abrufen</button>
               <span id="ki-test-status" class="dim"></span>
             </div>
-            <div class="ki-note warn">⚠ Schlüssel bleibt nur lokal im Browser (localStorage). Bitte <b>keine Verschlusssachen / VS-Inhalte</b> an externe KI-Anbieter senden.</div>
+            <div class="ki-note warn">⚠ API-Schlüssel bleibt nur für die aktuelle Sitzung im Speicher (nicht im localStorage). Bitte <b>keine Verschlusssachen / VS-Inhalte</b> an externe KI-Anbieter senden.</div>
           </div>
 
           <details class="ki-sect" id="ki-advanced-details">

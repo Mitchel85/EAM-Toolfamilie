@@ -4,7 +4,7 @@
   "sourceRepo": "Mitchel85/EAM-AI-Suite",
   "sourceCommit": "897058d",
   "sourceNote": "Quellstand; ADMBW_DATA (inkl. ADMBw 2026.11 QS-Regelwerk & 33 Analysefragen) wird beim Bauen erzeugt",
-  "sourceTreeSha256": "b7955b169a258114d9bf7df5fe282d5258a23a4ba8e402da5918c6e3be19b898",
+  "sourceTreeSha256": "c499016041b8e891408058a09d19a1169c7e8d51e8b0168f960f8c4080c2c870",
   "buildScript": "src/build_release.py",
   "sourceOutput": "EAM-AI-Suite.html",
   "sourceAspx": "EAM-AI-Suite.aspx",
