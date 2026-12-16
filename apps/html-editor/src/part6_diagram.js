@@ -77,14 +77,16 @@ var ISSUE = (function () {
   function panelHtml(diag) {
     var arr = list(diag.id);
     var h = [];
-    h.push('<div class="issue-panel" id="issue-panel-' + diag.id + '">');
-    h.push('<div class="issue-head"><b>🔎 Befunde zu dieser Sicht</b> <span class="issue-count">' + arr.length + '</span>' +
-      '<span class="issue-actions">' +
-      '<button class="btn-sm" onclick="ISSUE.openForm(' + diag.id + ')">+ Befund</button>' +
-      '<button class="btn-sm" onclick="ISSUE.autoCheck(' + diag.id + ')" title="MDG-Regeln und Waisen automatisch prüfen">⚡ Auto-QS</button>' +
-      '<button class="btn-sm" onclick="ISSUE.exportJson(' + diag.id + ')">⤓ JSON</button>' +
-      '<button class="btn-sm" onclick="ISSUE.exportQea(' + diag.id + ')" title="Schreibt die Befunde als Elemente «Issue» in eine neue .qea">💾 Issue-.qea</button>' +
-      '</span></div>');
+    var isEmpty = !arr.length;
+    h.push('<details class="issue-panel' + (isEmpty ? ' empty-compact' : '') + '" id="issue-panel-' + diag.id + '"' + (isEmpty ? '' : ' open') + '>');
+    h.push('<summary class="issue-head"><b>🔎 Befunde zu dieser Sicht</b> <span class="issue-count">' + arr.length + '</span>' +
+      (isEmpty ? '<span class="dim" style="font-size:11.5px">(keine offenen Befunde)</span>' : '') +
+      '<span class="issue-actions" onclick="event.stopPropagation()">' +
+      '<button class="btn-sm" onclick="event.preventDefault();ISSUE.openForm(' + diag.id + ')">+ Befund</button>' +
+      '<button class="btn-sm" onclick="event.preventDefault();ISSUE.autoCheck(' + diag.id + ')" title="MDG-Regeln und Waisen automatisch prüfen">⚡ Auto-QS</button>' +
+      (arr.length ? '<button class="btn-sm" onclick="event.preventDefault();ISSUE.exportJson(' + diag.id + ')">⤓ JSON</button>' +
+      '<button class="btn-sm" onclick="event.preventDefault();ISSUE.exportQea(' + diag.id + ')" title="Schreibt die Befunde als Elemente «Issue» in eine neue .qea">💾 Issue-.qea</button>' : '') +
+      '</span></summary>');
     h.push('<div class="issue-form" id="issue-form-' + diag.id + '" style="display:none"></div>');
     h.push('<div class="issue-list" id="issue-list-' + diag.id + '">');
     if (!arr.length) {
@@ -100,11 +102,13 @@ var ISSUE = (function () {
           '</div>');
       }
     }
-    h.push('</div></div>');
+    h.push('</div></details>');
     return h.join('');
   }
 
   function openForm(diagId) {
+    var panel = document.getElementById('issue-panel-' + diagId);
+    if (panel) panel.open = true;
     var box = document.getElementById('issue-form-' + diagId);
     if (!box) return;
     if (box.style.display !== 'none') { box.style.display = 'none'; return; }

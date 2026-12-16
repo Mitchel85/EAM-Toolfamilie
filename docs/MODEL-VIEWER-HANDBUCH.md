@@ -23,37 +23,38 @@
 
 ---
 
-## Die 6 Arbeitsbereiche im Überblick
+## Die 5 Arbeitsbereiche im Überblick
 
-Oben sehen Sie die kompakte Aktionsleiste (**Öffnen**, **📋 Analysefragen**, **⚡ QS-Prüfung**, **Undo**, **Änderungen** sowie **⤓ Export & Mehr ▾**) und darunter genau **6 klare Reiter**:
+Oben sehen Sie die schlanke Aktionsleiste (**Öffnen**, **📋 Analysefragen**, **⚡ QS-Prüfung** sowie **⤓ Export & Mehr ▾** — **Undo** und **💾 Änderungen** erscheinen erst, sobald Sie tatsächlich etwas ändern) und darunter die **← / → Zurück-Navigation** (`Alt + ←` / `Alt + →`) sowie genau **5 klare Reiter**:
 
 | Reiter | Wofür Sie ihn im Alltag nutzen |
 | :--- | :--- |
-| **🧭 Erkunden** | Gewohnte Sparx-EA-Paketstruktur, Element-Steckbriefe, Beziehungen & **iterative Mehrfach-Suche (`+`)** |
-| **✨ Virtuelle Sichten** | Farbtreue ADMBw-Sichten (`C1`, `C3`, `S1`, `L2`, `P2`, `R7`, `A8`) & **BPMN-2.0-Swimlanes** rein lesend direkt aus der Datenbasis |
-| **🎯 Abhängigkeiten** | Deterministische Upstream-/Downstream-Beweisketten, Top-Drehkreuze & Pfadsuche zwischen zwei Elementen |
-| **🕸️ Graph** | Interaktiver Gesamtgraph mit **Drag & Drop zum Entzerren**, **Doppelklick zum Nachbarn-Aufklappen** & Mehrfach-Suche |
-| **🖼️ Modell-Sichten** | Alle bereits im Modell vorhandenen Sparx-EA-Diagramme |
+| **🧭 Erkunden** | Gewohnte Sparx-EA-Paketstruktur, Element-Steckbriefe, Beziehungen & **Auswahl-Chips (`＋ Merken`)** |
+| **🖼️ Sichten** | Vereinter Sichten-Bereich mit 3 Unter-Reitern: **Im Modell vorhanden** · **Virtuell erzeugen (ADMBw)** · **BPMN-Prozesse** |
+| **🎯 Abhängigkeiten** | 3 klare Modi: **Auswirkungsanalyse** (mit Live-Vorschlägen), **Verbindung A ↔ B (Pfad)** & **Top-Drehkreuze & Brücken** |
+| **🕸️ Graph** | Interaktiver Graph für **Ihre gemerkte Auswahl** (inkl. Verbindungspfaden) oder das Gesamtmodell, **Drag & Drop** & **Doppelklick-Nachbarn** |
 | **✏️ Bearbeiten** | Elemente, Beziehungen und Prüf-Befunde (`Issue`) sicher vormerken, per Undo korrigieren & als **neue** `.qea` speichern |
 
 ---
 
-## 1. Paketstruktur, Mehrfach-Suche (`+`) & smarter StEKa-Filter (`🧭 Erkunden`)
+## 1. Paketstruktur, Mehrfach-Auswahl (`＋ Merken`) & Zurück-Navigation (`🧭 Erkunden`)
 
-- **Paketbaum & Steckbriefe:** Links navigieren Sie durch die bekannte Sparx-EA-Ordnerstruktur, rechts sehen Sie alle Unterpakete, Diagramme und Elemente. Ein Klick auf ein Element öffnet seinen vollständigen **Steckbrief** samt ein- und ausgehenden Beziehungen sowie Eigenschaften (Tagged Values).
-- **Iterative Mehrfach-Suche (`+`):** Tippen Sie oben einen Suchbegriff ein — mit dem **`+`**-Knopf fügen Sie beliebig weitere Suchbegriffe hinzu und schränken Treffer über Pakete, Sichten, Tabellen und Graph schrittweise ein.
+- **Paketbaum & Zurück-Verlauf (`← / →`):** Links navigieren Sie durch die bekannte Sparx-EA-Ordnerstruktur, rechts sehen Sie Unterpakete, Diagramme und Elemente. Mit **`←`** / **`→`** (oder `Alt + ←` / `Alt + →` bzw. Browser-Zurück) springen Sie jederzeit zur vorherigen Sicht oder zum vorigen Element zurück — ohne jemals neu zu laden.
+- **Mehrfach-Auswahl mit persistenten Chips (`＋ Merken`):** Tippen Sie oben einen Namen oder Stereotyp ein — über **`＋ Merken`** im Treffer-Dropdown (oder **`📌 Begriff merken`**) bleiben beliebig viele ausgewählte Elemente als farbige Chips oben stehen, über alle Reiter hinweg.
+  - Ein Klick auf **`🕸️ Im Graph (N)`** zeigt genau Ihre gemerkten Elemente gemeinsam im Graph — auf Wunsch inklusive der verbindenden Zwischenknoten (bis 3 Hops).
+  - Ein Klick auf **`🎯 Abhängigkeiten`** startet bei 1 Element direkt die Auswirkungsanalyse und bei 2 Elementen direkt die Pfadsuche A ↔ B.
 - **Automatischer StEKa-Filter (live umschaltbar):** Enthält Ihre `.qea` ein Paket **`StEKa`** (Standardelementekatalog), filtert der Model-Viewer automatisch:
   - **Sichtbar bleiben** alle `StEKa`-Elemente, die tatsächlich im Modell genutzt werden (direkte Beziehung zu einem Modellelement, Platzierung auf einem Modell-Diagramm oder Referenz als `Classifier`/`Parent`).
   - **Ausgeblendet werden** reine `StEKa`-Waisen sowie `StEKa`-Elemente, die ausschließlich untereinander innerhalb von `StEKa` verknüpft sind, aber keinen Bezug zum eigentlichen Modell haben.
-  - Direkt in der Kopfzeile zeigt die kleine Klickbox `StEKa: X genutzt (Y ausgeblendet)` den Stand an — ein Klick schaltet bei Bedarf jederzeit auf den kompletten `StEKa`-Bestand um und wieder zurück.
+  - Direkt in der Kopfzeile zeigt die kleine Klickbox `StEKa: X genutzt (Y ausgeblendet)` den Stand an — ein Klick schaltet bei Bedarf jederzeit um.
 
-![Paketstruktur, Mehrfach-Suche und Live-StEKa-Filter im Model-Viewer v2.0.0](images/model-viewer/02_erkunden.png)
+![Paketstruktur, Auswahl-Chips und Live-StEKa-Filter im Model-Viewer v2.0.0](images/model-viewer/02_erkunden.png)
 
 ---
 
-## 2. Virtuelle ADMBw-Sichten in Leitfaden-Farben (`✨ Virtuelle Sichten`)
+## 2. Vereinter Sichten-Bereich: Modell-Sichten & Virtuelle ADMBw-Sichten (`🖼️ Sichten`)
 
-Sie müssen nicht erst prüfen, ob ein bestimmtes Diagramm im Modell bereits gezeichnet wurde: Über die farbigen Schnellknöpfe (**`C1`**, **`C3`**, **`S1`**, **`L2`**, **`P2`**, **`R7`**, **`A8`**, **`BPMN`**) oder das Stichwortfeld (z. B. *„C3 ohne Waisen“*) erzeugt der Model-Viewer jede Sicht **rein lesend aus der Datenbasis** — Ihre `.qea` bleibt dabei völlig unverändert. Darunter lässt sich bei Bedarf die vollständige 52-Viewpoint-Matrix auf- und zuklappen.
+Alle Sichten sitzen gebündelt im Reiter **`🖼️ Sichten`** mit drei klaren Unter-Reitern (**Im Modell vorhanden** · **Virtuell erzeugen (ADMBw)** · **BPMN-Prozesse**). In jeder geöffneten virtuellen Sicht steht oben zusätzlich eine **Schnellwechsel-Leiste** (`Alle 52 Sichten | C1 | C3 | S1 | L2 | P2 | R7 | A8 | BPMN`), sodass Sie ohne Umweg zwischen Sichten wechseln können.
 
 - **Vertraute ADMBw-Farben:** Fähigkeiten in Limettengrün (`#C8D300`), Services in Rosé (`#CE8ABB`), Logik in Blau (`#66B2E4`), physische Ressourcen in Orange (`#EF7D00`), Anforderungen in Grau (`#C8C8C8`), Foundation in Gelb (`#FFD618`).
 - **Karten per Drag & Drop entzerren:** Greifen Sie jede Karte mit der Maus und verschieben Sie sie frei — alle Verbindungspfeile wandern live mit. **`↺ Layout zurücksetzen`** stellt die Ausgangslage wieder her; **`⤓ SVG laden`** speichert die entzerrte Grafik.
@@ -65,7 +66,7 @@ Sie müssen nicht erst prüfen, ob ein bestimmtes Diagramm im Modell bereits gez
 
 ## 3. BPMN-2.0-Swimlanes & Mapping auf `OperationalArchitecture`
 
-Über den blauen **`BPMN`**-Knopf im Reiter **✨ Virtuelle Sichten** öffnen Sie die Prozess- und Swimlane-Ansicht:
+Über den Unter-Reiter **`🔄 BPMN-Prozesse`** (oder den blauen **`BPMN`**-Schnellknopf) im Reiter **🖼️ Sichten** öffnen Sie die Prozess- und Swimlane-Ansicht:
 
 - **Direkt aus der `.qea` oder per `.bpmn`-Upload:** Erkennt vorhandene ADMBw-Prozess-Pools, Lanes, Events, Gateways, `OperationalActivityAction`-Schritte sowie Kontroll-, Nachrichten- und Datenflüsse. Über **`📥 .bpmn laden`** öffnen Sie zusätzlich jede Standard-BPMN-2.0-Datei direkt im Browser.
 - **Lanes auf `OperationalArchitecture` / `OperationalPerformer` mappen:** Über die **Lane-Mapping-Leiste** oberhalb des Diagramms ordnen Sie jede Lane per Dropdown direkt einer `«OperationalArchitecture»`, einem `«OperationalPerformer»` oder einer `«OperationalRole»` zu.
@@ -77,32 +78,32 @@ Sie müssen nicht erst prüfen, ob ein bestimmtes Diagramm im Modell bereits gez
 
 ---
 
-## 4. 33 Standardisierte ADMBw-Analysefragen (`📋 Analysefragen`)
+## 4. 33 Standardisierte ADMBw-Analysefragen im Klartext (`📋 Analysefragen`)
 
-Über **`📋 Analysefragen`** in der Kopfzeile öffnen Sie den kompakten Katalog mit **33 standardisierten ADMBw-Analysefragen** (filterbar nach Stakeholder, Schicht oder Trefferzahl). Ein Klick wertet die ausgewählte Frage sofort deterministisch am geladenen Modell aus — ganz ohne eigene Abfragesprache und ohne KI.
+Über **`📋 Analysefragen`** in der Kopfzeile öffnen Sie den kompakten Katalog mit **33 standardisierten ADMBw-Analysefragen** (filterbar nach Stakeholder, Schicht oder Trefferzahl). Ein Klick wertet die Frage sofort deterministisch am geladenen Modell aus und formuliert eine **menschenlesbare Kurzantwort im Klartext** (inkl. Fachbegriffen auf Deutsch, strukturierten Prozess-/Beziehungskarten und Lückenhinweisen) — direkt kopierbar (`📋 Kopieren`) oder als Markdown-Bericht (`⤓ Antwort (.md)`) speicherbar, komplett ohne KI.
 
-![33 standardisierte ADMBw-Analysefragen im Model-Viewer v2.0.0](images/model-viewer/05_analysefragen.png)
-
----
-
-## 5. Nachvollziehbare Abhängigkeiten (`🎯 Abhängigkeiten`)
-
-Wovon hängt ein Element ab — und was ist betroffen, wenn es sich ändert?
-
-- **Impact analysieren:** Elementnamen eingeben und **„🎯 Impact analysieren“** klicken. Der Model-Viewer berechnet rein deterministisch alle **Upstream-** und **Downstream-Beweisketten** samt Beziehungstyp und Herkunftsmodell.
-- **Top-Drehkreuze & Pfadsuche:** **„📊 Top-Drehkreuze & Brücken“** zeigt auf einen Blick die kritischsten Knoten Ihrer Architektur samt Paket; direkt darunter finden Sie die kürzeste Verbindungskette zwischen zwei beliebigen Elementen.
-- **Prüfbericht speichern:** **„⤓ Bericht (.md)“** exportiert alle Beweisketten direkt als Markdown-Protokoll.
-
-![Deterministische Abhängigkeitsanalyse im Model-Viewer v2.0.0](images/model-viewer/06_abhaengigkeiten.png)
+![Klartext-Antwort auf eine ADMBw-Analysefrage im Model-Viewer v2.0.0](images/model-viewer/05_analysefragen.png)
 
 ---
 
-## 6. Interaktiver Gesamtgraph & Export (`🕸️ Graph` · `⤓ Export & Mehr ▾`)
+## 5. Nachvollziehbare Abhängigkeiten & Top-Drehkreuze (`🎯 Abhängigkeiten`)
 
-- **Graph frei entzerren & Nachbarn aufklappen:** Im Reiter **🕸️ Graph** verschieben Sie einzelne Knoten direkt mit der Maus — Kanten und Beschriftungen folgen live. Ein **Doppelklick auf einen Knoten** klappt seine direkten Nachbarn sofort auf.
-- **Export, Diff & Mehrfach-Modus:** Im Menü **`⤓ Export & Mehr ▾`** finden Sie den **Mehrfach-Modus** (mehrere Modelle zusammenführen), den **Modell-Diff** (Vergleich zweier Stände) sowie den Export nach **XMI 2.1**, **JSON** und **ArchiMate 3.2**.
+Der Reiter **`🎯 Abhängigkeiten`** bündelt drei klar getrennte Analysemodi:
 
-![Interaktiver Gesamtgraph und Export-Menü im Model-Viewer v2.0.0](images/model-viewer/07_graph_export.png)
+- **Auswirkungsanalyse (1 Element):** Live-Vorschlagsliste zeigt beim Klick sofort die meistvernetzten Elemente und filtert beim Tippen nach Name, Alias, Stereotyp oder Paket. Ergebnis sind vollständige **Downstream-** und **Upstream-Beweisketten** (auch direkt aus der oberen Auswahl-Leiste übernehmbar).
+- **Verbindung A ↔ B (Pfad):** Findet die kürzeste oder bis zu 5 alternative Verbindungsketten zwischen zwei Elementen und diagnostiziert getrennte Teilarchitekturen.
+- **Top-Drehkreuze & Brücken:** Ermittelt transparent und ungedeckelt die kritischsten Fach-Elemente nach **direkten Verbindungen (Ein-/Ausgehend)**, **2-Hop-Reichweite** und **Modell-Brücken** — filterbar nach Architekturschicht und bereinigt um Meta-/View-Objekte. Über **„⤓ Bericht (.md)“** speichern Sie das Protokoll direkt als Markdown.
+
+![Top-Drehkreuze und Abhängigkeitsanalyse im Model-Viewer v2.0.0](images/model-viewer/06_abhaengigkeiten.png)
+
+---
+
+## 6. Interaktiver Graph für Auswahl & Gesamtmodell (`🕸️ Graph` · `⤓ Export & Mehr ▾`)
+
+- **Gezielte Element-Auswahl im Graph:** Merken Sie oben 2, 3 oder mehr Elemente über **`＋ Merken`** und klicken Sie auf **`🕸️ Im Graph (N)`** — der Model-Viewer zeigt genau diese Elemente gestochen scharf (ohne Schriftverzerrung) und blendet auf Wunsch automatisch die verbindenden Zwischenknoten (bis 3 Hops) ein.
+- **Frei entzerren & Nachbarn aufklappen:** Einzelne Knoten lassen sich direkt mit der Maus verschieben; ein **Doppelklick** klappt direkte Nachbarn sofort auf. Im Menü **`⤓ Export & Mehr ▾`** finden Sie den **Mehrfach-Modus**, den **Modell-Diff** sowie Exporte nach **XMI 2.1**, **JSON** und **ArchiMate 3.2**.
+
+![Interaktiver Auswahl-Graph im Model-Viewer v2.0.0](images/model-viewer/07_graph_export.png)
 
 ---
 

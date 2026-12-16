@@ -18,12 +18,16 @@
   }
   * { box-sizing: border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif; color:var(--ink); background:var(--bg); line-height:1.45; }
-  header { background:linear-gradient(135deg, var(--bw-dark) 0%, var(--bw-blue) 100%); color:#fff; padding:14px 24px; border-bottom:3px solid var(--amber); }
+  body { margin:0; font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif; font-size:13px; color:var(--ink); background:var(--bg); line-height:1.45; }
+  header { background:linear-gradient(135deg, var(--bw-dark) 0%, var(--bw-blue) 100%); color:#fff; padding:12px 22px; border-bottom:3px solid var(--amber); }
   .hdr-inner { max-width:1440px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
-  header h1 { margin:0; font-size:20px; letter-spacing:.3px; display:flex; align-items:center; gap:10px; }
+  header h1 { margin:0; font-size:18.5px; letter-spacing:.2px; display:flex; align-items:center; gap:10px; }
   header h1 .badge-v { font-size:11px; background:var(--amber); color:#fff; padding:2px 8px; border-radius:12px; font-weight:600; vertical-align:middle; }
-  header p { margin:3px 0 0; font-size:12.5px; color:#D2E3EE; }
+  header p { margin:2px 0 0; font-size:12px; color:#D2E3EE; }
+  p { margin:6px 0; font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .lead-note, .ki-intro { font-size:12.5px; color:var(--bw-mid); margin:4px 0 10px; line-height:1.5; }
+  .nl-warn { background:#FFF7ED; border:1px solid #FED7AA; border-left:4px solid #F59E0B; border-radius:8px; padding:9px 12px; font-size:12.5px; color:#92400E; margin:8px 0; }
   main { max-width:1440px; margin:0 auto; padding:16px 22px 60px; }
   footer { max-width:1440px; margin:0 auto; padding:12px 22px 30px; color:var(--bw-mid); font-size:11.5px; border-top:1px solid var(--border); }
 
@@ -204,34 +208,34 @@
   .diagtitle { font-size:13.5px; color:var(--bw-blue); font-weight:700; }
   .diagsub { font-size:11.5px; color:var(--bw-mid); font-weight:400; margin-left:6px; }
   .diagtools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  .svgwrap { overflow:auto; text-align:center; background:#fff; border:1px solid var(--ag-border);
-    border-radius:12px; padding:16px; max-height:700px;
-    box-shadow:var(--ag-shadow); font-family:"Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .svgwrap { overflow:auto; text-align:center; background:#fff; border:1px solid var(--border);
+    border-radius:10px; padding:14px; max-height:700px;
+    box-shadow:0 1px 4px rgba(0,0,0,.04); font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
   .svgwrap svg { display:block; margin:0 auto; }
-  .svgwrap .hint { color:var(--ag-muted); font-size:13px; padding:18px 8px; background:var(--ag-soft); border-radius:8px; }
+  .svgwrap .hint { color:var(--bw-mid); font-size:12.5px; padding:16px 8px; background:#F8FAFC; border-radius:8px; }
   /* Sicht-Renderer + Befunde (Teil 6) */
-  .diag-tools { display:flex; flex-wrap:wrap; gap:16px; align-items:center; justify-content:space-between;
-    font-size:12.5px; color:var(--ag-body); padding:4px 2px 12px 2px; text-align:left;
-    font-family:"Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .diag-stat { font-weight:700; color:var(--ag-heading); font-size:12.5px; }
-  .diag-stat span { color:var(--ag-muted); font-weight:600; }
-  .diag-ghost { display:inline-flex; gap:7px; align-items:center; cursor:pointer; font-weight:600; color:var(--ag-muted); }
-  .diag-ghost input[type=checkbox] { accent-color:var(--ag-primary); width:15px; height:15px; cursor:pointer; }
-  .diag-ghost select { font:inherit; font-size:12.5px; font-weight:600; color:var(--ag-body); background:#fff;
-    border:1px solid var(--ag-border); border-radius:8px; padding:6px 10px; cursor:pointer;
-    box-shadow:0 1px 2px rgba(50,50,93,.06); }
-  .diag-ghost select:focus { outline:none; border-color:var(--ag-primary); }
-  .diag-legend { display:inline-flex; align-items:center; gap:14px; color:var(--ag-muted);
+  .diag-tools { display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between;
+    font-size:12px; color:var(--ink); padding:4px 2px 10px 2px; text-align:left; }
+  .diag-stat { font-weight:700; color:var(--bw-blue); font-size:12px; }
+  .diag-stat span { color:var(--bw-mid); font-weight:600; }
+  .diag-ghost { display:inline-flex; gap:7px; align-items:center; cursor:pointer; font-weight:600; color:var(--bw-mid); }
+  .diag-ghost input[type=checkbox] { accent-color:var(--bw-blue); width:14px; height:14px; cursor:pointer; }
+  .diag-ghost select { font:inherit; font-size:12px; font-weight:600; color:var(--ink); background:#fff;
+    border:1px solid var(--border); border-radius:6px; padding:5px 8px; cursor:pointer; }
+  .diag-ghost select:focus { outline:none; border-color:var(--bw-blue); }
+  .diag-legend { display:inline-flex; align-items:center; gap:12px; color:var(--bw-mid);
     font-size:11.5px; font-weight:600; }
-  .diag-legend .lg { display:inline-block; width:22px; height:0; margin-right:-9px;
+  .diag-legend .lg { display:inline-block; width:20px; height:0; margin-right:-7px;
     border-top-width:2px; border-top-style:solid; }
   .lg-seq { border-color:#8898aa; }
   .lg-obj { border-color:#fb6340; border-top-style:dashed !important; }
   .lg-msg { border-color:#5e72e4; border-top-style:dashed !important; }
   .lg-info { border-color:#cbd3e1; border-top-style:dotted !important; }
-  .issue-panel { border:1px solid var(--ag-border); border-left:4px solid var(--ag-warning); border-radius:10px;
-    background:#fff; box-shadow:var(--ag-shadow); padding:14px 16px; margin:12px 0 16px 0; font-size:13px;
-    font-family:"Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ag-body); }
+  .issue-panel { border:1px solid var(--border); border-left:4px solid #F59E0B; border-radius:9px;
+    background:#fff; padding:10px 14px; margin:10px 0 12px 0; font-size:12.5px; color:var(--ink); }
+  .issue-panel.empty-compact { padding:7px 12px; background:#F8FAFC; }
+  .issue-panel > summary { list-style:none; cursor:pointer; }
+  .issue-panel > summary::-webkit-details-marker { display:none; }
   .issue-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .issue-head b { color:var(--ag-heading); font-size:13.5px; }
   .issue-count { background:var(--ag-warning); color:#fff; border-radius:20px; padding:2px 9px; font-size:11px; font-weight:700; }
@@ -264,8 +268,9 @@
   .dchip-fill { height:100%; background:var(--bw-blue); display:block; }
 
   /* Standard-Elemente (Grid, Tabellen, Badges) */
-  h2 { color:var(--bw-blue); font-size:19px; margin:10px 0 6px; }
-  h3 { color:var(--bw-blue); font-size:15px; margin:20px 0 8px; border-bottom:2px solid var(--bw-light); padding-bottom:4px; }
+  h2 { color:var(--bw-blue); font-size:17.5px; margin:8px 0 6px; line-height:1.3; }
+  h3 { color:var(--bw-blue); font-size:14.5px; margin:16px 0 8px; border-bottom:2px solid var(--bw-light); padding-bottom:4px; }
+  h4 { color:var(--bw-blue); font-size:13px; margin:10px 0 5px; }
   #legend { font-size:11.5px; color:var(--bw-mid); margin:6px 0 10px; }
   table.grid { border-collapse:separate; border-spacing:5px; width:100%; table-layout:fixed; }
   table.grid thead th { background:var(--bw-blue); color:#fff; font-size:10.5px; padding:6px 4px; border-radius:6px; font-weight:600; line-height:1.25; }
@@ -602,6 +607,54 @@
   .aq-hit { font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:10px; white-space:nowrap; background:#E6F4F1; color:#065F46; border:1px solid #A7F3D0; }
   .aq-hit.zero { background:#F1F5F9; color:#64748B; border-color:#E2E8F0; font-weight:500; }
   .aq-ans-box { background:#F8FAFC; border:1px solid var(--border); border-left:4px solid var(--bw-blue); border-radius:8px; padding:10px 14px; margin:10px 0 12px; font-size:12.5px; line-height:1.5; }
+  /* AP2-AP6: Navigationshistorie, Sticky Auswahl-Chips, Unter-Reiter, Klartext-Antworten */
+  .nav-hist { display:inline-flex; gap:4px; align-items:center; margin-right:4px; padding-right:8px; border-right:1px solid var(--border); }
+  .nav-btn { background:#fff; border:1px solid var(--border); color:var(--bw-blue); border-radius:7px; padding:7px 10px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; line-height:1; transition:.12s; }
+  .nav-btn:hover:not(:disabled) { background:#EAF2F8; border-color:var(--bw-blue); }
+  .nav-btn:disabled { opacity:.38; cursor:default; }
+  .sel-bar { margin-top:8px; padding:7px 10px; background:#F0F7FF; border:1px solid #BFDBFE; border-left:4px solid var(--bw-blue); border-radius:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12px; }
+  .sel-lbl { font-weight:700; color:var(--bw-blue); white-space:nowrap; margin-right:2px; }
+  .sel-chips { display:flex; flex-wrap:wrap; gap:5px; align-items:center; flex:1; min-width:160px; }
+  .sel-chip { display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #93C5FD; border-radius:14px; padding:2px 8px 2px 7px; font-size:11.5px; color:var(--ink); max-width:260px; }
+  .sel-chip .sdot { width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+  .sel-chip b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--bw-blue); }
+  .sel-chip .sst { font-size:10px; color:var(--bw-mid); white-space:nowrap; }
+  .sel-chip button { background:none; border:none; color:#B45309; font-weight:700; cursor:pointer; padding:0 2px; font-size:12px; line-height:1; }
+  .sel-chip button:hover { color:#B91C1C; }
+  .sel-acts { display:inline-flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .gs-btn.pinned { background:#E6F4F1; color:#065F46; border-color:#34D399; }
+  .subtabs { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; padding:5px; background:#fff; border:1px solid var(--border); border-radius:9px; align-items:center; }
+  .stab { background:transparent; border:1px solid transparent; color:var(--ink); border-radius:6px; padding:6px 12px; font-size:12.5px; font-weight:600; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; gap:6px; transition:.12s; }
+  .stab:hover { background:#F1F5F9; color:var(--bw-blue); }
+  .stab.on { background:var(--bw-blue); color:#fff; border-color:var(--bw-blue); }
+  .stab .cnt { background:rgba(0,0,0,.09); padding:1px 6px; border-radius:9px; font-size:10.5px; }
+  .stab.on .cnt { background:rgba(255,255,255,.22); color:#fff; }
+  .vp-quick-strip { display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:6px 10px; margin:0 0 10px; background:#F8FAFC; border:1px solid var(--border); border-radius:8px; font-size:11.5px; }
+  .vp-quick-strip .vqs-lbl { font-weight:700; color:var(--bw-mid); margin-right:2px; }
+  .vp-quick-strip button.active-vp { box-shadow:0 0 0 2px #0F172A; }
+  .aq-human-card { background:#FFFFFF; border:1px solid #BFDBFE; border-left:4px solid #0F766E; border-radius:9px; padding:12px 15px; margin:10px 0 12px; box-shadow:0 1px 4px rgba(0,40,80,.05); }
+  .aq-human-hdr { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+  .aq-human-hdr b { color:#0F766E; font-size:13px; }
+  .aq-human-text { font-size:13px; line-height:1.58; color:var(--ink); }
+  .aq-human-text p { margin:5px 0; }
+  .aq-human-text ul { margin:6px 0 6px 18px; padding:0; }
+  .aq-human-text li { margin:3px 0; }
+  .aq-fact-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:8px; margin-top:10px; }
+  .aq-fact-card { background:#F8FAFC; border:1px solid var(--border); border-radius:7px; padding:8px 10px; font-size:12px; line-height:1.45; }
+  .aq-fact-card b { color:var(--bw-blue); }
+  .aq-gap-note { margin-top:8px; padding:6px 10px; background:#FFF7ED; border:1px solid #FED7AA; border-radius:6px; font-size:12px; color:#92400E; }
+  .imp-field { position:relative; flex:1; min-width:240px; }
+  .imp-field input { width:100%; }
+  .imp-field .ptypeahead { top:calc(100% + 2px); }
+  .hub-role { display:inline-block; font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:8px; background:#EAF1F6; color:var(--bw-blue); white-space:nowrap; }
+  .hub-role.bridge { background:#FEF3C7; color:#92400E; }
+  .hub-role.down { background:#FEE2E2; color:#991B1B; }
+  .hub-role.up { background:#E6F4F1; color:#065F46; }
+  .exp-more { position:relative; display:inline-block; }
+  .exp-more summary { list-style:none; cursor:pointer; }
+  .exp-more summary::-webkit-details-marker { display:none; }
+  .exp-more-menu { position:absolute; right:0; top:calc(100% + 4px); z-index:220; background:#fff; border:1px solid var(--border); border-radius:8px; padding:5px; box-shadow:0 8px 22px rgba(0,32,64,.16); display:flex; flex-direction:column; gap:4px; min-width:160px; }
+  .exp-more-menu button { text-align:left; width:100%; }
 </style>
 </head>
 <body>
@@ -666,7 +719,7 @@
           <button class="btn-sm" onclick="openAnalysisQuestionsModal()" title="33 standardisierte ADMBw-Analysefragen direkt am Modell beantworten">📋 Analysefragen</button>
           <button class="btn-sm" onclick="openQsModal()" title="Qualitätssicherung: ADMBw-Regelwerk 2026.11, ArchiMate-3.2-Matrix &amp; Waisen">⚡ QS-Prüfung</button>
           <button class="btn-sm" id="undobtn" style="display:none" onclick="EDIT.undoLive()" title="Letzte Direktänderung rückgängig machen">↩️ Undo</button>
-          <button class="btn-sm amber" id="editbtn" onclick="EDIT.openPanel()" title="Vorgemerkte Änderungen anzeigen &amp; als neue .qea speichern">💾 Änderungen <span id="editcnt">0</span></button>
+          <button class="btn-sm amber" id="editbtn" style="display:none" onclick="EDIT.openPanel()" title="Vorgemerkte Änderungen anzeigen &amp; als neue .qea speichern">💾 Änderungen <span id="editcnt">0</span></button>
           <details class="mb-more">
             <summary class="btn-sm">⤓ Export &amp; Mehr ▾</summary>
             <div class="mb-more-menu">
@@ -684,7 +737,7 @@
       <div class="mbsearch">
         <div class="search-hero">
           <div class="search-input-wrap">
-            <input id="globalsearch" list="eam-st-list" placeholder="🔍 Sichten, Pakete &amp; Elemente durchsuchen … (Enter = alle Treffer)" oninput="globalSearch()" onkeydown="globalSearchKey(event)">
+            <input id="globalsearch" list="eam-st-list" placeholder="🔍 Element, Sicht oder Paket suchen — „＋ Merken“ oder Enter sammelt Auswahl …" oninput="globalSearch()" onkeydown="globalSearchKey(event)">
             <button id="gsclear" class="search-clear" onclick="clearGlobalSearch()" title="Suche zurücksetzen">✕</button>
           </div>
           <button type="button" id="gs-add" class="ms-add" onclick="addGlobalSearchField()" title="Weiteres Suchfeld hinzufügen (z. B. Fähigkeiten + OperationalConstraint + Prozesse)">＋</button>
@@ -697,6 +750,7 @@
           <button class="btn-sm pri" onclick="openSearchResultsView()" title="Alle Suchtreffer als eigene auswertbare &amp; exportierbare Sicht öffnen">🔎 Treffer</button>
         </div>
         <div id="gs-extra" class="ms-extra" style="display:none"></div>
+        <div id="selbar" class="sel-bar" style="display:none"></div>
         <div id="gsres"></div>
       </div>
 
@@ -706,14 +760,17 @@
     <div id="mergebar" style="display:none"></div>
     <div id="warnbar" style="display:none"></div>
 
-    <!-- Haupt-Navigationsreiter -->
+    <!-- Haupt-Navigationsreiter (5 klare Tabs + Zurück/Vor-Verlauf) -->
     <div class="main-tabs" id="maintabs">
+      <span class="nav-hist">
+        <button type="button" class="nav-btn" id="nav-back-btn" onclick="navBack()" disabled title="Zurück zur vorherigen Ansicht (Alt + ←)">←</button>
+        <button type="button" class="nav-btn" id="nav-fwd-btn" onclick="navForward()" disabled title="Vorwärts (Alt + →)">→</button>
+      </span>
       <button class="mtab on" id="tab-explorer" onclick="showView('explorer')">🧭 Erkunden <span class="cnt" id="cnt-pkg">0</span></button>
-      <button class="mtab" id="tab-grid" onclick="showView('grid')">✨ Virtuelle Sichten <span class="cnt" id="cnt-grid">52</span></button>
+      <button class="mtab" id="tab-sichten" onclick="showView('sichten')">🖼️ Sichten <span class="cnt" id="cnt-diag">0</span></button>
       <button class="mtab" id="tab-path" onclick="showView('path')">🎯 Abhängigkeiten <span class="cnt" id="cnt-path">0</span></button>
       <button class="mtab" id="tab-graphhub" onclick="openGlobalGraph()">🕸️ Graph</button>
-      <button class="mtab" id="tab-diags" onclick="showView('diags')">🖼️ Modell-Sichten <span class="cnt" id="cnt-diag">0</span></button>
-      <button class="mtab" id="tab-edit" onclick="showView('edit')">✏️ Bearbeiten</button>
+      <button class="mtab" id="tab-edit" onclick="showView('edit')">✏️ Bearbeiten <span class="cnt" id="cnt-edit" style="display:none">0</span></button>
     </div>
 
     <details class="helpbox" id="helpbar"></details>
@@ -736,54 +793,64 @@
       </div>
     </div>
 
-    <!-- ANSICHT 2: ALLE VORHANDENEN SICHTEN / DIAGRAMME -->
-    <div id="view-diags" style="display:none">
-      <div id="diagsbox"></div>
+    <!-- ANSICHT 2: VEREINTE SICHTEN (Im Modell vorhanden · Virtuell ADMBw · BPMN) -->
+    <div id="view-sichten" style="display:none">
+      <div class="subtabs" id="sichten-subtabs">
+        <button type="button" class="stab on" id="stab-diags" onclick="switchSichtenSubtab('diags')">🖼️ Im Modell vorhanden <span class="cnt" id="cnt-diag-sub">0</span></button>
+        <button type="button" class="stab" id="stab-virtual" onclick="switchSichtenSubtab('virtual')">✨ Virtuell erzeugen (ADMBw) <span class="cnt" id="cnt-grid">52</span></button>
+        <button type="button" class="stab" id="stab-bpmn" onclick="switchSichtenSubtab('bpmn')">🔄 BPMN-Prozesse</button>
+      </div>
+
+      <div id="view-diags">
+        <div id="diagsbox"></div>
+      </div>
+
+      <div id="grid" style="display:none">
+        <div class="card" style="margin:0 0 12px;border-left:4px solid var(--bw-blue)">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+            <div>
+              <b>✨ Virtuelle Sichten (ADMBw &amp; BPMN)</b>
+              <span class="dim" style="font-size:12px"> — direkt aus der Datenbasis erzeugt, rein lesend, frei verschiebbar</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              <button type="button" class="btn-sm" style="background:#C8D300;color:#223000;border-color:#8A9400;font-weight:700" onclick="openVP('C1')">C1</button>
+              <button type="button" class="btn-sm" style="background:#C8D300;color:#223000;border-color:#8A9400;font-weight:700" onclick="openVP('C3')">C3</button>
+              <button type="button" class="btn-sm" style="background:#CE8ABB;color:#3B0A2E;border-color:#9C5388;font-weight:700" onclick="openVP('S1')">S1</button>
+              <button type="button" class="btn-sm" style="background:#66B2E4;color:#082F49;border-color:#2B7CB3;font-weight:700" onclick="openVP('L2')">L2</button>
+              <button type="button" class="btn-sm" style="background:#EF7D00;color:#2B1400;border-color:#B55D00;font-weight:700" onclick="openVP('P2')">P2</button>
+              <button type="button" class="btn-sm" style="background:#C8C8C8;color:#1E293B;border-color:#7F7F7F;font-weight:700" onclick="openVP('R7')">R7</button>
+              <button type="button" class="btn-sm" style="background:#FFD618;color:#2E2400;border-color:#B89600;font-weight:700" onclick="openVP('A8')">A8</button>
+              <button type="button" class="btn-sm" style="background:#0EA5E9;color:#FFFFFF;border-color:#0284C7;font-weight:700" onclick="openBpmnView()" title="BPMN 2.0 Swimlanes aus der .qea oder externer .bpmn-Datei anzeigen und Lanes auf OperationalArchitecture/Performer mappen">BPMN</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
+            <input type="text" id="grid-vv-input" class="eh-q" list="eam-vp-list" style="flex:1;min-width:240px" placeholder="Sicht oder Stichwort wählen, z. B. „C3 ohne Waisen“, „P2“ oder „BPMN“ …" onkeydown="if(event.key==='Enter'){event.preventDefault();openVirtualViewFromInput('grid-vv-input');}">
+            <datalist id="eam-vp-list"></datalist>
+            <button type="button" class="btn-sm pri" onclick="openVirtualViewFromInput('grid-vv-input')">✨ Sicht anzeigen</button>
+          </div>
+        </div>
+        <details class="card" open>
+          <summary style="cursor:pointer;font-weight:700;color:var(--bw-blue);font-size:13.5px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;list-style:none">
+            <span>📋 Alle 52 ADMBw-Standard-Viewpoints (Referenz-Matrix)</span>
+            <label style="font-size:12px;color:var(--bw-blue);font-weight:600;cursor:pointer" onclick="event.stopPropagation()">
+              <input type="checkbox" id="gridonlyfilled" checked onchange="renderGrid()"> Nur befüllte Sichten hervorheben
+            </label>
+          </summary>
+          <div style="margin-top:10px">
+            <div id="overview" style="display:none"></div>
+            <div id="legend"></div>
+            <div id="gridbox"></div>
+            <div class="footnote">Hinweis: Das ADMBw-Referenz-Grid ordnet Elemente nach NAFv4/ADMBw-Stereotypen zu. Frei benannte Diagramme finden Sie oben unter <b>„🖼️ Im Modell vorhanden“</b>.</div>
+          </div>
+        </details>
+      </div>
+
+      <div id="view-bpmn-inline" style="display:none"></div>
     </div>
 
-    <!-- ANSICHT 2b: VERBINDUNGS-/PFADANALYSE (experimentell) -->
+    <!-- ANSICHT 3: ABHÄNGIGKEITS-, AUSWIRKUNGS- & PFADANALYSE -->
     <div id="view-path" style="display:none">
       <div id="pathbox"></div>
-    </div>
-
-    <!-- ANSICHT 3: VIRTUELLE SICHTEN & ADMBw-REFERENZ-GRID -->
-    <div id="grid" style="display:none">
-      <div class="card" style="margin:6px 0 14px;border-left:4px solid var(--bw-blue)">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
-          <div>
-            <b>✨ Virtuelle Sichten (ADMBw &amp; BPMN)</b>
-            <span class="dim" style="font-size:12px"> — direkt aus der Datenbasis erzeugt, rein lesend, frei verschiebbar</span>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:5px">
-            <button type="button" class="btn-sm" style="background:#C8D300;color:#223000;border-color:#8A9400;font-weight:700" onclick="openVP('C1')">C1</button>
-            <button type="button" class="btn-sm" style="background:#C8D300;color:#223000;border-color:#8A9400;font-weight:700" onclick="openVP('C3')">C3</button>
-            <button type="button" class="btn-sm" style="background:#CE8ABB;color:#3B0A2E;border-color:#9C5388;font-weight:700" onclick="openVP('S1')">S1</button>
-            <button type="button" class="btn-sm" style="background:#66B2E4;color:#082F49;border-color:#2B7CB3;font-weight:700" onclick="openVP('L2')">L2</button>
-            <button type="button" class="btn-sm" style="background:#EF7D00;color:#2B1400;border-color:#B55D00;font-weight:700" onclick="openVP('P2')">P2</button>
-            <button type="button" class="btn-sm" style="background:#C8C8C8;color:#1E293B;border-color:#7F7F7F;font-weight:700" onclick="openVP('R7')">R7</button>
-            <button type="button" class="btn-sm" style="background:#FFD618;color:#2E2400;border-color:#B89600;font-weight:700" onclick="openVP('A8')">A8</button>
-            <button type="button" class="btn-sm" style="background:#0EA5E9;color:#FFFFFF;border-color:#0284C7;font-weight:700" onclick="openBpmnView()" title="BPMN 2.0 Swimlanes aus der .qea oder externer .bpmn-Datei anzeigen und Lanes auf OperationalArchitecture/Performer mappen">BPMN</button>
-          </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
-          <input type="text" id="grid-vv-input" class="eh-q" style="flex:1;min-width:240px" placeholder="Stichwort oder Sicht, z. B. „C3 ohne Waisen“, „P2“ oder „BPMN“ …" onkeydown="if(event.key==='Enter'){event.preventDefault();openVirtualViewFromInput('grid-vv-input');}">
-          <button type="button" class="btn-sm pri" onclick="openVirtualViewFromInput('grid-vv-input')">✨ Sicht anzeigen</button>
-        </div>
-      </div>
-      <details class="card" open>
-        <summary style="cursor:pointer;font-weight:700;color:var(--bw-blue);font-size:13.5px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;list-style:none">
-          <span>📋 Alle 52 ADMBw-Standard-Viewpoints (Referenz-Matrix)</span>
-          <label style="font-size:12px;color:var(--bw-blue);font-weight:600;cursor:pointer" onclick="event.stopPropagation()">
-            <input type="checkbox" id="gridonlyfilled" checked onchange="renderGrid()"> Nur befüllte Sichten hervorheben
-          </label>
-        </summary>
-        <div style="margin-top:10px">
-          <div id="overview" style="display:none"></div>
-          <div id="legend"></div>
-          <div id="gridbox"></div>
-          <div class="footnote">Hinweis: Das ADMBw-Referenz-Grid ordnet Elemente nach NAFv4/ADMBw-Stereotypen zu. Frei benannte Diagramme finden Sie unter <b>„🧭 Erkunden“</b> und <b>„🖼️ Modell-Sichten“</b>.</div>
-        </div>
-      </details>
     </div>
 
     <!-- ANSICHT 5: BEARBEITEN IM HAUPTSTAND (Hub auf die vorhandene Edit-Edition + Standardelemente) -->

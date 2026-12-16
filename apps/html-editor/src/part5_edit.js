@@ -200,7 +200,16 @@ var EDIT = (function () {
   function updateBadge() {
     var n = changes.length;
     var c = el('editcnt'); if (c) c.textContent = n;
-    var b = el('editbtn'); if (b) b.className = n ? 'btn-sm amber hot' : 'btn-sm amber';
+    var b = el('editbtn');
+    if (b) {
+      b.className = n ? 'btn-sm amber hot' : 'btn-sm amber';
+      b.style.display = n ? '' : 'none';
+    }
+    var te = el('cnt-edit');
+    if (te) {
+      te.textContent = n;
+      te.style.display = n ? '' : 'none';
+    }
   }
   var ICONS = { 'el.set': '📦', 'pkg.set': '📁', 'diag.set': '🖼️', 'conn.set': '🔗', 'tag.set': '🏷️', 'tag.add': '🏷️', 'tag.del': '🏷️', 'el.create': '➕', 'conn.create': '➕', 'el.del': '🗑️', 'conn.del': '🗑️' };
   function renderDrawer() {

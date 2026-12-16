@@ -5,8 +5,10 @@
    Verbindungen (Komponenten, Erreichbarkeit, gemeinsame Nachbarn).
    100 % Vanilla-JS / ES5, keine Bibliotheken, offline. */
 
-var PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false };
+var PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false, tab: 'impact' };
 var PATH_ADJ = null, PATH_COMP = null;
+var IMP_SEL_ID = null;
+var HUB_OPTS = { hideViews: true, layer: 'all' };
 
 /* ================================================================
    ALGORITHMEN: ADJAZENZLISTE, BFS (kürzester Pfad), BOUNDED DFS (Alternativpfade)
@@ -170,33 +172,56 @@ function ensureComponents() {
 function pathRenderTab() {
   var box = el('pathbox');
   if (!box) return;
-  /* Klick außerhalb schließt die Typeahead-Dropdowns */
+  if (!PATH.tab) PATH.tab = 'impact';
+  /* Klick außerhalb schließt alle Typeahead-Dropdowns */
   if (!window._pathDocClickBound) {
     window._pathDocClickBound = true;
     document.addEventListener('click', function (e) {
-      if (!findUp(e.target, 'pfield')) {
+      if (!findUp(e.target, 'pfield') && !findUp(e.target, 'imp-field')) {
         var a = el('pstartlist'); if (a) a.style.display = 'none';
         var b = el('pendlist'); if (b) b.style.display = 'none';
+        var c = el('imp-js-list'); if (c) c.style.display = 'none';
       }
     });
   }
   var h = [];
-  h.push('<div class="qa-card" style="border-left:4px solid #0F766E;margin-bottom:16px">' +
-    '<h2 style="margin-top:0">🎯 Abhängigkeits- &amp; Auswirkungsanalyse <span class="dim" style="font-size:12.5px;font-weight:400">(deterministische Beweisketten · Multi-Architektur-fähig)</span></h2>' +
-    '<p class="ki-intro" style="margin-bottom:8px">Wählen Sie ein Element für eine vollständige <b>Upstream-/Downstream-Auswirkungsanalyse</b> (wovon hängt es ab, was bricht bei Änderung?) oder ermitteln Sie die <b>Top-Drehkreuze (Risikoknoten)</b>. Jede Abhängigkeit wird mit exakter <b>Beweiskette</b>, Beziehungstyp und Herkunftsmodell nachgewiesen.</p>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
-      '<input type="text" id="imp-js-query" class="eh-q" style="flex:1;min-width:220px" placeholder="Elementname suchen (z. B. MASC, Lageführung) …" onkeydown="if(event.key===\'Enter\'){event.preventDefault();runJsImpactAnalysis(\'impact\');}">' +
-      '<select id="imp-js-depth" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff">' +
-        '<option value="2">2 Hops</option><option value="4" selected>4 Hops</option><option value="6">6 Hops</option>' +
-      '</select>' +
-      '<button type="button" class="btn-sm pri" onclick="runJsImpactAnalysis(\'impact\')">🎯 Impact analysieren</button>' +
-      '<button type="button" class="btn-sm" onclick="runJsImpactAnalysis(\'landscape\')">📊 Top-Drehkreuze &amp; Brücken</button>' +
-      '<button type="button" class="btn-sm green" onclick="exportJsImpactMarkdown()">⤓ Bericht (.md)</button>' +
+  /* Klare 3-Wege-Struktur statt doppelter Suchformulare übereinander */
+  h.push('<div class="subtabs" id="path-subtabs">' +
+    '<button type="button" class="stab' + (PATH.tab === 'impact' ? ' on' : '') + '" id="pstab-impact" onclick="pathSwitchMode(\'impact\')">🎯 Auswirkungsanalyse (1 Element)</button>' +
+    '<button type="button" class="stab' + (PATH.tab === 'path' ? ' on' : '') + '" id="pstab-path" onclick="pathSwitchMode(\'path\')">🔗 Verbindung A ↔ B (Pfad)</button>' +
+    '<button type="button" class="stab' + (PATH.tab === 'hubs' ? ' on' : '') + '" id="pstab-hubs" onclick="pathSwitchMode(\'hubs\')">📊 Top-Drehkreuze &amp; Brücken</button>' +
+  '</div>');
+
+  /* Schnell-Übernahme aus der oberen Auswahl-Leiste (falls Elemente gemerkt) */
+  h.push('<div id="path-sel-bridge" style="display:none;margin-bottom:10px"></div>');
+
+  /* ---- MODUS 1: AUSWIRKUNGSANALYSE (mit echtem Typeahead!) ---- */
+  h.push('<div id="path-panel-impact" style="display:' + (PATH.tab === 'impact' ? 'block' : 'none') + '">' +
+    '<div class="qa-card" style="border-left:4px solid #0F766E;margin-bottom:12px">' +
+      '<h2 style="margin-top:0">🎯 Auswirkungsanalyse <span class="dim" style="font-size:12px;font-weight:400">(Upstream &amp; Downstream mit Beweisketten)</span></h2>' +
+      '<p class="lead-note">Wählen Sie ein Element aus den Live-Vorschlägen: Sie sehen sofort, <b>was bei einer Änderung betroffen ist (Downstream)</b> und <b>wovon das Element selbst abhängt (Upstream)</b> — jeweils mit exakter Beweiskette.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">' +
+        '<div class="imp-field">' +
+          '<input type="text" id="imp-js-query" class="eh-q" autocomplete="off" placeholder="🔍 Element suchen (Name, Alias oder Stereotyp) …" oninput="impTypeahead()" onfocus="impTypeahead()" onkeydown="impKey(event)">' +
+          '<div class="ptypeahead" id="imp-js-list" style="display:none"></div>' +
+          '<div id="imp-js-chosen"></div>' +
+        '</div>' +
+        '<select id="imp-js-depth" style="padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:12.5px;background:#fff" onchange="if(IMP_SEL_ID)runJsImpactAnalysis(\'impact\')">' +
+          '<option value="2">2 Hops</option><option value="4" selected>4 Hops</option><option value="6">6 Hops</option>' +
+        '</select>' +
+        '<button type="button" class="btn-sm pri" onclick="runJsImpactAnalysis(\'impact\')">🎯 Analysieren</button>' +
+        '<button type="button" class="btn-sm green" onclick="exportJsImpactMarkdown()">⤓ Bericht (.md)</button>' +
+      '</div>' +
+      '<div id="imp-js-out" style="margin-top:12px;display:none"></div>' +
     '</div>' +
-    '<div id="imp-js-out" style="margin-top:10px;display:none"></div>' +
-    '</div>');
-  h.push('<h2>🔗 Verbindung zweier Elemente finden <span class="dim" style="font-size:13px;font-weight:400">(Pfadanalyse)</span></h2>');
-  h.push('<div class="purpose">Wie hängt <b>Element A</b> mit <b>Element B</b> zusammen? Wählen Sie Start- und Ziel-Element — der Analyzer findet die <b>Verbindungskette</b> durch das Modell, zeigt sie als Schrittfolge, Tabelle und Graph und erklärt nachvollziehbar, <b>wenn keine Verbindung existiert</b> (z.&nbsp;B. getrennte Teilarchitekturen).</div>');
+  '</div>');
+
+  /* ---- MODUS 2: VERBINDUNG A <-> B (PFADANALYSE) ---- */
+  h.push('<div id="path-panel-path" style="display:' + (PATH.tab === 'path' ? 'block' : 'none') + '">');
+  h.push('<div class="qa-card" style="margin-bottom:12px">' +
+    '<h2 style="margin-top:0">🔗 Verbindung zweier Elemente finden <span class="dim" style="font-size:12px;font-weight:400">(Pfadanalyse)</span></h2>' +
+    '<p class="lead-note" style="margin-bottom:0">Findet die kürzeste oder bis zu 5 alternative <b>Verbindungsketten</b> zwischen Start- und Ziel-Element — und erklärt nachvollziehbar, wenn keine Verbindung besteht.</p>' +
+  '</div>');
   h.push('<div class="pathgrid">');
 
   /* Steuerpanel */
@@ -223,14 +248,186 @@ function pathRenderTab() {
     '<button id="pmode-m" onclick="pathSetPathMode(\'multi\')" title="Bis zu 5 alternative Verbindungsketten">Alternative Pfade (bis 5)</button></div>');
   h.push('</div>');
   h.push('<button class="pfind" onclick="pathFind()">🔎 Verbindung suchen</button>');
-  h.push('<div class="dim" style="margin-top:9px">💡 Tipp: In Element-Steckbriefen (📦), Graph-Infos und Tabellen gibt es „🔗 Als Start/Ziel setzen“-Buttons. Die Suche reagiert in Millisekunden — auch im Gesamtmodell.</div>');
+  h.push('<div class="dim" style="margin-top:9px">💡 Tipp: Merken Sie oben in der Suche einfach 2 Elemente und klicken Sie auf „🎯 Abhängigkeiten“ — Start &amp; Ziel werden automatisch übernommen.</div>');
   h.push('</div>'); /* /pathpanel */
 
-  h.push('<div id="pathresults" style="min-width:0"><div class="pnote">Wählen Sie links <b>Start- und Ziel-Element</b>, dann „🔎 Verbindung suchen“ (oder direkt aus einem Steckbrief übernehmen).</div></div>');
-  h.push('</div>'); /* /pathgrid */
+  h.push('<div id="pathresults" style="min-width:0"><div class="pnote">Wählen Sie links <b>Start- und Ziel-Element</b>, dann „🔎 Verbindung suchen“.</div></div>');
+  h.push('</div></div>'); /* /pathgrid /path-panel-path */
+
+  /* ---- MODUS 3: TOP-DREHKREUZE & BRÜCKEN (transparent, ungedeckelt, gefiltert) ---- */
+  h.push('<div id="path-panel-hubs" style="display:' + (PATH.tab === 'hubs' ? 'block' : 'none') + '">' +
+    '<div class="qa-card" style="border-left:4px solid var(--amber)">' +
+      '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">' +
+        '<h2 style="margin:0">📊 Top-Drehkreuze &amp; Risikoknoten</h2>' +
+        '<button type="button" class="btn-sm green" onclick="exportJsImpactMarkdown()">⤓ Bericht (.md)</button>' +
+      '</div>' +
+      '<p class="lead-note">Ermittelt die am stärksten vernetzten Fach-Elemente nach <b>direkten Verbindungen (Ein-/Ausgehend)</b>, <b>2-Hop-Reichweite</b> und <b>Architektur-Brücken</b> — ohne technische Hilfsobjekte (Pakete, Notizen, Rahmen).</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px">' +
+        '<select id="hub-layer-sel" style="padding:6px 9px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#fff" onchange="HUB_OPTS.layer=this.value;runJsImpactAnalysis(\'landscape\')">' +
+          '<option value="all">Alle Architekturschichten</option>' +
+          '<option value="cap">Konzepte / Fähigkeiten</option>' +
+          '<option value="svc">Dienste / Services</option>' +
+          '<option value="log">Logisch / Prozesse</option>' +
+          '<option value="phy">Physisch / Systeme</option>' +
+          '<option value="req">Anforderungen / Regeln</option>' +
+        '</select>' +
+        '<label style="font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="hub-hide-views"' + (HUB_OPTS.hideViews ? ' checked' : '') + ' onchange="HUB_OPTS.hideViews=this.checked;runJsImpactAnalysis(\'landscape\')"> Meta-/Dokumentationsobjekte (Views, Klassifizierungen) ausblenden</label>' +
+      '</div>' +
+      '<div id="imp-hubs-out"></div>' +
+    '</div>' +
+  '</div>');
+
   box.innerHTML = h.join('');
   pathSyncControls();
   pathRenderChosen();
+  impRenderChosen();
+  pathRenderSelectionBridge();
+}
+
+function pathSwitchMode(tab) {
+  PATH.tab = (tab === 'path' || tab === 'hubs') ? tab : 'impact';
+  var modes = ['impact', 'path', 'hubs'];
+  for (var i = 0; i < modes.length; i++) {
+    var btn = el('pstab-' + modes[i]);
+    var pnl = el('path-panel-' + modes[i]);
+    if (btn) btn.className = 'stab' + (modes[i] === PATH.tab ? ' on' : '');
+    if (pnl) pnl.style.display = (modes[i] === PATH.tab) ? 'block' : 'none';
+  }
+  if (PATH.tab === 'hubs') runJsImpactAnalysis('landscape');
+}
+
+function pathOnTabVisible() {
+  pathRenderSelectionBridge();
+  if (PATH.tab === 'hubs') runJsImpactAnalysis('landscape');
+}
+
+function pathRenderSelectionBridge() {
+  var host = el('path-sel-bridge');
+  if (!host) return;
+  if (typeof SEL_ITEMS === 'undefined' || !SEL_ITEMS.length) {
+    host.style.display = 'none';
+    host.innerHTML = '';
+    return;
+  }
+  var resolved = typeof selResolveElements === 'function' ? selResolveElements() : { els: [] };
+  if (!resolved.els.length) { host.style.display = 'none'; return; }
+  var h = ['<div class="card" style="padding:8px 12px;background:#F8FAFC;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px">' +
+    '<b style="color:var(--bw-blue)">📌 Aus Ihrer Auswahl übernehmen:</b>'];
+  for (var i = 0; i < resolved.els.length && i < 8; i++) {
+    var o = resolved.els[i];
+    h.push('<button type="button" class="btn-sm" onclick="impSelectAndRun(\'' + esc(o.id) + '\')">🎯 ' + esc(shortLabel(o.name, 26)) + '</button>');
+  }
+  if (resolved.els.length === 2) {
+    h.push('<button type="button" class="btn-sm pri" onclick="pathSetBothEndpoints(\'' + esc(resolved.els[0].id) + '\',\'' + esc(resolved.els[1].id) + '\')">🔗 Pfad zwischen beiden suchen</button>');
+  }
+  h.push('</div>');
+  host.innerHTML = h.join('');
+  host.style.display = 'block';
+}
+
+function pathSetBothEndpoints(idA, idB) {
+  PATH.start = String(idA);
+  PATH.end = String(idB);
+  showView('path');
+  pathSwitchMode('path');
+  var ai = el('pstartinp'), bi = el('pendinp');
+  if (ai && OBJS[PATH.start]) ai.value = OBJS[PATH.start].name;
+  if (bi && OBJS[PATH.end]) bi.value = OBJS[PATH.end].name;
+  pathRenderChosen();
+  pathFind();
+}
+
+function impRenderChosen() {
+  var box = el('imp-js-chosen');
+  if (!box) return;
+  if (!IMP_SEL_ID || !OBJS[IMP_SEL_ID]) { box.innerHTML = ''; return; }
+  var o = OBJS[IMP_SEL_ID];
+  box.innerHTML = '<span class="pchipsel"><span class="ptdot" style="background:' + stColor(o.st) + '"></span><b>' + esc(shortLabel(o.name, 42)) + '</b> <code>' + esc(o.st) + '</code> <span class="dim">🔗 ' + (CONNCOUNT[IMP_SEL_ID] || 0) + '</span> <a href="javascript:void(0)" onclick="impClearChosen()" title="Auswahl löschen">✕</a></span>';
+}
+
+function impClearChosen() {
+  IMP_SEL_ID = null;
+  var inp = el('imp-js-query'); if (inp) inp.value = '';
+  var out = el('imp-js-out'); if (out) { out.style.display = 'none'; out.innerHTML = ''; }
+  impRenderChosen();
+}
+
+function impTypeahead() {
+  var inp = el('imp-js-query'), box = el('imp-js-list');
+  if (!inp || !box) return;
+  var q = (inp.value || '').trim().toLowerCase();
+  if (!q) {
+    /* Bei Fokus ins leere Feld sofort die 10 am stärksten vernetzten Elemente als Vorschlag zeigen! */
+    var top = [], tk, to;
+    for (tk in OBJS) {
+      if (!OBJS.hasOwnProperty(tk)) continue;
+      to = OBJS[tk];
+      if (!to || !to.name || to.type === 'Package' || to.type === 'Boundary' || to.type === 'Note' || to.type === 'Text' || /^proxyconn?ector$/i.test(to.st || '')) continue;
+      if ((CONNCOUNT[tk] || 0) > 0) top.push(to);
+    }
+    top.sort(function (a, b) { return (CONNCOUNT[b.id] || 0) - (CONNCOUNT[a.id] || 0); });
+    top = top.slice(0, 12);
+    if (!top.length) { box.style.display = 'none'; return; }
+    var ht = ['<div style="padding:5px 10px;background:#F1F5F9;font-size:11px;font-weight:700;color:var(--bw-mid);border-bottom:1px solid var(--border)">Vorschläge (meistvernetzte Elemente — tippen zum Filtern)</div>'];
+    for (var ti = 0; ti < top.length; ti++) {
+      to = top[ti];
+      ht.push('<div class="ptrow" onclick="impSelectAndRun(\'' + to.id + '\')">' +
+        '<span class="ptdot" style="background:' + stColor(to.st) + '"></span>' +
+        '<span><b>' + esc(shortLabel(to.name, 46)) + '</b> <code>' + esc(to.st) + '</code></span>' +
+        '<span class="ptmeta">📁 ' + esc(shortLabel(to.pkg || '—', 28)) + ' · 🔗 ' + (CONNCOUNT[to.id] || 0) + '</span>' +
+      '</div>');
+    }
+    box.innerHTML = ht.join('');
+    box.style.display = 'block';
+    return;
+  }
+  var hits = [], k, o;
+  for (k in OBJS) {
+    if (!OBJS.hasOwnProperty(k)) continue;
+    o = OBJS[k];
+    if (!o || !o.name || o.type === 'Package' || o.type === 'Boundary' || /^proxyconn?ector$/i.test(o.st || '')) continue;
+    if ((o.name + ' ' + o.alias + ' ' + o.st + ' ' + (o.pkg || '')).toLowerCase().indexOf(q) >= 0) hits.push(o);
+  }
+  hits.sort(function (a, b) {
+    var ae = a.name.toLowerCase().indexOf(q) === 0 ? 1 : 0;
+    var be = b.name.toLowerCase().indexOf(q) === 0 ? 1 : 0;
+    if (ae !== be) return be - ae;
+    return (CONNCOUNT[b.id] || 0) - (CONNCOUNT[a.id] || 0);
+  });
+  hits = hits.slice(0, 30);
+  var h = [];
+  for (var i = 0; i < hits.length; i++) {
+    o = hits[i];
+    h.push('<div class="ptrow" onclick="impSelectAndRun(\'' + o.id + '\')">' +
+      '<span class="ptdot" style="background:' + stColor(o.st) + '"></span>' +
+      '<span><b>' + esc(shortLabel(o.name, 46)) + '</b> <code>' + esc(o.st) + '</code></span>' +
+      '<span class="ptmeta">📁 ' + esc(shortLabel(o.pkg || '—', 28)) + ' · 🔗 ' + (CONNCOUNT[o.id] || 0) + '</span>' +
+    '</div>');
+  }
+  box.innerHTML = h.join('') || '<div class="ptrow dim">Keine Elemente passend zu „' + esc(q) + '“</div>';
+  box.style.display = 'block';
+}
+
+function impKey(e) {
+  if (e.keyCode === 13) {
+    e.preventDefault();
+    var box = el('imp-js-list'); if (box) box.style.display = 'none';
+    runJsImpactAnalysis('impact');
+  } else if (e.keyCode === 27) {
+    var box2 = el('imp-js-list'); if (box2) box2.style.display = 'none';
+  }
+}
+
+function impSelectAndRun(oid) {
+  oid = String(oid);
+  if (!OBJS[oid]) return;
+  IMP_SEL_ID = oid;
+  pathSwitchMode('impact');
+  var inp = el('imp-js-query'), box = el('imp-js-list');
+  if (inp) inp.value = OBJS[oid].name;
+  if (box) box.style.display = 'none';
+  impRenderChosen();
+  runJsImpactAnalysis('impact');
 }
 
 function pathSyncControls() {
@@ -353,10 +550,11 @@ function pathSetEndpoint(which, oid) {
   oid = String(oid);
   if (!OBJS[oid]) return;
   if (which === 'start') PATH.start = oid; else PATH.end = oid;
+  showView('path');
+  pathSwitchMode('path');
   var inp = el(which === 'start' ? 'pstartinp' : 'pendinp');
   if (inp) inp.value = OBJS[oid].name;
   pathRenderChosen();
-  showView('path');
   var res = el('pathresults');
   if (res) res.innerHTML = '<div class="pnote">„' + esc(OBJS[oid].name) + '“ als <b>' + (which === 'start' ? 'Start' : 'Ziel') + '</b> übernommen — ' + (PATH.start && PATH.end ? 'Suche läuft …' : 'bitte noch das ' + (which === 'start' ? 'Ziel' : 'Start') + ' wählen.') + '</div>';
   if (PATH.start && PATH.end) pathFind();
@@ -730,7 +928,7 @@ function pathExportXLSX() {
     { name: '3_Elemente (' + (elRows.length - 1) + ')', rows: elRows, widths: [36, 22, 18, 44, 16, 52], hasHeader: true }
   ];
   if (relRows.length > 1) sheets.push({ name: '4_Beziehungen', rows: relRows, widths: [12, 34, 20, 18, 20, 22, 34, 20], hasHeader: true });
-  var fn = 'EAM_AI_Suite_Pfad_' + safeName(o.s ? o.s.name : 'Start') + '_' + safeName(o.e ? o.e.name : 'Ziel') + '_' + safeName(MODELLNAME) + '_' + dateStamp() + '.xlsx';
+  var fn = 'EAM_Suite_Pfad_' + safeName(o.s ? o.s.name : 'Start') + '_' + safeName(o.e ? o.e.name : 'Ziel') + '_' + safeName(MODELLNAME) + '_' + dateStamp() + '.xlsx';
   downloadXLSX(fn, sheets);
 }
 
@@ -741,7 +939,7 @@ function pathExportPNG() {
   var title = 'Pfadanalyse: ' + (o && o.s ? shortLabel(o.s.name, 44) : '') + ' ➜ ' + (o && o.e ? shortLabel(o.e.name, 44) : '');
   var cur = o ? (o.mode === 'multi' ? o.paths[PATH.selPath] : o.steps) : null;
   var sub = cur ? (cur.length + ' Hops · ' + (o.directed ? 'gerichtet' : 'ungerichtet') + ' · ' + (o.mode === 'multi' ? 'Alternativpfad ' + (PATH.selPath + 1) : 'kürzester Pfad')) : '';
-  var fn = 'EAM_AI_Suite_Pfad_' + safeName(o && o.s ? o.s.name : 'Start') + '_' + safeName(o && o.e ? o.e.name : 'Ziel') + '_' + dateStamp() + '.png';
+  var fn = 'EAM_Suite_Pfad_' + safeName(o && o.s ? o.s.name : 'Start') + '_' + safeName(o && o.e ? o.e.name : 'Ziel') + '_' + dateStamp() + '.png';
   exportSvgElementToPNG(svg, title, sub, fn);
 }
 
@@ -759,12 +957,41 @@ function impNodeModels(oid) {
   return [MODELLNAME || 'Modell'];
 }
 
-function impSourceRef(oid) {
-  var t = (typeof TAGS !== 'undefined' && TAGS[oid]) ? TAGS[oid] : [];
-  for (var i = 0; i < t.length; i++) {
-    if (String(t[i].p || '').toLowerCase() === 'source_ref' && t[i].v) return String(t[i].v);
+function impIsNoiseObj(ob, hideViews) {
+  if (!ob || !ob.name) return true;
+  if (ob.type === 'Package' || ob.type === 'Boundary' || ob.type === 'Note' || ob.type === 'Text' || ob.type === 'DiagramFrame') return true;
+  if (/^proxyconn?ector$/i.test(ob.st || '')) return true;
+  if (hideViews && /^(View|Viewpoint|ArchitecturalDescription|Concern|ArchitectureMetadata|Classification|Classified)$/i.test(ob.st || '')) return true;
+  return false;
+}
+
+function impLayerMatch(st, layer) {
+  if (!layer || layer === 'all') return true;
+  var cat = typeof archCategory === 'function' ? archCategory(st) : '';
+  if (layer === 'cap') return cat === 'concept' || /Capability|Enterprise|Vision|Enduring/i.test(st || '');
+  if (layer === 'svc') return cat === 'service' || /Service/i.test(st || '');
+  if (layer === 'log') return cat === 'logical' || /Operational|Activity|Performer|Node|Information/i.test(st || '');
+  if (layer === 'phy') return cat === 'physical' || /Resource|System|Software|Hardware|Organization|Post|Person|Platform/i.test(st || '');
+  if (layer === 'req') return cat === 'req' || /Requirement|Constraint|Standard|Criterion|Policy/i.test(st || '');
+  return true;
+}
+
+function impReachCount2Hop(adj, seedId, dirWant) {
+  var seen = {}, q = [[seedId, 0]], cnt = 0, i;
+  seen[seedId] = true;
+  while (q.length && cnt < 500) {
+    var cur = q.shift(), id = cur[0], d = cur[1];
+    if (d >= 2) continue;
+    var es = adj[id] || [];
+    for (i = 0; i < es.length; i++) {
+      var e = es[i];
+      if (e.dir !== dirWant || seen[e.to]) continue;
+      seen[e.to] = true;
+      cnt++;
+      if (d + 1 < 2) q.push([e.to, d + 1]);
+    }
   }
-  return 'ohne Beleg';
+  return cnt;
 }
 
 function impBfs(adj, seedId, dirWant, maxDepth, maxItems) {
@@ -817,7 +1044,6 @@ function impBfs(adj, seedId, dirWant, maxDepth, maxItems) {
       hops: eseq.length,
       cross: cross,
       models: mList,
-      sourceRef: impSourceRef(uid),
       chainText: parts.join('')
     });
   }
@@ -830,90 +1056,127 @@ function impBfs(adj, seedId, dirWant, maxDepth, maxItems) {
 }
 
 function runJsImpactAnalysis(mode) {
-  var out = el('imp-js-out');
-  if (!out) return;
-  out.style.display = 'block';
   var adj = buildAdjacency();
   var depth = parseInt((el('imp-js-depth') && el('imp-js-depth').value) || '4', 10) || 4;
-  var q = String((el('imp-js-query') && el('imp-js-query').value) || '').trim();
   var k, i;
 
-  if (mode === 'landscape' || !q) {
-    var hubs = [], bridges = [];
+  if (mode === 'landscape') {
+    var hubOut = el('imp-hubs-out') || el('imp-js-out');
+    if (!hubOut) return;
+    hubOut.style.display = 'block';
+    var hubs = [], bridges = [], skippedViews = 0;
     for (k in OBJS) {
       if (!OBJS.hasOwnProperty(k)) continue;
       var ob = OBJS[k];
-      if (!ob || !ob.name || ob.type === 'Package') continue;
+      if (impIsNoiseObj(ob, false)) continue;
+      if (HUB_OPTS.hideViews && impIsNoiseObj(ob, true)) { skippedViews++; continue; }
+      if (!impLayerMatch(ob.st, HUB_OPTS.layer)) continue;
       var ms = impNodeModels(k);
       if (ms.length > 1) bridges.push({ id: k, name: ob.name, st: ob.st || '', models: ms });
-      var deg = (adj[k] || []).length;
-      if (!deg && ms.length <= 1) continue;
-      var up = impBfs(adj, k, -1, Math.min(3, depth), 35);
-      var dn = impBfs(adj, k, 1, Math.min(3, depth), 35);
-      var crossCnt = 0;
-      for (i = 0; i < up.length; i++) if (up[i].cross) crossCnt++;
-      for (i = 0; i < dn.length; i++) if (dn[i].cross) crossCnt++;
+      var es = adj[k] || [];
+      if (!es.length && ms.length <= 1) continue;
+      var inDeg = 0, outDeg = 0;
+      for (i = 0; i < es.length; i++) {
+        if (es[i].dir === -1) inDeg++;
+        else outDeg++;
+      }
+      var directDeg = inDeg + outDeg;
+      var up2 = impReachCount2Hop(adj, k, -1);
+      var dn2 = impReachCount2Hop(adj, k, 1);
+      var crossBonus = ms.length > 1 ? (ms.length - 1) : 0;
+      var score = crossBonus * 60 + directDeg * 4 + (up2 + dn2);
+      var role = 'Drehkreuz (beidseitig)', roleCls = '';
+      if (crossBonus > 0) { role = 'Modell-Brücke (' + ms.length + ' Arch.)'; roleCls = ' bridge'; }
+      else if (outDeg >= inDeg * 2 && dn2 > up2) { role = 'Hohe Auswirkung (Downstream)'; roleCls = ' down'; }
+      else if (inDeg >= outDeg * 2 && up2 > dn2) { role = 'Zentrale Basis (Upstream)'; roleCls = ' up'; }
       hubs.push({
         id: k, name: ob.name, st: ob.st || '', models: ms,
-        up: up.length, down: dn.length, total: up.length + dn.length,
-        cross: crossCnt, pkg: ob.pkg || '—'
+        inDeg: inDeg, outDeg: outDeg, direct: directDeg,
+        up: up2, down: dn2, total: up2 + dn2,
+        cross: crossBonus, score: score, role: role, roleCls: roleCls,
+        pkg: ob.pkg || '—'
       });
     }
     hubs.sort(function (a, b) {
-      if (b.cross !== a.cross) return b.cross - a.cross;
-      if (b.total !== a.total) return b.total - a.total;
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.direct !== a.direct) return b.direct - a.direct;
       return String(a.name).localeCompare(String(b.name), 'de');
     });
-    var topHubs = hubs.slice(0, 15);
+    var topHubs = hubs.slice(0, 20);
     LAST_JS_IMPACT = { mode: 'landscape', hubs: topHubs, bridges: bridges };
     var html = [];
-    html.push('<div class="eh-stat"><span><b>' + topHubs.length + '</b> Top-Drehkreuze</span><span><b>' + bridges.length + '</b> Modell-Brücken</span><span>Tiefe: <b>' + Math.min(3, depth) + ' Hops</b></span></div>');
-    html.push('<table class="data"><thead><tr><th>Element (Klick = Impact)</th><th>Stereotyp</th><th>Upstream</th><th>Downstream</th><th>Übergreifend</th><th>Paket</th></tr></thead><tbody>');
-    for (i = 0; i < topHubs.length; i++) {
-      var hb = topHubs[i];
-      html.push('<tr class="clickable" onclick="el(\'imp-js-query\').value=\'' + esc(hb.name).replace(/'/g, '\\\'') + '\';runJsImpactAnalysis(\'impact\')">' +
-        '<td><b>' + esc(hb.name) + '</b></td><td><code>' + esc(hb.st) + '</code></td>' +
-        '<td>' + hb.up + '</td><td>' + hb.down + '</td><td>' + hb.cross + '</td>' +
-        '<td class="dim">' + esc(hb.pkg) + '</td></tr>');
+    html.push('<div class="eh-stat">' +
+      '<span><b>' + topHubs.length + '</b> von ' + hubs.length + ' bewerteten Fach-Elementen</span>' +
+      '<span><b>' + bridges.length + '</b> Modell-Brücken</span>' +
+      (skippedViews ? '<span>' + skippedViews + ' View-Objekte ausgeblendet</span>' : '') +
+    '</div>');
+    if (!topHubs.length) {
+      html.push('<div class="hint">Keine vernetzten Elemente für den gewählten Schichtfilter gefunden.</div>');
+    } else {
+      html.push('<table class="data"><thead><tr><th>#</th><th>Element</th><th>Stereotyp</th><th>Direkt (Ein / Aus)</th><th>2-Hop-Reichweite (Up / Down)</th><th>Einstufung</th><th>Aktion</th></tr></thead><tbody>');
+      for (i = 0; i < topHubs.length; i++) {
+        var hb = topHubs[i];
+        html.push('<tr>' +
+          '<td><b>' + (i + 1) + '</b></td>' +
+          '<td><a href="javascript:openElement(\'' + esc(hb.id) + '\')" style="color:var(--bw-blue);font-weight:700;text-decoration:none">' + esc(hb.name) + '</a><div class="dim" style="font-size:10.5px">' + esc(shortLabel(hb.pkg, 38)) + '</div></td>' +
+          '<td><code>' + esc(hb.st || '—') + '</code></td>' +
+          '<td><b>' + hb.direct + '</b> <span class="dim">(' + hb.inDeg + ' / ' + hb.outDeg + ')</span></td>' +
+          '<td><b>' + hb.total + '</b> <span class="dim">(' + hb.up + ' / ' + hb.down + ')</span></td>' +
+          '<td><span class="hub-role' + hb.roleCls + '">' + esc(hb.role) + '</span></td>' +
+          '<td style="white-space:nowrap">' +
+            '<button type="button" class="btn-sm pri" style="padding:3px 7px;font-size:11px" onclick="impSelectAndRun(\'' + esc(hb.id) + '\')">🎯 Impact</button> ' +
+            '<button type="button" class="btn-sm" style="padding:3px 7px;font-size:11px" onclick="openElement(\'' + esc(hb.id) + '\',\'graph\')">🕸️ Graph</button>' +
+          '</td></tr>');
+      }
+      html.push('</tbody></table>');
     }
-    html.push('</tbody></table>');
     if (bridges.length) {
-      html.push('<h4 style="margin:10px 0 4px">Architektur-Brücken (' + bridges.length + ')</h4><div class="dim" style="font-size:12px">');
+      html.push('<h4 style="margin:12px 0 4px">Architektur-Brücken (' + bridges.length + ')</h4><div class="dim" style="font-size:12px">');
       for (i = 0; i < Math.min(20, bridges.length); i++) {
-        html.push('• <b>' + esc(bridges[i].name) + '</b> (<code>' + esc(bridges[i].st) + '</code>) — ' + esc(bridges[i].models.join(' ⇄ ')) + '<br>');
+        html.push('• <a href="javascript:impSelectAndRun(\'' + esc(bridges[i].id) + '\')" style="color:var(--bw-blue);font-weight:700">' + esc(bridges[i].name) + '</a> (<code>' + esc(bridges[i].st) + '</code>) — ' + esc(bridges[i].models.join(' ⇄ ')) + '<br>');
       }
       html.push('</div>');
     }
-    out.innerHTML = html.join('');
+    hubOut.innerHTML = html.join('');
     return;
   }
 
-  // Element suchen (exakt zuerst, dann Substring)
-  var ql = q.toLowerCase(), foundId = null, matches = [];
-  for (k in OBJS) {
-    if (!OBJS.hasOwnProperty(k)) continue;
-    var o = OBJS[k];
-    if (!o || !o.name || o.type === 'Package') continue;
-    var nl = o.name.toLowerCase();
-    if (nl === ql) { foundId = k; break; }
-    if (nl.indexOf(ql) >= 0) matches.push(k);
-  }
-  if (!foundId && matches.length) {
-    matches.sort(function (a, b) { return OBJS[a].name.length - OBJS[b].name.length; });
-    foundId = matches[0];
+  var out = el('imp-js-out');
+  if (!out) return;
+  out.style.display = 'block';
+  var q = String((el('imp-js-query') && el('imp-js-query').value) || '').trim();
+
+  /* Exakt gewähltes Element (aus Typeahead) hat Vorrang vor Text-Suche */
+  var foundId = (IMP_SEL_ID && OBJS[IMP_SEL_ID] && (!q || OBJS[IMP_SEL_ID].name.toLowerCase() === q.toLowerCase())) ? IMP_SEL_ID : null;
+  if (!foundId && q) {
+    var ql = q.toLowerCase(), matches = [];
+    for (k in OBJS) {
+      if (!OBJS.hasOwnProperty(k)) continue;
+      var o = OBJS[k];
+      if (impIsNoiseObj(o, false)) continue;
+      var nl = o.name.toLowerCase();
+      if (nl === ql) { foundId = k; break; }
+      if (nl.indexOf(ql) >= 0) matches.push(k);
+    }
+    if (!foundId && matches.length) {
+      matches.sort(function (a, b) { return (CONNCOUNT[b] || 0) - (CONNCOUNT[a] || 0) || OBJS[a].name.length - OBJS[b].name.length; });
+      foundId = matches[0];
+    }
   }
   if (!foundId) {
-    out.innerHTML = '<div class="nl-warn">Kein Element passend zu „' + esc(q) + '“ gefunden.</div>';
+    out.innerHTML = '<div class="nl-warn">' + (q ? ('Kein Element passend zu „' + esc(q) + '“ gefunden. Bitte wählen Sie einen Vorschlag aus der Liste.') : 'Bitte tippen Sie einen Elementnamen ein oder wählen Sie einen Vorschlag aus der Liste.') + '</div>';
     LAST_JS_IMPACT = null;
     return;
   }
+  IMP_SEL_ID = foundId;
+  impRenderChosen();
 
   var focus = OBJS[foundId];
-  var upstream = impBfs(adj, foundId, -1, depth, 50);
-  var downstream = impBfs(adj, foundId, 1, depth, 50);
+  var upstream = impBfs(adj, foundId, -1, depth, 60);
+  var downstream = impBfs(adj, foundId, 1, depth, 60);
   LAST_JS_IMPACT = {
     mode: 'impact', focus: focus, focusId: foundId, depth: depth,
-    focusRef: impSourceRef(foundId), upstream: upstream, downstream: downstream
+    upstream: upstream, downstream: downstream
   };
 
   function renderChainList(title, list) {
@@ -931,10 +1194,13 @@ function runJsImpactAnalysis(mode) {
   }
 
   var resHtml = [];
-  resHtml.push('<div class="eh-stat">' +
+  resHtml.push('<div class="eh-stat" style="align-items:center">' +
     '<span>Fokus: <b>' + esc(focus.name) + '</b> (<code>' + esc(focus.st || '') + '</code>)</span>' +
     '<span>Upstream: <b>' + upstream.length + '</b></span>' +
     '<span>Downstream: <b>' + downstream.length + '</b></span>' +
+    '<button type="button" class="btn-sm" onclick="openElement(\'' + esc(foundId) + '\',\'graph\')">🕸️ Umfeld im Graph</button>' +
+    '<button type="button" class="btn-sm" onclick="pathSetEndpoint(\'start\',\'' + esc(foundId) + '\')">🔗 Als Pfad-Start</button>' +
+    '<button type="button" class="btn-sm" onclick="selToggleElement(\'' + esc(foundId) + '\')">📌 Merken</button>' +
     '</div>');
   resHtml.push(renderChainList('Downstream — Betroffene Elemente bei Änderung (Beweisketten)', downstream));
   resHtml.push(renderChainList('Upstream — Voraussetzungen & Abhängigkeiten (Beweisketten)', upstream));
@@ -947,11 +1213,11 @@ function buildJsImpactMarkdown(d) {
   if (d.mode === 'landscape') {
     lines.push('# Abhängigkeits-Überblick & Top-Drehkreuze (' + (MODELLNAME || 'Modell') + ')');
     lines.push('');
-    lines.push('| Element | Stereotyp | Upstream | Downstream | Übergreifend | Paket |');
-    lines.push('| --- | --- | ---: | ---: | ---: | --- |');
+    lines.push('| # | Element | Stereotyp | Direkt (Ein/Aus) | 2-Hop Up | 2-Hop Down | Einstufung | Paket |');
+    lines.push('| ---: | --- | --- | --- | ---: | ---: | --- | --- |');
     for (var i = 0; i < d.hubs.length; i++) {
       var h = d.hubs[i];
-      lines.push('| ' + h.name + ' | ' + h.st + ' | ' + h.up + ' | ' + h.down + ' | ' + h.cross + ' | ' + (h.pkg || '—') + ' |');
+      lines.push('| ' + (i + 1) + ' | ' + h.name + ' | ' + h.st + ' | ' + h.direct + ' (' + h.inDeg + '/' + h.outDeg + ') | ' + h.up + ' | ' + h.down + ' | ' + h.role + ' | ' + (h.pkg || '—') + ' |');
     }
     return lines.join('\n') + '\n';
   }
@@ -972,7 +1238,7 @@ function buildJsImpactMarkdown(d) {
 }
 
 function exportJsImpactMarkdown() {
-  if (!LAST_JS_IMPACT) { alert('Bitte zuerst „Impact analysieren“ oder „Top-Drehkreuze“ ausführen.'); return; }
+  if (!LAST_JS_IMPACT) { toast('Bitte zuerst eine Analyse oder die Top-Drehkreuze ausführen.'); return; }
   var md = buildJsImpactMarkdown(LAST_JS_IMPACT);
   var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
   var a = document.createElement('a');

@@ -1149,7 +1149,7 @@ function loadQea(buffer, name) {
     renderGrid();
     renderDiagsCatalog();
     if (el('cnt-path')) el('cnt-path').textContent = fmt(nCon);
-    PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false };
+    PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false, tab: 'impact' };
     PATH_ADJ = null; PATH_COMP = null;
     pathRenderTab();
     var startPkg = PKG_ROOTS.length ? PKG_ROOTS[0].id : null;
@@ -1183,6 +1183,7 @@ function renderModelStats(nPkg, nDiag, nObj, nCon) {
     '<b>' + fmt(nCon) + '</b> Beziehungen' + stekaInfo;
   if (el('cnt-pkg')) el('cnt-pkg').textContent = fmt(nPkg);
   if (el('cnt-diag')) el('cnt-diag').textContent = fmt(nDiag);
+  if (el('cnt-diag-sub')) el('cnt-diag-sub').textContent = fmt(nDiag);
   if (el('cnt-path')) el('cnt-path').textContent = fmt(nCon);
 }
 
@@ -1202,6 +1203,9 @@ function resetModelData() {
   MODEL_DBS = {}; MODEL_DB = null; MODEL_OBJS = {}; MODEL_PKG = {}; MODEL_DIAGS = []; MODEL_TAGS = {};
   SEMNORM_CACHE = {}; SEM_IDX = null; SEM_SEQ = {};
   STEKA_STATS = { total: 0, used: 0, hidden: 0, hiddenIds: {}, hiddenLocalIds: {}, hiddenPkgIds: {} };
+  if (typeof NAV_HIST !== 'undefined') { NAV_HIST = []; NAV_IDX = -1; if (typeof navUpdateButtons === 'function') navUpdateButtons(); }
+  if (typeof SEL_ITEMS !== 'undefined') { SEL_ITEMS = []; if (typeof renderSelectionBar === 'function') renderSelectionBar(); }
+  if (typeof IMP_SEL_ID !== 'undefined') { IMP_SEL_ID = null; }
 }
 
 /* Ein Modell in die verschmolzene Landkarte einarbeiten */
@@ -1268,7 +1272,7 @@ function addModelToMerge(buffer, name) {
   renderQuickBar();
   renderGrid();
   renderDiagsCatalog();
-  PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false };
+  PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false, tab: 'impact' };
   PATH_ADJ = null; PATH_COMP = null;
   pathRenderTab();
   renderMergeBar();
@@ -1440,8 +1444,8 @@ function openQsModal() {
   if (!findings.length) {
     h.push('<div style="padding:20px;text-align:center;color:#16a34a;font-weight:bold">✓ Keine QS-Auffälligkeiten im Modell gefunden.</div>');
   } else {
-    h.push('<table id="qs-findings-tbl" class="data-table" style="width:100%;font-size:12px;border-collapse:collapse">');
-    h.push('<thead><tr style="background:#e5e7eb;text-align:left"><th style="padding:4px 8px">Schwere</th><th style="padding:4px 8px">Regel / Prüfung</th><th style="padding:4px 8px">Element</th><th style="padding:4px 8px">Meldung</th></tr></thead><tbody>');
+    h.push('<table id="qs-findings-tbl" class="data" style="width:100%;font-size:12px">');
+    h.push('<thead><tr><th>Schwere</th><th>Regel / Prüfung</th><th>Element</th><th>Meldung</th></tr></thead><tbody>');
     for (var fi = 0; fi < findings.length; fi++) {
       var it = findings[fi];
       var col = it.severity === 'error' ? '#dc2626' : (it.severity === 'warning' ? '#d97706' : '#2563eb');
@@ -1487,7 +1491,7 @@ function openRepairPreviewModal() {
   }
   var h = ['<div style="max-height:58vh;overflow-y:auto;font-size:12.5px">'];
   h.push('<p style="margin:0 0 10px"><b>' + prop.changes.length + ' deterministische Korrektur(en)</b> aus dem Regelwerk abgeleitet (rein regelbasiert, ohne KI):</p>');
-  h.push('<table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr style="background:#e5e7eb;text-align:left"><th style="padding:4px 8px">Art</th><th style="padding:4px 8px">Objekt</th><th style="padding:4px 8px">Vorher</th><th style="padding:4px 8px">Nachher</th></tr></thead><tbody>');
+  h.push('<table class="data" style="width:100%;font-size:12px"><thead><tr><th>Art</th><th>Objekt</th><th>Vorher</th><th>Nachher</th></tr></thead><tbody>');
   for (var i = 0; i < prop.changes.length; i++) {
     var c = prop.changes[i];
     h.push('<tr style="border-bottom:1px solid #e5e7eb"><td style="padding:4px 8px"><code>' + esc(c.kind) + '</code></td><td style="padding:4px 8px"><b>' + esc(c.target) + '</b></td><td style="padding:4px 8px">' + esc(c.before) + '</td><td style="padding:4px 8px;color:#15803d;font-weight:bold">' + esc(c.after) + '</td></tr>');
@@ -1803,7 +1807,7 @@ function exitMultiMode() {
   renderGrid();
   renderDiagsCatalog();
   if (el('cnt-path')) el('cnt-path').textContent = fmt(nCon);
-  PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false };
+  PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false, tab: 'impact' };
   PATH_ADJ = null; PATH_COMP = null;
   pathRenderTab();
   renderMergeBar();                       /* versteckt die Landkarten-Leiste (MULTI_MODE=false) */
@@ -2168,7 +2172,7 @@ function rebuildFromCurrentDbs() {
   renderQuickBar();
   renderGrid();
   renderDiagsCatalog();
-  PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false };
+  PATH = { start: null, end: null, directed: false, maxHops: 5, mode: 'shortest', last: null, selPath: 0, ctx: false, tab: 'impact' };
   PATH_ADJ = null; PATH_COMP = null;
   pathRenderTab();
   var startPkg = PKG_ROOTS.length ? PKG_ROOTS[0].id : null;
@@ -2560,12 +2564,37 @@ function renderQuickBar() {
 
   var dl = el('eam-st-list');
   if (dl) {
-    var opts = [];
-    for (i = 0; i < types.length; i++) opts.push('<option value="' + esc(types[i]) + '">');
+    var opts = [], seenOpt = {};
+    for (i = 0; i < types.length; i++) {
+      if (types[i] && !seenOpt[types[i]]) { seenOpt[types[i]] = 1; opts.push('<option value="' + esc(types[i]) + '">'); }
+    }
+    /* Auch die am stärksten vernetzten Elementnamen vorschlagen (nicht nur Stereotypen) */
+    var topNames = [], ok;
+    for (ok in OBJS) {
+      if (!OBJS.hasOwnProperty(ok)) continue;
+      var oo = OBJS[ok];
+      if (!oo || !oo.name || oo.type === 'Package' || oo.type === 'Boundary' || oo.type === 'Note' || oo.type === 'Text') continue;
+      topNames.push(oo);
+    }
+    topNames.sort(function (a, b) { return (CONNCOUNT[b.id] || 0) - (CONNCOUNT[a.id] || 0); });
+    for (i = 0; i < topNames.length && i < 250; i++) {
+      var nm = topNames[i].name;
+      if (nm && !seenOpt[nm]) { seenOpt[nm] = 1; opts.push('<option value="' + esc(nm) + '">'); }
+    }
     dl.innerHTML = opts.join('');
   }
+  var vpDl = el('eam-vp-list');
+  if (vpDl && typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp) {
+    var vopts = ['<option value="BPMN">BPMN 2.0 Swimlanes</option>'];
+    var vkeys = Object.keys(ADMBW_DATA.vp).sort();
+    for (i = 0; i < vkeys.length; i++) {
+      var vk = vkeys[i];
+      vopts.push('<option value="' + esc(vk) + '">' + esc(vk + ' – ' + (ADMBW_DATA.vp[vk].n || '')) + '</option>');
+    }
+    vpDl.innerHTML = vopts.join('');
+  }
   qb.innerHTML = '<summary>⚡ Schnell-Einstieg &amp; Hilfe</summary><div style="margin-top:7px;display:flex;flex-direction:column;gap:6px">' + h.join('') +
-    '<div class="dim" style="margin-top:4px;line-height:1.5"><b>Tipps:</b> Mit <b>＋</b> mehrere Suchfelder kombinieren · Im Graph <b>Doppelklick</b> auf Knoten zeigt Nachbarn · Über <b>📋 Analysefragen</b> 33 ADMBw-Standardfragen sofort auswerten.</div></div>';
+    '<div class="dim" style="margin-top:4px;line-height:1.5"><b>Tipps:</b> Mit <b>＋ Merken</b> in der Suche mehrere Elemente als Chips sammeln und gemeinsam im <b>Graph</b> oder bei <b>Abhängigkeiten</b> öffnen · <b>← / →</b> (oder <b>Alt + ←</b>) springt zurück ohne Neuladen · <b>📋 Analysefragen</b> beantwortet alle 33 ADMBw-Fragen im Klartext.</div></div>';
 }
 
 /* ================================================================
@@ -2674,7 +2703,13 @@ function openPackage(pid, stayInExplorer) {
   CURPKG = pid;
   /* Pfad im Baum aufklappen */
   for (var i = 0; i < pkg.pathIds.length; i++) PKG_OPEN[pkg.pathIds[i]] = true;
-  if (!stayInExplorer) showView('explorer');
+  if (!stayInExplorer) {
+    if (typeof navPush === 'function') navPush({ kind: 'pkg', args: [pid], label: 'Paket: ' + shortLabel(pkg.name, 22) });
+    var prevSup = (typeof NAV_SUPPRESS !== 'undefined') ? NAV_SUPPRESS : false;
+    if (typeof NAV_SUPPRESS !== 'undefined') NAV_SUPPRESS = true;
+    showView('explorer');
+    if (typeof NAV_SUPPRESS !== 'undefined') NAV_SUPPRESS = prevSup;
+  }
   renderPkgTree();
 
   var pdata = getPackageData(pid, PKG_DEEP);
@@ -2954,6 +2989,7 @@ function openDiagramView(diagId, mode) {
   var diag = DIAGMAP[diagId];
   if (!diag) return;
   CURDIAG = diagId;
+  if (typeof navPush === 'function') navPush({ kind: 'diag', args: [diagId, mode || 'list'], label: 'Sicht: ' + shortLabel(diag.name, 24) });
   var d = el('gsres'); if (d) d.style.display = 'none';
 
   var ddata = getDiagramData(diagId);
@@ -2982,17 +3018,13 @@ function openDiagramView(diagId, mode) {
   h.push('<div class="vp-actions">');
   h.push('<span class="vswitch">Ansicht: ' +
     '<button id="btn-mode-list" class="' + (mode === 'graph' ? '' : 'on') + '" onclick="setVPMode(\'list\')">🖼️ Original-Schaubild &amp; Tabellen</button>' +
-    '<button id="btn-mode-graph" class="' + (mode === 'graph' ? 'on' : '') + '" onclick="setVPMode(\'graph\')">◉ Sicht im interaktiven Graph erkunden</button>' +
+    '<button id="btn-mode-graph" class="' + (mode === 'graph' ? 'on' : '') + '" onclick="setVPMode(\'graph\')">◉ Im Graph erkunden</button>' +
     '</span>');
-  h.push('<span class="vedit">✏️ ' +
-    '<button onclick="EDIT.diagEdit(' + diag.id + ')" title="Sicht-/Diagrammnamen &amp; Beschreibung ändern">Sicht bearbeiten</button>' +
+  h.push('<span class="vedit">' +
+    '<button onclick="EDIT.diagEdit(' + diag.id + ')" title="Sicht-/Diagrammnamen &amp; Beschreibung ändern">✏️ Sicht bearbeiten</button>' +
     '</span>');
-  h.push('<span class="vexport">' +
-    '<button class="exp-png" onclick="exportCurrentPNG()" title="Diese Sicht (Schaubild oder Graph) als hochauflösendes PNG exportieren">📸 PNG</button>' +
-    '<button class="exp-xls" onclick="exportCurrentXLSX()" title="Alle Elemente, Beziehungen &amp; Tagged Values dieser Sicht als Excel (.xlsx) exportieren">📊 Excel (.xlsx)</button>' +
-    '<button onclick="exportElementsCSV()">⤓ Elemente (CSV)</button>' +
-    '<button onclick="exportRelsCSV()">⤓ Beziehungen (CSV)</button>' +
-    '<button onclick="exportPDF()">🖨 PDF</button>' +
+  h.push('<span class="vexport">' + (typeof compactExportMenuHtml === 'function' ? compactExportMenuHtml() :
+    '<button class="exp-png" onclick="exportCurrentPNG()">📸 PNG</button><button class="exp-xls" onclick="exportCurrentXLSX()">📊 Excel</button>') +
     '</span>');
   h.push('</div>');
 
@@ -3056,7 +3088,7 @@ function openDiagramView(diagId, mode) {
   h.push('<div class="vp-graph" id="vp-graph" style="display:none"></div>');
 
   el('vpbox').innerHTML = h.join('');
-  showView('vp');
+  showView('vp', 'sichten');
   renderDiagram(diag, el('diag-' + diag.id));
   setVPMode(mode === 'graph' ? 'graph' : 'list');
 }
@@ -3323,16 +3355,259 @@ function renderAnalysisQuestionsList() {
   host.innerHTML = h.join('') || '<div class="hint">Keine Analysefrage passt zum aktuellen Filter.</div>';
 }
 
+/* ---------- Deutsches Fach-Glossar & Klartext-Antwortgenerator für die 33 ADMBw-Fragen ---------- */
+var ADMBW_DE_ST = {
+  Capability: 'Fähigkeit', CapabilityConfiguration: 'Fähigkeitskonfiguration', EnterpriseGoal: 'Unternehmensziel',
+  EnterpriseVision: 'Vision', EnterprisePhase: 'Entwicklungsphase', ActualEnterprisePhase: 'Projektphase',
+  OperationalPerformer: 'Aufgabenträger', OperationalArchitecture: 'Operationelle Architektur',
+  OperationalRole: 'Rolle', OperationalActivity: 'Prozess / Aktivität', OperationalExchangeItem: 'Informationsobjekt',
+  InformationElement: 'Informationselement', OperationalConstraint: 'Operationelle Auflage / Vorgabe',
+  UseCase: 'Anwendungsfall', StandardOperationalActivity: 'Standard-Aktivität',
+  ServiceSpecification: 'Service / Dienst', ServiceInterface: 'Service-Schnittstelle', ServiceFunction: 'Service-Funktion',
+  ServiceRole: 'Service-Rolle', ServicePolicy: 'Service-Richtlinie', ServiceConnector: 'Service-Verbindung',
+  ResourcePerformer: 'Ressource / Systemelement', ResourceArchitecture: 'Systemarchitektur', System: 'System',
+  Software: 'Software', Hardware: 'Hardware', PhysicalResource: 'Physische Ressource',
+  ResourceInterface: 'Ressourcen-Schnittstelle', ResourcePort: 'Port / Schnittstelle', ResourceRole: 'Systemrolle',
+  Function: 'Systemfunktion', ResourceConstraint: 'Technische Randbedingung', DataElement: 'Datenelement',
+  Organization: 'Organisation', ActualOrganization: 'Organisationseinheit', Person: 'Person', Post: 'Dienstposten',
+  Requirement: 'Forderung', FulfilmentCriterion: 'Abnahme-/Prüfkriterium', VerificationRequirement: 'Prüfanforderung',
+  Standard: 'Standard / Norm', Protocol: 'Protokoll', ArchitecturalDescription: 'Architekturbeschreibung',
+  ArchitectureMetadata: 'Metadatum', Stakeholder: 'Stakeholder', Concern: 'Analysebedarf / Belang',
+  View: 'Architektursicht', Viewpoint: 'Viewpoint', ArchitecturalReference: 'Architektur-Referenz',
+  ActualProject: 'Projekt', ActualProjectMilestone: 'Meilenstein', Assumption: 'Annahme', Finding: 'Befund',
+  Classification: 'Klassifizierung', OperationalActivityAction: 'Prozessschritt', ResourceArtifact: 'Systemkomponente',
+  ActualPost: 'Dienstposten (Ist)', Capability: 'Fähigkeit'
+};
+var ADMBW_DE_REL = {
+  Exhibits: 'stellt bereit', IsCapableToPerform: 'führt aus', PerformsInContext: 'wirkt mit bei',
+  OperationalExchange: 'tauscht Information aus mit', ResourceExchange: 'tauscht Daten aus mit',
+  OperationalMessage: 'Nachricht an', OperationalMessageFlow: 'Nachrichtenfluss zu',
+  OperationalObjectFlow: 'Objektfluss zu', OperationalControlFlow: 'Kontrollfluss zu',
+  InformationFlow: 'Informationsfluss zu', Command: 'führt / befehligt',
+  ServiceClassification: 'Dienst-Klassifizierung', PropertySetGeneralisation: 'spezialisiert',
+  ServiceProvision: 'stellt Service bereit', ServiceDependency: 'nutzt Service', ServiceGeneralization: 'spezialisiert Service',
+  CapabilityGeneralization: 'ist Unterfähigkeit von', CapabilityDependencies: 'hängt ab von',
+  Satisfy: 'erfüllt', RealiseRequirement: 'realisiert Forderung', DeriveReqt: 'leitet Forderung ab aus',
+  Verify: 'prüft / weist nach', ConformsTo: 'entspricht Standard', Implements: 'setzt um',
+  HostedOn: 'läuft auf', Responsible: 'ist verantwortlich für', RefersTo: 'verweist auf',
+  ActsUpon: 'verarbeitet', Consumes: 'konsumiert', Produces: 'erzeugt', MapsToCapability: 'unterstützt Fähigkeit',
+  ProvidesCompetence: 'stellt Kompetenz bereit', SameAs: 'ist gleichbedeutend mit'
+};
+function deStereo(st) { return ADMBW_DE_ST[st] || st || 'Element'; }
+function deRel(st) { return ADMBW_DE_REL[st] || st || 'verbunden mit'; }
+
+var _LAST_AQ_HUMAN_MD = '';
+
+function buildHumanAnalysisAnswer(q, data) {
+  var els = data.els || [], rels = data.rels || [], diags = data.diags || [], metaRows = data.metaRows || [];
+  var html = [], md = [];
+  md.push('# ADMBw-Analysefrage #' + q.nr + ' (' + q.vp + '): ' + q.frage);
+  md.push('');
+  md.push('**Modell:** ' + (MODELLNAME || '—') + ' | **Stakeholder:** ' + (q.stakeholder || '—') + ' | **Viewpoint:** ' + (q.vpLabel || q.vp));
+  md.push('');
+
+  function nameLink(o) {
+    return '<a href="javascript:openElement(\'' + esc(o.id) + '\')" style="color:var(--bw-blue);font-weight:700;text-decoration:none">' + esc(o.name || '(ohne Name)') + '</a>';
+  }
+  function noteSnippet(o) {
+    var t = cleanNote(o && o.note ? o.note : '').trim();
+    return t ? shortLabel(t, 110) : '';
+  }
+
+  /* 1) Konformitätsfrage (#07 / A7) */
+  if (q.mode === 'compliance' && data.compliance) {
+    var ce = data.compliance.errors, cw = data.compliance.warnings;
+    var verdict = ce === 0
+      ? 'Die Architektur ist im Kern <b>ADMBw-konform</b> (0 harte Regelverstöße).'
+      : ('Es bestehen aktuell <b>' + ce + ' Abweichungen (Regelverstöße)</b> gegenüber dem ADMBw-Regelwerk.');
+    var sameAs = rels.filter(function (c) { return /sameas|gleich/i.test(c.st || ''); });
+    var p1 = verdict + (cw ? (' Zusätzlich wurden <b>' + cw + ' Warnungen</b> (z. B. Waisen oder fehlende Beschreibungen) erkannt.') : '') +
+      (sameAs.length ? (' Es sind <b>' + sameAs.length + ' Gleichbedeutungs-Verknüpfungen</b> (SameAs) modelliert.') : ' Gleichbedeutende Elemente (SameAs) sind im Modell nicht explizit verknüpft.');
+    html.push('<p>' + p1 + '</p>');
+    md.push(p1.replace(/<[^>]+>/g, ''));
+    return { html: html.join(''), md: md.join('\n') };
+  }
+
+  /* 2) Architekturprodukte & Stakeholder (#02 / A2) */
+  if (q.mode === 'products') {
+    var vpFilled = [], vpK;
+    if (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp) {
+      for (vpK in ADMBW_DATA.vp) if (ADMBW_DATA.vp.hasOwnProperty(vpK) && typeof VP_COUNTS !== 'undefined' && VP_COUNTS[vpK] && VP_COUNTS[vpK].els > 0) vpFilled.push(vpK);
+    }
+    var stk = els.filter(function (o) { return /Stakeholder|Organization|Person|Post/i.test(o.st || ''); });
+    var con = els.filter(function (o) { return /Concern/i.test(o.st || ''); });
+    var p2 = 'Das Modell enthält <b>' + DIAGS.length + ' ausgearbeitete Sichten</b> und bedient <b>' + vpFilled.length + ' ADMBw-Viewpoints</b> (' + esc(vpFilled.slice(0, 12).join(', ')) + (vpFilled.length > 12 ? ' …' : '') + '). ' +
+      (stk.length ? ('Als Stakeholder sind u. a. ' + stk.slice(0, 5).map(nameLink).join(', ') + ' erfasst') : 'Explizite Stakeholder-Elemente sind bisher nicht separat modelliert') +
+      (con.length ? (' mit <b>' + con.length + ' Analysebedarfen (Concerns)</b>.') : '.');
+    html.push('<p>' + p2 + '</p>');
+    md.push(p2.replace(/<[^>]+>/g, ''));
+    return { html: html.join(''), md: md.join('\n') };
+  }
+
+  /* 3) Metadaten / Methode / Status / Version (#01, #04, #05, #06) */
+  if (q.mode === 'meta' || q.mode === 'status' || q.mode === 'version') {
+    if (metaRows.length) {
+      var p3 = 'Aus den Modelleigenschaften konnten <b>' + metaRows.length + ' relevante Angaben</b> ausgelesen werden:';
+      html.push('<p>' + p3 + '</p><ul>');
+      md.push(p3.replace(/<[^>]+>/g, ''));
+      for (var mi = 0; mi < metaRows.length && mi < 8; mi++) {
+        var mr = metaRows[mi];
+        html.push('<li><b>' + esc(mr.prop) + ':</b> ' + esc(shortLabel(mr.val, 140)) + ' <span class="dim">(' + esc(mr.obj) + ')</span></li>');
+        md.push('- **' + mr.prop + ':** ' + shortLabel(mr.val, 140) + ' (' + mr.obj + ')');
+      }
+      html.push('</ul>');
+    } else if (els.length) {
+      var p3b = 'Es wurden <b>' + els.length + ' beschreibende Elemente</b> gefunden (u. a. ' + els.slice(0, 5).map(nameLink).join(', ') + '), jedoch keine gepflegten Status-/Versions-Tagged-Values.';
+      html.push('<p>' + p3b + '</p>');
+      md.push(p3b.replace(/<[^>]+>/g, ''));
+    } else {
+      var p3c = 'Im geladenen Modell sind aktuell <b>keine expliziten Metadaten-, Status- oder Versionsangaben</b> (Viewpoint ' + esc(q.vp) + ') hinterlegt.';
+      html.push('<p>' + p3c + '</p>');
+      md.push(p3c.replace(/<[^>]+>/g, ''));
+    }
+    return { html: html.join(''), md: md.join('\n') };
+  }
+
+  /* 4) Keine Treffer — klare, verständliche Negativ-Antwort */
+  if (!els.length && !rels.length && !diags.length) {
+    var expectedDe = (q.stereos || []).slice(0, 5).map(deStereo);
+    var p0 = 'Zu dieser Frage liegen im aktuellen Modell <b>keine Angaben</b> vor. Es wurden weder entsprechende Elemente (' +
+      esc(expectedDe.join(', ') || q.vp) + ') noch Sichten im Bereich <b>' + esc(q.vpLabel || q.vp) + '</b> gefunden.';
+    html.push('<p>' + p0 + '</p>');
+    md.push(p0.replace(/<[^>]+>/g, ''));
+    return { html: html.join(''), md: md.join('\n') };
+  }
+
+  /* 5) Gruppierung nach deutschen Fachbegriffen + Qualitätslücken */
+  var bySt = {}, stOrder = [], noNoteCnt = 0, orphanCnt = 0, i;
+  for (i = 0; i < els.length; i++) {
+    var eo = els[i];
+    var dLabel = deStereo(eo.st);
+    if (!bySt[dLabel]) { bySt[dLabel] = []; stOrder.push(dLabel); }
+    bySt[dLabel].push(eo);
+    if (!cleanNote(eo.note || '').trim()) noNoteCnt++;
+    if (!(CONNCOUNT[String(eo.id)] || 0)) orphanCnt++;
+  }
+  stOrder.sort(function (a, b) { return bySt[b].length - bySt[a].length; });
+
+  var groupParts = [];
+  for (i = 0; i < stOrder.length && i < 4; i++) {
+    groupParts.push('<b>' + bySt[stOrder[i]].length + ' ' + esc(stOrder[i]) + '</b>');
+  }
+
+  var intro = 'Im Modell finden sich dazu insgesamt <b>' + els.length + ' Elemente</b>' +
+    (groupParts.length ? (' (' + groupParts.join(', ') + (stOrder.length > 4 ? ', …' : '') + ')') : '') +
+    (rels.length ? (' sowie <b>' + rels.length + ' fachliche Beziehungen</b>') : '') +
+    (diags.length ? (' auf <b>' + diags.length + ' Sicht(en)</b>') : '') + '.';
+  html.push('<p>' + intro + '</p>');
+  md.push(intro.replace(/<[^>]+>/g, ''));
+
+  /* 6) Spezielle Klartext-Aufbereitung für Beziehungs- & Prozessfragen (mode === 'rels') */
+  if (q.mode === 'rels' && rels.length) {
+    /* Nach Quelle gruppieren, damit z. B. Prozesse -> Beteiligte & Informationen sofort lesbar werden */
+    var bySrc = {}, srcIds = [];
+    for (i = 0; i < rels.length; i++) {
+      var cn = rels[i], sa = String(cn.a), sb = String(cn.b);
+      if (!OBJS[sa] || !OBJS[sb]) continue;
+      if (!bySrc[sa]) { bySrc[sa] = []; srcIds.push(sa); }
+      bySrc[sa].push({ rel: deRel(cn.st || cn.type), rawRel: cn.st || cn.type || '', target: OBJS[sb] });
+    }
+    srcIds.sort(function (a, b) { return bySrc[b].length - bySrc[a].length; });
+
+    html.push('<div class="aq-fact-grid">');
+    for (i = 0; i < srcIds.length && i < 6; i++) {
+      var so = OBJS[srcIds[i]], links = bySrc[srcIds[i]];
+      /* Nach Beziehungstyp gruppieren */
+      var rMap = {}, rKeys = [];
+      for (var j = 0; j < links.length; j++) {
+        var rk = links[j].rel;
+        if (!rMap[rk]) { rMap[rk] = []; rKeys.push(rk); }
+        rMap[rk].push(links[j].target);
+      }
+      var cardLines = ['<b>' + nameLink(so) + '</b> <span class="dim">(' + esc(deStereo(so.st)) + ')</span>'];
+      var mdLine = '- **' + so.name + '** (' + deStereo(so.st) + '): ';
+      var mdParts = [];
+      for (var rki = 0; rki < rKeys.length && rki < 3; rki++) {
+        var rLbl = rKeys[rki], tgts = rMap[rLbl];
+        /* Doppelte Zielnamen zusammenfassen (z. B. Kontrollstation (8×)) */
+        var uniqMap = {}, uniqList = [];
+        for (var ti = 0; ti < tgts.length; ti++) {
+          var tKey = String(tgts[ti].id);
+          if (!uniqMap[tKey]) { uniqMap[tKey] = { obj: tgts[ti], cnt: 0 }; uniqList.push(uniqMap[tKey]); }
+          uniqMap[tKey].cnt++;
+        }
+        var tLinks = uniqList.slice(0, 4).map(function (u) { return nameLink(u.obj) + (u.cnt > 1 ? ' <span class="dim">(' + u.cnt + '×)</span>' : ''); }).join(', ') +
+          (uniqList.length > 4 ? (' <span class="dim">(+' + (uniqList.length - 4) + ')</span>') : '');
+        cardLines.push('<div style="margin-top:3px">↳ <i>' + esc(rLbl) + ':</i> ' + tLinks + '</div>');
+        mdParts.push(rLbl + ': ' + uniqList.slice(0, 4).map(function (u) { return u.obj.name + (u.cnt > 1 ? ' (' + u.cnt + 'x)' : ''); }).join(', '));
+      }
+      html.push('<div class="aq-fact-card">' + cardLines.join('') + '</div>');
+      md.push(mdLine + mdParts.join(' | '));
+    }
+    html.push('</div>');
+  } else if (els.length) {
+    /* Top-Elemente als lesbare Aufzählung mit Kurzbeschreibung aus den Notes */
+    html.push('<p style="margin-top:6px"><b>Wichtigste Elemente (nach Vernetzung):</b></p><ul>');
+    md.push('');
+    md.push('Wichtigste Elemente:');
+    for (i = 0; i < els.length && i < 6; i++) {
+      var topE = els[i], sn = noteSnippet(topE), deg = CONNCOUNT[String(topE.id)] || 0;
+      html.push('<li>' + nameLink(topE) + ' <span class="dim">(' + esc(deStereo(topE.st)) + ' · ' + deg + ' Verb.)</span>' + (sn ? (' — ' + esc(sn)) : '') + '</li>');
+      md.push('- **' + topE.name + '** (' + deStereo(topE.st) + ', ' + deg + ' Verb.)' + (sn ? (': ' + sn) : ''));
+    }
+    html.push('</ul>');
+  }
+
+  /* 7) Transparenter Lücken-/QS-Hinweis */
+  var gaps = [];
+  if (noNoteCnt > 0 && els.length > 0) gaps.push(noNoteCnt + ' von ' + els.length + ' Elementen ohne Beschreibung (Notes)');
+  if (orphanCnt > 0 && els.length > 1) gaps.push(orphanCnt + ' unverbundene Elemente (Waisen)');
+  if (q.vp === 'R2' || q.vp === 'R8') {
+    var reqs = els.filter(function (o) { return /Requirement/i.test(o.st || ''); });
+    var crits = els.filter(function (o) { return /Criterion|Verification/i.test(o.st || ''); });
+    if (reqs.length && !crits.length && q.vp === 'R8') gaps.push('Zu den Forderungen sind noch keine Abnahme-/Prüfkriterien modelliert');
+  }
+  if (gaps.length) {
+    var gTxt = 'Hinweis zur Vollständigkeit: ' + gaps.join(' · ') + '.';
+    html.push('<div class="aq-gap-note">💡 ' + esc(gTxt) + '</div>');
+    md.push('');
+    md.push('> ' + gTxt);
+  }
+  return { html: html.join(''), md: md.join('\n') };
+}
+
+function copyLastAqAnswer() {
+  if (!_LAST_AQ_HUMAN_MD) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(_LAST_AQ_HUMAN_MD).then(function () { toast('Klartext-Antwort in die Zwischenablage kopiert.'); });
+  } else {
+    toast('Zwischenablage nicht verfügbar — bitte „⤓ Antwort (.md)“ nutzen.');
+  }
+}
+function exportLastAqMarkdown() {
+  if (!_LAST_AQ_HUMAN_MD) return;
+  var blob = new Blob([_LAST_AQ_HUMAN_MD + '\n'], { type: 'text/markdown;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = safeName((EXPCTX && EXPCTX.fname) || 'ADMBw_Antwort') + '.md';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+}
+
 function runAnalysisQuestion(nr) {
   var list = (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.questions) ? ADMBW_DATA.questions : [];
   var q = null, i;
   for (i = 0; i < list.length; i++) if (list[i].nr === nr) { q = list[i]; break; }
   if (!q) return;
+  if (typeof navPush === 'function') navPush({ kind: 'aq', args: [nr], label: 'Frage #' + nr + ' (' + q.vp + ')' });
   var data = evalAnalysisQuestionData(q, false);
   CURDATA = { els: data.els, rels: data.rels, diags: data.diags };
   EXPCTX = { fname: 'ADMBw_Frage_' + q.nr + '_' + q.vp, kind: 'ADMBw-Analysefrage', label: 'Frage #' + q.nr + ' (' + q.vp + '): ' + q.frage };
   PRINTCTX = 'ADMBw-Analysefrage #' + q.nr + ' (' + q.vp + ')';
   G.mode = 'vp'; G.root = null; G.built = false;
+
+  var human = buildHumanAnalysisAnswer(q, data);
+  _LAST_AQ_HUMAN_MD = human.md;
 
   var hasVpDef = !!(typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp && ADMBW_DATA.vp[q.vp]);
   var h = [];
@@ -3344,36 +3619,27 @@ function runAnalysisQuestion(nr) {
       (hasVpDef ? '<button class="btn-sm pri" data-vp="' + esc(q.vp) + '" onclick="openVP(this.dataset.vp)">✨ Viewpoint ' + esc(q.vp) + '</button>' : '') +
     '</div></div>');
 
-  /* Deterministische Kurzauswertung */
-  h.push('<div class="aq-ans-box">');
-  h.push('<b>Stakeholder:</b> ' + esc(q.stakeholder || '—') + ' &nbsp;·&nbsp; <b>Zentraler Viewpoint:</b> ' + esc(q.vpLabel || q.vp) + (q.rel > 0 ? (' &nbsp;·&nbsp; <b>Relevanz:</b> <span class="aq-rel">' + new Array(q.rel + 1).join('★') + '</span>') : '') + '<br>');
-  if (q.mode === 'compliance' && data.compliance) {
-    var cCol = data.compliance.errors === 0 ? '#15803d' : '#dc2626';
-    h.push('<b>ADMBw-Konformitätsstatus:</b> <span style="color:' + cCol + ';font-weight:700">' + data.compliance.errors + ' Regelverstöße (Fehler)</span> · ' + data.compliance.warnings + ' Warnungen · ' + data.els.length + ' Gleichbedeutungs-/Compliance-Elemente. ' +
-      '<button class="btn-sm" style="margin-left:6px" onclick="openQsModal()">⚡ Vollständige QS öffnen</button>');
-  } else if (q.mode === 'products') {
-    var vpFilled = 0, vpK;
-    if (typeof ADMBW_DATA !== 'undefined' && ADMBW_DATA.vp) {
-      for (vpK in ADMBW_DATA.vp) if (ADMBW_DATA.vp.hasOwnProperty(vpK) && typeof VP_COUNTS !== 'undefined' && VP_COUNTS[vpK] && VP_COUNTS[vpK].els > 0) vpFilled++;
-    }
-    h.push('<b>Architekturprodukte im Modell:</b> <b>' + DIAGS.length + '</b> vorhandene Sichten/Diagramme · <b>' + vpFilled + '</b> befüllte ADMBw-Viewpoints · <b>' + data.els.length + '</b> Stakeholder-/Produkt-Elemente.');
-  } else if (data.els.length || data.rels.length || data.diags.length) {
-    h.push('<b>Sofort-Auswertung (ADMBw-konform):</b> <b>' + data.els.length + '</b> passende Elemente · <b>' + data.rels.length + '</b> relevante Beziehungen · <b>' + data.diags.length + '</b> zugeordnete Sichten gefunden.');
-  } else {
-    h.push('<b>Ergebnis:</b> Im geladenen Modell wurden noch keine Elemente der Stereotypen <code>' + esc((q.stereos || []).slice(0, 8).join(', ')) + '</code> oder Sichten mit Präfix <code>' + esc(q.vp) + '</code> gefunden.');
-  }
-  h.push('</div>');
+  /* Menschenlesbare Klartext-Antwort (deterministisch, 100 % lokal ohne KI) */
+  h.push('<div class="aq-human-card">' +
+    '<div class="aq-human-hdr">' +
+      '<b>💬 Kurzantwort im Klartext (aus den Modelldaten abgeleitet)</b>' +
+      '<span style="display:inline-flex;gap:5px;flex-wrap:wrap">' +
+        '<button type="button" class="btn-sm" onclick="copyLastAqAnswer()" title="Klartext-Antwort in die Zwischenablage kopieren">📋 Kopieren</button>' +
+        '<button type="button" class="btn-sm green" onclick="exportLastAqMarkdown()" title="Antwort als Markdown-Bericht speichern">⤓ Antwort (.md)</button>' +
+        (q.mode === 'compliance' ? '<button type="button" class="btn-sm" onclick="openQsModal()">⚡ Vollständige QS</button>' : '') +
+      '</span>' +
+    '</div>' +
+    '<div class="aq-human-text">' + human.html + '</div>' +
+    '<div class="dim" style="margin-top:8px;font-size:11.5px"><b>Stakeholder:</b> ' + esc(q.stakeholder || '—') + ' · <b>Zentraler Viewpoint:</b> ' + esc(q.vpLabel || q.vp) + (q.rel > 0 ? (' · <b>Relevanz:</b> <span class="aq-rel">' + new Array(q.rel + 1).join('★') + '</span>') : '') + '</div>' +
+  '</div>');
 
   h.push('<div class="vp-actions">');
   h.push('<span class="vswitch">Ansicht: ' +
-    '<button id="btn-mode-list" class="on" data-m="list" onclick="setVPMode(this.dataset.m)">☰ Auswertung</button>' +
+    '<button id="btn-mode-list" class="on" data-m="list" onclick="setVPMode(this.dataset.m)">☰ Belege &amp; Tabellen</button>' +
     '<button id="btn-mode-graph" data-m="graph" onclick="setVPMode(this.dataset.m)">◉ Im Graph visualisieren</button>' +
   '</span>');
-  h.push('<span class="vexport">' +
-    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Excel (.xlsx)</button>' +
-    '<button class="exp-png" onclick="exportCurrentPNG()">📸 PNG</button>' +
-    '<button onclick="exportElementsCSV()">⤓ CSV</button>' +
-    '<button onclick="exportPDF()">🖨 PDF</button>' +
+  h.push('<span class="vexport">' + (typeof compactExportMenuHtml === 'function' ? compactExportMenuHtml() :
+    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Excel</button><button class="exp-png" onclick="exportCurrentPNG()">📸 PNG</button>') +
   '</span></div>');
 
   h.push('<div id="vp-list">');

@@ -740,16 +740,53 @@ function clearExternalBpmnFile() {
   openBpmnView({ focus: '' });
 }
 
+function vpQuickStripHtml(activeCode) {
+  var quick = [
+    ['C1', '#C8D300', '#223000', '#8A9400'],
+    ['C3', '#C8D300', '#223000', '#8A9400'],
+    ['S1', '#CE8ABB', '#3B0A2E', '#9C5388'],
+    ['L2', '#66B2E4', '#082F49', '#2B7CB3'],
+    ['P2', '#EF7D00', '#2B1400', '#B55D00'],
+    ['R7', '#C8C8C8', '#1E293B', '#7F7F7F'],
+    ['A8', '#FFD618', '#2E2400', '#B89600']
+  ];
+  var h = ['<div class="vp-quick-strip"><span class="vqs-lbl">Sichten-Schnellwechsel:</span>' +
+    '<button type="button" class="btn-sm" onclick="showView(\'grid\')">📋 Alle 52 Sichten</button>'];
+  for (var i = 0; i < quick.length; i++) {
+    var q = quick[i];
+    h.push('<button type="button" class="btn-sm' + (activeCode === q[0] ? ' active-vp' : '') +
+      '" style="background:' + q[1] + ';color:' + q[2] + ';border-color:' + q[3] + ';font-weight:700;padding:3px 8px" onclick="openVP(\'' + q[0] + '\')">' + q[0] + '</button>');
+  }
+  h.push('<button type="button" class="btn-sm' + (activeCode === 'BPMN' ? ' active-vp' : '') +
+    '" style="background:#0EA5E9;color:#fff;border-color:#0284C7;font-weight:700;padding:3px 8px" onclick="openBpmnView()">BPMN</button></div>');
+  return h.join('');
+}
+
+function compactExportMenuHtml(opts) {
+  var o = opts || {};
+  var h = [];
+  if (o.png !== false) h.push('<button class="exp-png" onclick="' + (o.pngFn || 'exportCurrentPNG()') + '" title="Als hochauflösendes PNG exportieren">📸 PNG</button>');
+  if (o.xls !== false) h.push('<button class="exp-xls" onclick="' + (o.xlsFn || 'exportCurrentXLSX()') + '" title="Als Excel (.xlsx) exportieren">📊 Excel</button>');
+  h.push('<details class="exp-more"><summary class="btn-sm">⤓ Mehr ▾</summary><div class="exp-more-menu">' +
+    '<button class="btn-sm" onclick="exportElementsCSV();this.closest(\'details\').open=false">⤓ Elemente (CSV)</button>' +
+    (o.relsCsv !== false ? '<button class="btn-sm" onclick="exportRelsCSV();this.closest(\'details\').open=false">⤓ Beziehungen (CSV)</button>' : '') +
+    '<button class="btn-sm" onclick="exportPDF();this.closest(\'details\').open=false">🖨 Drucken / PDF</button>' +
+    '</div></details>');
+  return h.join('');
+}
+
 function openBpmnView(opts) {
   var o = opts || {};
   if (o.focus !== undefined) BPMN_STATE.focus = String(o.focus || '');
+  navPush({ kind: 'bpmn', args: [{ focus: BPMN_STATE.focus }], label: 'BPMN-Prozesse' });
   var model = buildBpmnModelJS(BPMN_STATE.focus);
   var h = [];
-  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'grid\')">✨ Virtuelle Sichten</a> &nbsp;▸&nbsp; <b>BPMN</b></div>');
+  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'sichten\')">🖼️ Sichten</a> &nbsp;▸&nbsp; <b>BPMN</b></div>');
+  h.push(vpQuickStripHtml('BPMN'));
   h.push('<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:6px 0 10px">');
   h.push('<div><h2 style="margin:0">🔄 BPMN 2.0 Swimlanes &amp; OperationalArchitecture-Mapping</h2><span class="dim" style="font-size:12px">Zeigt BPMN-/L4-Prozesse aus dem Modell oder externen .bpmn-Dateien und verknüpft einzelne Lanes direkt mit OperationalArchitecture / OperationalPerformer</span></div>');
   h.push('<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
-    '<input type="text" id="bpmn-focus" class="eh-q" style="width:170px;padding:4px 8px;font-size:12px" placeholder="Fokus (z. B. Raumschiff)" value="' + esc(BPMN_STATE.focus) + '" onkeydown="if(event.key===\'Enter\')openBpmnView({focus:this.value})">' +
+    '<input type="text" id="bpmn-focus" class="eh-q" style="width:170px;padding:4px 8px;font-size:12px" placeholder="Fokus (z. B. Kernprozess)" value="' + esc(BPMN_STATE.focus) + '" onkeydown="if(event.key===\'Enter\')openBpmnView({focus:this.value})">' +
     '<label class="btn-sm" style="cursor:pointer">📥 .bpmn laden<input type="file" id="bpmn-file-in" accept=".bpmn,.xml" style="display:none" onchange="loadExternalBpmnFile(this)"></label>' +
     (model.isExternal ? '<button type="button" class="btn-sm" onclick="clearExternalBpmnFile()">↩ Modell-Prozesse</button>' : '') +
     '<button type="button" class="btn-sm" onclick="openBpmnView({focus:BPMN_STATE.focus})">↺ Layout zurücksetzen</button>' +
@@ -783,7 +820,7 @@ function openBpmnView(opts) {
   h.push('<div class="dim" style="font-size:11.5px;margin-top:6px">Tipp: Prozessschritte per <b>Ziehen</b> frei verschieben zum Entzerren · <b>Klick</b> auf einen Schritt oder ein Lane-Badge öffnet den Steckbrief · <b>🎯 Impact</b> springt direkt in die Abhängigkeitsanalyse der gemappten Architektur.</div>');
 
   el('vpbox').innerHTML = h.join('');
-  showView('vp', 'grid');
+  showView('vp', 'sichten');
   initVirtualViewDrag(el('vv-svg-el'));
 }
 
@@ -1444,25 +1481,22 @@ function openVP(id, vvOpts) {
   CURVP = id;
   var vp = ADMBW_DATA.vp[id];
   if (!vp) return;
+  navPush({ kind: 'vp', args: [id, vvOpts || null], label: 'Sicht ' + id });
   EXPCTX = { fname: 'Viewpoint_' + id, kind: 'ADMBw-Viewpoint', label: 'Sicht ' + id + ' – ' + vp.n };
   PRINTCTX = 'Sicht ' + id + ' – ' + vp.n;
   G.mode = 'vp'; G.root = null; G.built = false;
   var st = VPSTAT[id] || { els: 0, rels: 0, diags: 0 };
   var d = ADMBW_DATA;
   var h = [];
-  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'grid\')">📐 ADMBw-Grid</a> &nbsp;▸&nbsp; <b>' + esc(id) + '</b></div>');
+  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'grid\')">🖼️ Sichten (ADMBw)</a> &nbsp;▸&nbsp; <b>' + esc(id) + '</b></div>');
+  h.push(vpQuickStripHtml(id));
   h.push('<h2>' + esc(id) + ' &ndash; ' + esc(vp.n) + '</h2>');
   h.push('<div class="kpis"><span><b>' + st.diags + '</b> Diagramme</span><span><b>' + st.els + '</b> Elemente</span><span><b>' + st.rels + '</b> Beziehungen</span></div>');
   if (vp.desc) h.push('<div class="purpose"><b>Zweck (ADMBw-Dokumentation):</b> ' + esc(vp.desc) + '</div>');
 
   h.push('<div class="vp-actions">');
   h.push('<span class="vswitch">Ansicht: <button id="btn-mode-list" class="on" onclick="setVPMode(\'list\')">☰ Virtuelle Sicht &amp; Details</button><button id="btn-mode-graph" onclick="setVPMode(\'graph\')">◉ Zusammenhänge (Graph)</button></span>');
-  h.push('<span class="vexport">' +
-    '<button class="exp-png" onclick="exportCurrentPNG()" title="Schaubild oder Graph dieser Sicht als PNG exportieren">📸 Als PNG exportieren</button>' +
-    '<button class="exp-xls" onclick="exportCurrentXLSX()" title="Elemente &amp; Beziehungen dieser Sicht als Excel (.xlsx) exportieren">📊 Als Excel (.xlsx) exportieren</button>' +
-    '<button onclick="exportElementsCSV()">⤓ Elemente (CSV)</button>' +
-    '<button onclick="exportRelsCSV()">⤓ Beziehungen (CSV)</button>' +
-    '<button onclick="exportPDF()">🖨 PDF</button></span>');
+  h.push('<span class="vexport">' + compactExportMenuHtml() + '</span>');
   h.push('</div>');
 
   h.push('<div class="vp-list" id="vp-list">');
@@ -1474,7 +1508,7 @@ function openVP(id, vvOpts) {
     '<div class="diagbox-hdr">' +
       '<div><span class="diagtitle">✨ Virtuelle Sicht ' + esc(id) + ' on-demand</span> <span class="diagsub">(aus Datenbasis generiert · ändert das Modell nicht)</span></div>' +
       '<div class="diagtools" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
-        '<input type="text" id="vp-vv-focus" class="eh-q" style="width:180px;padding:4px 7px;font-size:12px" placeholder="Fokus-Filter (z. B. MASC)" value="' + esc(vInitFocus) + '" oninput="refreshVirtualViewInVP(\'' + esc(id) + '\')">' +
+        '<input type="text" id="vp-vv-focus" class="eh-q" list="eam-st-list" style="width:180px;padding:4px 7px;font-size:12px" placeholder="Fokus-Filter …" value="' + esc(vInitFocus) + '" oninput="refreshVirtualViewInVP(\'' + esc(id) + '\')">' +
         '<label style="font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="vp-vv-orphans"' + vInitOrph + ' onchange="refreshVirtualViewInVP(\'' + esc(id) + '\')"> Waisen zeigen</label>' +
         '<button type="button" class="btn-sm" onclick="refreshVirtualViewInVP(\'' + esc(id) + '\')" title="Manuell verschobene Elemente wieder anordnen">↺ Layout zurücksetzen</button>' +
         '<button type="button" class="btn-sm pri" onclick="downloadVirtualViewSVG(\'' + esc(id) + '\')">⤓ SVG laden</button>' +
@@ -1567,7 +1601,7 @@ function openVP(id, vvOpts) {
   CURDATA = { els: els, rels: rels, diags: diags };
   VPMODE = 'list';
   el('vpbox').innerHTML = h.join('');
-  showView('vp');
+  showView('vp', 'sichten');
 
   refreshVirtualViewInVP(id);
   for (i = 0; i < diags.length; i++) renderDiagram(diags[i], el('diag-' + diags[i].id));
@@ -1579,6 +1613,212 @@ function openVP(id, vvOpts) {
    ================================================================ */
 var SEARCH_EXTRA = [];
 var SEARCH_MODE = 'or'; /* 'or' = zusätzlich ergänzen, 'and' = einschränken */
+var SEL_ITEMS = []; /* Persistente Auswahl-Chips: {kind:'el'|'term', id, label, st} */
+var SEL_BRIDGE = true; /* Verbindungspfade (bis 3 Hops) zwischen ausgewählten Elementen im Graph mit anzeigen */
+
+function selIndexOfEl(oid) {
+  oid = String(oid);
+  for (var i = 0; i < SEL_ITEMS.length; i++) if (SEL_ITEMS[i].kind === 'el' && SEL_ITEMS[i].id === oid) return i;
+  return -1;
+}
+function selHasEl(oid) { return selIndexOfEl(oid) >= 0; }
+function selIndexOfTerm(term) {
+  var tl = String(term || '').trim().toLowerCase();
+  for (var i = 0; i < SEL_ITEMS.length; i++) if (SEL_ITEMS[i].kind === 'term' && SEL_ITEMS[i].label.toLowerCase() === tl) return i;
+  return -1;
+}
+function selToggleElement(oid, silent) {
+  oid = String(oid);
+  var o = OBJS[oid];
+  if (!o) return;
+  var idx = selIndexOfEl(oid);
+  if (idx >= 0) {
+    SEL_ITEMS.splice(idx, 1);
+    if (!silent) toast('Aus Auswahl entfernt: ' + (o.name || oid));
+  } else {
+    SEL_ITEMS.push({ kind: 'el', id: oid, label: o.name || '(ohne Name)', st: o.st || '' });
+    if (!silent) toast('Zur Auswahl gemerkt (' + SEL_ITEMS.length + '): ' + (o.name || oid));
+  }
+  renderSelectionBar();
+  var box = el('gsres');
+  if (box && box.style.display === 'block') globalSearch();
+}
+function selAddTerm(term) {
+  var t = String(term || '').trim();
+  if (t.length < 2) return;
+  if (selIndexOfTerm(t) < 0) {
+    SEL_ITEMS.push({ kind: 'term', id: null, label: t, st: '' });
+  }
+  var inp = el('globalsearch');
+  if (inp) { inp.value = ''; inp.focus(); }
+  var box = el('gsres');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+  var clr = el('gsclear');
+  if (clr) clr.style.display = 'none';
+  renderSelectionBar();
+}
+function selRemove(idx) {
+  if (idx < 0 || idx >= SEL_ITEMS.length) return;
+  SEL_ITEMS.splice(idx, 1);
+  renderSelectionBar();
+  var box = el('gsres');
+  if (box && box.style.display === 'block') globalSearch();
+}
+function selClear() {
+  SEL_ITEMS = [];
+  renderSelectionBar();
+  var box = el('gsres');
+  if (box && box.style.display === 'block') globalSearch();
+}
+function selResolveElements() {
+  var seen = {}, els = [], pinnedIds = {}, i, k;
+  for (i = 0; i < SEL_ITEMS.length; i++) {
+    var it = SEL_ITEMS[i];
+    if (it.kind === 'el' && it.id && OBJS[it.id]) {
+      if (!seen[it.id]) { seen[it.id] = true; els.push(OBJS[it.id]); }
+      pinnedIds[it.id] = true;
+    } else if (it.kind === 'term') {
+      var tl = it.label.toLowerCase();
+      for (k in OBJS) {
+        if (!OBJS.hasOwnProperty(k)) continue;
+        var o = OBJS[k];
+        if (!o || o.type === 'Boundary' || /^proxyconn?ector$/i.test(o.st || '')) continue;
+        if ((o.name + ' ' + o.alias + ' ' + o.st + ' ' + o.pkg).toLowerCase().indexOf(tl) >= 0) {
+          if (!seen[o.id]) { seen[o.id] = true; els.push(o); }
+          pinnedIds[String(o.id)] = true;
+        }
+      }
+    }
+  }
+  return { els: els, pinnedIds: pinnedIds };
+}
+function renderSelectionBar() {
+  var bar = el('selbar');
+  if (!bar) return;
+  if (!SEL_ITEMS.length) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  var resolved = selResolveElements();
+  var elCount = resolved.els.length;
+  var h = [];
+  h.push('<span class="sel-lbl">📌 Auswahl (' + SEL_ITEMS.length + '):</span>');
+  h.push('<div class="sel-chips">');
+  for (var i = 0; i < SEL_ITEMS.length; i++) {
+    var it = SEL_ITEMS[i];
+    var dot = it.kind === 'el' ? stColor(it.st) : '#004471';
+    var clickAttr = it.kind === 'el' ? (' onclick="openElement(\'' + esc(it.id) + '\')" style="cursor:pointer" title="Steckbrief öffnen"') : ' title="Gepinnter Suchbegriff"';
+    h.push('<span class="sel-chip">' +
+      '<span class="sdot" style="background:' + dot + '"></span>' +
+      '<b' + clickAttr + '>' + esc(shortLabel(it.label, 28)) + '</b>' +
+      (it.st ? '<span class="sst">«' + esc(shortLabel(it.st, 16)) + '»</span>' : '<span class="sst">Begriff</span>') +
+      '<button type="button" onclick="selRemove(' + i + ')" title="Aus Auswahl entfernen">✕</button>' +
+    '</span>');
+  }
+  h.push('</div>');
+  h.push('<div class="sel-acts">' +
+    '<button type="button" class="btn-sm pri" onclick="openSelectionInGraph()" title="Genau diese ausgewählten Elemente gemeinsam im Graph darstellen">🕸️ Im Graph (' + elCount + ')</button>' +
+    '<button type="button" class="btn-sm" onclick="openSelectionInDeps()" title="Auswirkungen oder Verbindungspfad für diese Auswahl prüfen">🎯 Abhängigkeiten</button>' +
+    '<button type="button" class="btn-sm" onclick="selClear()" title="Auswahl leeren">✕ Leeren</button>' +
+  '</div>');
+  bar.innerHTML = h.join('');
+  bar.style.display = 'flex';
+}
+function toggleSelBridge(cb) {
+  SEL_BRIDGE = !!(cb && cb.checked);
+  openSelectionInGraph(SEL_BRIDGE);
+}
+function openSelectionInGraph(bridgeOverride) {
+  var useBridge = (bridgeOverride === undefined) ? SEL_BRIDGE : !!bridgeOverride;
+  SEL_BRIDGE = useBridge;
+  var resolved = selResolveElements();
+  if (!resolved.els.length) {
+    toast('Keine Elemente in der Auswahl — bitte erst Elemente oder Begriffe merken.');
+    return;
+  }
+  var box = el('gsres'); if (box) box.style.display = 'none';
+  var elMap = {}, els = [], i, j;
+  for (i = 0; i < resolved.els.length; i++) {
+    var o = resolved.els[i];
+    elMap[String(o.id)] = o;
+    els.push(o);
+  }
+  var bridgeCount = 0;
+  /* Bei 2..15 ausgewählten Elementen optional verbindende Zwischenknoten (bis 3 Hops) automatisch ergänzen */
+  if (useBridge && resolved.els.length >= 2 && resolved.els.length <= 15 && typeof buildAdjacency === 'function' && typeof findShortestPath === 'function') {
+    var adj = buildAdjacency();
+    for (i = 0; i < resolved.els.length; i++) {
+      for (j = i + 1; j < resolved.els.length; j++) {
+        var sp = findShortestPath(adj, String(resolved.els[i].id), String(resolved.els[j].id), false, 3);
+        if (sp && sp.steps && sp.steps.length) {
+          for (var s = 0; s < sp.steps.length; s++) {
+            var ids = [String(sp.steps[s].from), String(sp.steps[s].to)];
+            for (var k = 0; k < 2; k++) {
+              if (!elMap[ids[k]] && OBJS[ids[k]]) {
+                elMap[ids[k]] = OBJS[ids[k]];
+                els.push(OBJS[ids[k]]);
+                bridgeCount++;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  var rels = [];
+  for (i = 0; i < CONS.length; i++) {
+    var c = CONS[i];
+    if (elMap[String(c.a)] && elMap[String(c.b)]) rels.push(c);
+  }
+  var lbl = SEL_ITEMS.map(function (x) { return x.label; }).slice(0, 4).join(' + ') + (SEL_ITEMS.length > 4 ? ' …' : '');
+  CURDATA = { els: els, rels: rels, diags: [] };
+  EXPCTX = { fname: 'Auswahl_' + lbl, kind: 'Auswahl-Graph', label: 'Auswahl: ' + lbl };
+  PRINTCTX = 'Auswahl-Graph: ' + lbl;
+  G.mode = 'selection'; G.root = null; G.built = false;
+  G.selHighlight = resolved.pinnedIds;
+  navPush({ kind: 'selgraph', args: [useBridge], label: 'Auswahl-Graph (' + resolved.els.length + ')' });
+
+  var h = [];
+  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;▸&nbsp; <b>🕸️ Auswahl-Graph (' + resolved.els.length + ' ausgewählt' + (bridgeCount ? ' + ' + bridgeCount + ' Verbindungsknoten' : '') + ')</b></div>');
+  h.push('<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">' +
+    '<h2>🕸️ Auswahl im Graph: ' + esc(shortLabel(lbl, 70)) + '</h2>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
+      (resolved.els.length >= 2 && resolved.els.length <= 15
+        ? '<label class="btn-sm" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox"' + (useBridge ? ' checked' : '') + ' onchange="toggleSelBridge(this)"> 🔗 Verbindungspfade dazwischen (bis 3 Hops)</label>'
+        : '') +
+      '<button class="btn-sm" onclick="loadFullModelIntoGraph()">🌐 Gesamtmodell laden</button>' +
+    '</div></div>');
+  h.push('<div class="vp-graph" id="vp-graph" style="display:block"></div>');
+  el('vpbox').innerHTML = h.join('');
+  showView('vp', 'graphhub');
+  VPMODE = 'graph';
+  G.built = false;
+  initGraph(el('vp-graph'));
+  /* Bei reiner Auswahl auch unverbundene Zielknoten sichtbar lassen! */
+  if (G.f.only && (!rels.length || resolved.els.length <= 15)) {
+    G.f.only = false;
+    var cbOnly = el('gonly'); if (cbOnly) cbOnly.checked = false;
+    applyGraphFilters(true);
+  }
+}
+function openSelectionInDeps() {
+  var resolved = selResolveElements();
+  if (!resolved.els.length) {
+    toast('Bitte zuerst mindestens ein Element merken.');
+    return;
+  }
+  var box = el('gsres'); if (box) box.style.display = 'none';
+  if (resolved.els.length === 2 && typeof pathSetBothEndpoints === 'function') {
+    pathSetBothEndpoints(String(resolved.els[0].id), String(resolved.els[1].id));
+  } else if (typeof impSelectAndRun === 'function') {
+    showView('path');
+    if (typeof pathSwitchMode === 'function') pathSwitchMode('impact');
+    impSelectAndRun(String(resolved.els[0].id));
+  } else {
+    showView('path');
+  }
+}
 
 function matchesTerms(hay, terms, mode) {
   if (!terms || !terms.length) return true;
@@ -1743,9 +1983,13 @@ function globalSearch() {
   }
 
   var h = [], i;
+  var curInputVal = (inp.value || '').trim();
   h.push('<div class="gs-hdr">' +
     '<span>Treffer für „' + esc(qLbl) + '“: ' + res.diags.length + ' Sichten · ' + res.pkgs.length + ' Pakete · ' + res.els.length + ' Elemente</span>' +
-    '<button class="gs-btn" onclick="openSearchResultsView()">🔎 Alle als Sicht öffnen &amp; exportieren</button>' +
+    '<span style="display:inline-flex;gap:5px;flex-wrap:wrap">' +
+      (curInputVal.length >= 2 ? '<button class="gs-btn" onclick="event.stopPropagation();selAddTerm(el(\'globalsearch\').value)" title="Suchbegriff oben als Chip merken und weiteren Begriff tippen">📌 Begriff „' + esc(shortLabel(curInputVal, 18)) + '“ merken</button>' : '') +
+      '<button class="gs-btn" onclick="openSearchResultsView()">🔎 Alle als Sicht öffnen</button>' +
+    '</span>' +
   '</div>');
 
   /* 1. Sichten / Diagramme */
@@ -1777,11 +2021,13 @@ function globalSearch() {
   for (i = 0; i < res.els.length && i < maxE; i++) {
     var o = res.els[i];
     var n = CONNCOUNT[o.id] || 0;
+    var isPin = selHasEl(o.id);
     h.push('<div class="gsrow">' +
       '<span class="gs-kind k-el">📦 Element</span>' +
       '<span class="gs-name" onclick="openElement(\'' + o.id + '\')"><b>' + esc(o.name || '(ohne Name)') + '</b> <code>' + esc(o.st) + '</code><span class="gs-meta">' + esc(shortLabel(o.pkg || '', 42)) + '</span></span>' +
       '<span class="gs-conn">' + n + ' Verb.</span>' +
-      '<button class="gs-btn" onclick="event.stopPropagation();openElement(\'' + o.id + '\', \'graph\')">◉ Umfeld-Graph</button>' +
+      '<button class="gs-btn' + (isPin ? ' pinned' : '') + '" onclick="event.stopPropagation();selToggleElement(\'' + o.id + '\')" title="Element oben in der Auswahl merken (bleibt für Graph &amp; Abhängigkeiten erhalten)">' + (isPin ? '✓ Gemerkt' : '＋ Merken') + '</button>' +
+      '<button class="gs-btn" onclick="event.stopPropagation();openElement(\'' + o.id + '\', \'graph\')">◉ Umfeld</button>' +
     '</div>');
   }
 
@@ -1801,11 +2047,16 @@ function globalSearchKey(e) {
 /* Öffnet alle Suchergebnisse als vollwertige, im Graphen visualisierbare & als Excel/PNG exportierbare Sicht! */
 function openSearchResultsView() {
   var terms = getGlobalSearchTerms();
+  if (!terms.length && SEL_ITEMS.length) {
+    openSelectionInGraph();
+    return;
+  }
   if (!terms.length) {
-    alert('Bitte geben Sie zuerst einen Suchbegriff in das Suchfeld ein.');
+    toast('Bitte zuerst einen Suchbegriff eingeben oder Elemente merken.');
     return;
   }
   var q = terms.join(SEARCH_MODE === 'and' ? ' UND ' : ' + ');
+  navPush({ kind: 'search', args: [terms.slice(0), SEARCH_MODE], label: 'Suche: ' + shortLabel(q, 24) });
   var box = el('gsres'); if (box) box.style.display = 'none';
   var res = collectSearchHits(terms, SEARCH_MODE);
   var elSet = {}, i;
@@ -1945,6 +2196,7 @@ function openElement(oid, mode, focusModel) {
   oid = String(oid);
   var o = OBJS[oid];
   if (!o) return;
+  navPush({ kind: 'elem', args: [oid, mode || 'list', focusModel || null], label: shortLabel(o.name || 'Element', 26) });
   ELEMFOCUS = focusModel ? Number(focusModel) : null;
   var d = el('gsres'); if (d) d.style.display = 'none';
   var i, c, other;
@@ -1983,23 +2235,19 @@ function openElement(oid, mode, focusModel) {
     '<button id="btn-mode-list" class="' + (mode === 'graph' ? '' : 'on') + '" onclick="setVPMode(\'list\')">☰ Steckbrief &amp; Verwendung</button>' +
     '<button id="btn-mode-graph" class="' + (mode === 'graph' ? 'on' : '') + '" onclick="setVPMode(\'graph\')">◉ Umfeld im Graph visualisieren</button>' +
   '</span>');
-  h.push('<span class="vswitch" style="margin-left:6px">🔗 Pfadanalyse: ' +
-    '<button onclick="pathSetEndpoint(\'start\',\'' + oid + '\')" title="Dieses Element als Start der Verbindungsanalyse setzen">als Start setzen</button>' +
-    '<button onclick="pathSetEndpoint(\'end\',\'' + oid + '\')" title="Dieses Element als Ziel der Verbindungsanalyse setzen">als Ziel setzen</button>' +
+  h.push('<span class="vswitch" style="margin-left:6px">' +
+    '<button onclick="selToggleElement(\'' + oid + '\')" title="Dieses Element oben in der Auswahl merken">' + (selHasEl(oid) ? '✓ Gemerkt' : '📌 Merken') + '</button>' +
+    '<button onclick="pathSetEndpoint(\'start\',\'' + oid + '\')" title="Dieses Element als Start der Verbindungsanalyse setzen">🔗 Start</button>' +
+    '<button onclick="pathSetEndpoint(\'end\',\'' + oid + '\')" title="Dieses Element als Ziel der Verbindungsanalyse setzen">🔗 Ziel</button>' +
+    '<button onclick="showView(\'path\');if(typeof pathSwitchMode===\'function\')pathSwitchMode(\'impact\');if(typeof impSelectAndRun===\'function\')impSelectAndRun(\'' + oid + '\')" title="Auswirkungsanalyse (Upstream/Downstream) für dieses Element">🎯 Impact</button>' +
   '</span>');
   var veditBtns = (o.type === 'Package')
     ? '<button onclick="EDIT.pkgEdit(EDIT.pkgIdForObject(\'' + oid + '\'))">✏️ Paket bearbeiten</button>'
-    : '<button onclick="EDIT.elEdit(\'' + oid + '\')">✏️ Element bearbeiten</button>' +
+    : '<button onclick="EDIT.elEdit(\'' + oid + '\')">✏️ Bearbeiten</button>' +
       '<button onclick="EDIT.connNew(\'' + oid + '\')">＋ Beziehung</button>' +
       '<button class="delbtn" onclick="EDIT.elDel(\'' + oid + '\')">🗑 Löschen</button>';
-  h.push('<span class="vedit">✏️ ' + veditBtns + '</span>');
-  h.push('<span class="vexport">' +
-    '<button class="exp-xls" onclick="exportCurrentXLSX()">📊 Umfeld als Excel (.xlsx)</button>' +
-    '<button class="exp-png" onclick="exportCurrentPNG()">📸 Graph als PNG</button>' +
-    '<button onclick="exportElementsCSV()">⤓ Elemente (CSV)</button>' +
-    '<button onclick="exportRelsCSV()">⤓ Beziehungen (CSV)</button>' +
-    '<button onclick="exportPDF()">🖨 PDF</button>' +
-  '</span>');
+  h.push('<span class="vedit">' + veditBtns + '</span>');
+  h.push('<span class="vexport">' + compactExportMenuHtml() + '</span>');
   h.push('</div>');
 
   h.push('<div class="vp-list" id="vp-list">');
@@ -2397,8 +2645,14 @@ function renderDiagram(diag, host) {
    (Manuelle Knotenzahl + Schieberegler step=1 + 3 Layouts + PNG/Excel)
    ================================================================ */
 function openGlobalGraph() {
+  /* Sind Elemente in der oberen Auswahl gemerkt und der Nutzer klickt auf Graph? Direkt diese Auswahl zeigen! */
+  if (SEL_ITEMS.length && G.mode !== 'all') {
+    openSelectionInGraph();
+    return;
+  }
   /* Wenn noch keine spezifische Sicht geladen oder der Nutzer auf den Graph-Reiter klickt:
      Aktuelle Auswahl (oder das gesamte Modell) im großen Graph-Modus öffnen */
+  G.selHighlight = null;
   if (!CURDATA || !CURDATA.els || !CURDATA.els.length) {
     var allEls = [];
     for (var oid in OBJS) {
@@ -2412,14 +2666,13 @@ function openGlobalGraph() {
     PRINTCTX = 'Gesamtarchitektur-Graph: ' + MODELLNAME;
     G.mode = 'all'; G.root = null; G.built = false;
   }
+  navPush({ kind: 'graph', args: [], label: 'Graph' });
   var h = [];
-  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'diags\')">🖼️ Sichten</a> &nbsp;▸&nbsp; <b>🕸️ Interaktiver Architektur-Graph</b></div>');
+  h.push('<div class="crumb"><a href="javascript:showView(\'explorer\')">🧭 Erkunden</a> &nbsp;·&nbsp; <a href="javascript:showView(\'sichten\')">🖼️ Sichten</a> &nbsp;▸&nbsp; <b>🕸️ Interaktiver Architektur-Graph</b></div>');
   h.push('<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">' +
     '<h2>🕸️ Architektur-Graph: ' + esc((EXPCTX && EXPCTX.label) || MODELLNAME) + '</h2>' +
     '<div>' +
-      '<button class="btn-sm" onclick="loadFullModelIntoGraph()">🌐 Gesamtes Modell in den Graph laden (' + Object.keys(OBJS).length + ' Elemente)</button> ' +
-      '<button class="btn-sm amber" onclick="exportGraphPNG()">📸 Graph als PNG</button> ' +
-      '<button class="btn-sm green" onclick="exportGraphXLSX()">📊 Graph als Excel (.xlsx)</button>' +
+      '<button class="btn-sm" onclick="loadFullModelIntoGraph()">🌐 Gesamtes Modell in den Graph laden (' + Object.keys(OBJS).length + ' Elemente)</button>' +
     '</div></div>');
   h.push('<div class="vp-graph" id="vp-graph" style="display:block"></div>');
   el('vpbox').innerHTML = h.join('');
@@ -2440,7 +2693,7 @@ function loadFullModelIntoGraph() {
   CURDATA = { els: allEls, rels: CONS.slice(0), diags: DIAGS };
   EXPCTX = { fname: 'Gesamtmodell_Graph', kind: 'Gesamtmodell', label: 'Gesamtarchitektur: ' + MODELLNAME };
   PRINTCTX = 'Gesamtarchitektur-Graph: ' + MODELLNAME;
-  G.mode = 'all'; G.root = null; G.built = false;
+  G.mode = 'all'; G.root = null; G.built = false; G.selHighlight = null;
   openGlobalGraph();
 }
 
@@ -3132,20 +3385,30 @@ function applyViewBox(svg) {
   if (!svg || !G.vb) return;
   svg.setAttribute('viewBox', G.vb.x.toFixed(1) + ' ' + G.vb.y.toFixed(1) + ' ' + G.vb.w.toFixed(1) + ' ' + G.vb.h.toFixed(1));
 }
-function graphFit() {
-  var nodes = G.viewNodes;
-  if (!nodes.length) { G.vb = { x: -100, y: -100, w: 200, h: 200 }; return; }
+function computeGraphViewBox(nodes) {
+  if (!nodes || !nodes.length) return { x: -420, y: -280, w: 840, h: 560 };
   var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (var i = 0; i < nodes.length; i++) {
     var n = nodes[i];
     if (n.x < minX) minX = n.x; if (n.x > maxX) maxX = n.x;
     if (n.y < minY) minY = n.y; if (n.y > maxY) maxY = n.y;
   }
-  var pad = 85;
-  var w = maxX - minX + 2 * pad, h = maxY - minY + 2 * pad;
-  if (w < 240) w = 240;
-  if (h < 180) h = 180;
-  G.vb = { x: minX - pad, y: minY - pad, w: w, h: h };
+  var host = el('gcanvas');
+  var cw = (host && host.clientWidth > 200) ? host.clientWidth : 960;
+  var ch = (host && host.clientHeight > 200) ? host.clientHeight : 620;
+  var pad = 95;
+  var rawW = (maxX - minX) + 2 * pad;
+  var rawH = (maxY - minY) + 2 * pad;
+  /* Verhindert Riesen-Zoom bei 1-6 Knoten (Schrift bleibt bei ~11-13 px statt 40 px!) */
+  var minW = Math.max(cw * 0.85, 760);
+  var minH = Math.max(ch * 0.85, 500);
+  var w = Math.max(rawW, minW);
+  var h = Math.max(rawH, minH);
+  var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  return { x: cx - w / 2, y: cy - h / 2, w: w, h: h };
+}
+function graphFit() {
+  G.vb = computeGraphViewBox(G.viewNodes);
 }
 function graphResetView() {
   graphFit();
@@ -3179,15 +3442,7 @@ function drawGraph(final) {
   var showAll = (G.lblMode === 'all') || (G.lblMode === 'auto' && nodes.length <= 65);
   var degMin = G.lblMode === 'hubs' ? 4 : (nodes.length > 140 ? 5 : (nodes.length > 75 ? 3 : 2));
   var parts = [];
-  var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (i = 0; i < nodes.length; i++) {
-    var n = nodes[i];
-    if (n.x < minX) minX = n.x; if (n.x > maxX) maxX = n.x;
-    if (n.y < minY) minY = n.y; if (n.y > maxY) maxY = n.y;
-  }
-  var pad = 85;
-  var bx = minX - pad, by = minY - pad, bw = (maxX - minX) + 2 * pad, bh = (maxY - minY) + 2 * pad;
-  if (!G.vb || G._autoFit) { G.vb = { x: bx, y: by, w: Math.max(bw, 240), h: Math.max(bh, 180) }; G._autoFit = false; }
+  if (!G.vb || G._autoFit) { G.vb = computeGraphViewBox(nodes); G._autoFit = false; }
 
   parts.push('<svg id="gsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" viewBox="' + G.vb.x.toFixed(1) + ' ' + G.vb.y.toFixed(1) + ' ' + G.vb.w.toFixed(1) + ' ' + G.vb.h.toFixed(1) + '">');
   parts.push('<defs>' +
@@ -3212,7 +3467,7 @@ function drawGraph(final) {
     var degVal = nd.vdeg != null ? nd.vdeg : nd.deg;
     var r = 9 + Math.min(11, Math.sqrt(degVal) * 2.5);
     var dim = G.fset && !G.fset[nd.id];
-    var sel = G.focus === nd.id;
+    var sel = G.focus === nd.id || !!(G.selHighlight && G.selHighlight[nd.id]);
     var col = stColor(nd.st), fl = stFill(nd.st);
     var showLbl = showAll || degVal >= degMin || sel || (G.fset && G.fset[nd.id]);
     var lbl = showLbl ? shortLabel(nd.name || '(ohne Name)', 28) : '';
@@ -3524,10 +3779,11 @@ function renderGraphInfo() {
   h.push('<div class="gi-head">' +
     '<span><span class="gi-dot" style="background:' + stColor(node.st) + '"></span><b>' + esc(node.name) + '</b> <code>' + esc(node.st) + '</code></span>' +
     '<span>' +
-      '<button class="btn-sm pri" onclick="openElement(\'' + node.id + '\')">📋 Vollständigen Steckbrief öffnen</button> ' +
-      '<button class="btn-sm" onclick="openElement(\'' + node.id + '\', \'graph\')">🎯 Als Umfeld-Zentrum öffnen</button> ' +
-      '<button class="btn-sm" onclick="pathSetEndpoint(\'start\',\'' + node.id + '\')" title="Als Start der Verbindungsanalyse setzen">🔗 Als Start</button> ' +
-      '<button class="btn-sm" onclick="pathSetEndpoint(\'end\',\'' + node.id + '\')" title="Als Ziel der Verbindungsanalyse setzen">🔗 Als Ziel</button>' +
+      '<button class="btn-sm pri" onclick="openElement(\'' + node.id + '\')">📋 Steckbrief</button> ' +
+      '<button class="btn-sm" onclick="selToggleElement(\'' + node.id + '\')">' + (selHasEl(node.id) ? '✓ Gemerkt' : '📌 Merken') + '</button> ' +
+      '<button class="btn-sm" onclick="openElement(\'' + node.id + '\', \'graph\')">🎯 Umfeld</button> ' +
+      '<button class="btn-sm" onclick="pathSetEndpoint(\'start\',\'' + node.id + '\')" title="Als Start der Verbindungsanalyse setzen">🔗 Start</button> ' +
+      '<button class="btn-sm" onclick="pathSetEndpoint(\'end\',\'' + node.id + '\')" title="Als Ziel der Verbindungsanalyse setzen">🔗 Ziel</button>' +
     '</span>' +
   '</div>');
   h.push('<div class="gi-meta">' + (node.alias ? 'Alias: <b>' + esc(node.alias) + '</b> · ' : '') + '📁 Paket: ' + esc(node.pkg || '—') + ' · Vernetzung in dieser Sicht: <b>' + nb.length + '</b> Beziehungen</div>');
@@ -3549,21 +3805,142 @@ function renderGraphInfo() {
   box.style.display = 'block';
 }
 
+/* ---------- Navigationshistorie (Zurück / Vor ohne Neuladen) ---------- */
+var NAV_HIST = [];
+var NAV_IDX = -1;
+var NAV_SUPPRESS = false;
+var SICHTEN_SUB = 'diags';
+
+function navKeyOf(entry) {
+  try { return entry.kind + ':' + JSON.stringify(entry.args || []); } catch (e) { return entry.kind; }
+}
+function navPush(entry) {
+  if (NAV_SUPPRESS || !entry) return;
+  if (NAV_IDX >= 0 && NAV_HIST[NAV_IDX] && navKeyOf(NAV_HIST[NAV_IDX]) === navKeyOf(entry)) return;
+  if (NAV_IDX < NAV_HIST.length - 1) NAV_HIST = NAV_HIST.slice(0, NAV_IDX + 1);
+  NAV_HIST.push(entry);
+  if (NAV_HIST.length > 40) NAV_HIST.shift();
+  NAV_IDX = NAV_HIST.length - 1;
+  navUpdateButtons();
+  try {
+    if (window.history && history.pushState) history.pushState({ eamNavIdx: NAV_IDX }, '');
+  } catch (e) { }
+}
+function navUpdateButtons() {
+  var bBack = el('nav-back-btn'), bFwd = el('nav-fwd-btn');
+  if (bBack) {
+    bBack.disabled = NAV_IDX <= 0;
+    bBack.title = (NAV_IDX > 0 && NAV_HIST[NAV_IDX - 1])
+      ? ('Zurück zu: ' + NAV_HIST[NAV_IDX - 1].label + ' (Alt + ←)')
+      : 'Zurück zur vorherigen Ansicht (Alt + ←)';
+  }
+  if (bFwd) {
+    bFwd.disabled = NAV_IDX < 0 || NAV_IDX >= NAV_HIST.length - 1;
+    bFwd.title = (NAV_IDX >= 0 && NAV_IDX < NAV_HIST.length - 1 && NAV_HIST[NAV_IDX + 1])
+      ? ('Vorwärts zu: ' + NAV_HIST[NAV_IDX + 1].label + ' (Alt + →)')
+      : 'Vorwärts (Alt + →)';
+  }
+}
+function navReplay(entry) {
+  if (!entry) return;
+  NAV_SUPPRESS = true;
+  try {
+    var a = entry.args || [];
+    if (entry.kind === 'view') showView(a[0], a[1]);
+    else if (entry.kind === 'sichten') { showView('sichten'); switchSichtenSubtab(a[0] || 'diags', true); }
+    else if (entry.kind === 'pkg') openPackage(a[0]);
+    else if (entry.kind === 'vp') openVP(a[0], a[1]);
+    else if (entry.kind === 'diag') openDiagramView(a[0], a[1]);
+    else if (entry.kind === 'bpmn') openBpmnView(a[0]);
+    else if (entry.kind === 'elem') openElement(a[0], a[1], a[2]);
+    else if (entry.kind === 'aq') runAnalysisQuestion(a[0]);
+    else if (entry.kind === 'selgraph') openSelectionInGraph(a[0]);
+    else if (entry.kind === 'graph') openGlobalGraph();
+    else if (entry.kind === 'search') {
+      if (el('globalsearch') && a[0] && a[0].length) {
+        el('globalsearch').value = a[0][0] || '';
+        SEARCH_EXTRA = a[0].slice(1);
+        SEARCH_MODE = a[1] || 'or';
+        renderGlobalSearchExtra();
+        openSearchResultsView();
+      } else { showView('explorer'); }
+    }
+  } finally {
+    NAV_SUPPRESS = false;
+    navUpdateButtons();
+  }
+}
+function navBack() {
+  if (NAV_IDX <= 0) return;
+  NAV_IDX--;
+  navReplay(NAV_HIST[NAV_IDX]);
+}
+function navForward() {
+  if (NAV_IDX < 0 || NAV_IDX >= NAV_HIST.length - 1) return;
+  NAV_IDX++;
+  navReplay(NAV_HIST[NAV_IDX]);
+}
+if (!window._eamNavBound) {
+  window._eamNavBound = true;
+  window.addEventListener('keydown', function (ev) {
+    if (ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      if (ev.key === 'ArrowLeft') { ev.preventDefault(); navBack(); }
+      else if (ev.key === 'ArrowRight') { ev.preventDefault(); navForward(); }
+    }
+  });
+  window.addEventListener('popstate', function (ev) {
+    if (ev.state && typeof ev.state.eamNavIdx === 'number' && NAV_HIST[ev.state.eamNavIdx]) {
+      NAV_IDX = ev.state.eamNavIdx;
+      navReplay(NAV_HIST[NAV_IDX]);
+    }
+  });
+}
+
+/* ---------- Vereinter Sichten-Tab: Unter-Reiter umschalten ---------- */
+function switchSichtenSubtab(sub, silentNav) {
+  sub = (sub === 'virtual' || sub === 'grid') ? 'virtual' : (sub === 'bpmn' ? 'bpmn' : 'diags');
+  SICHTEN_SUB = sub;
+  if (sub === 'bpmn') {
+    var btabs = ['diags', 'virtual', 'bpmn'];
+    for (var bi = 0; bi < btabs.length; bi++) {
+      var bEl = el('stab-' + btabs[bi]);
+      if (bEl) bEl.className = 'stab' + (btabs[bi] === 'bpmn' ? ' on' : '');
+    }
+    openBpmnView();
+    return;
+  }
+  var pDiags = el('view-diags'), pGrid = el('grid'), pBpmn = el('view-bpmn-inline');
+  if (pDiags) pDiags.style.display = (sub === 'diags') ? 'block' : 'none';
+  if (pGrid) pGrid.style.display = (sub === 'virtual') ? 'block' : 'none';
+  if (pBpmn) pBpmn.style.display = 'none';
+  var tabs = ['diags', 'virtual', 'bpmn'];
+  for (var i = 0; i < tabs.length; i++) {
+    var sb = el('stab-' + tabs[i]);
+    if (sb) sb.className = 'stab' + (tabs[i] === sub ? ' on' : '');
+  }
+  if (!silentNav) {
+    navPush({ kind: 'sichten', args: [sub], label: sub === 'virtual' ? 'Virtuelle Sichten' : 'Modell-Sichten' });
+  }
+}
+
 /* ---------- Hauptansicht wechseln ---------- */
 function showView(v, activeTabOverride) {
+  /* Rückwärtskompatibilität: 'diags' und 'grid' öffnen den vereinten Tab 'sichten' */
+  var targetSub = null;
+  if (v === 'diags') { v = 'sichten'; targetSub = 'diags'; }
+  else if (v === 'grid') { v = 'sichten'; targetSub = 'virtual'; }
+  else if (v === 'sichten' && !targetSub) { targetSub = SICHTEN_SUB || (DIAGS.length ? 'diags' : 'virtual'); }
+
   CURVIEW = v;
   if (v === 'vp' && el('pkgmain')) {
     var oldG = el('pkgmain').querySelector('#vp-graph');
     if (oldG) { oldG.innerHTML = ''; oldG.removeAttribute('id'); }
     var oldL = el('pkgmain').querySelector('#vp-list');
     if (oldL) { oldL.removeAttribute('id'); }
-  } else if (v === 'explorer' && el('vpbox')) {
-    el('vpbox').innerHTML = '';
   }
   var views = {
     explorer: el('view-explorer'),
-    diags: el('view-diags'),
-    grid: el('grid'),
+    sichten: el('view-sichten'),
     path: el('view-path'),
     vp: el('vp'),
     edit: el('view-edit')
@@ -3574,13 +3951,21 @@ function showView(v, activeTabOverride) {
     }
   }
   var tabKey = activeTabOverride || (v === 'vp' ? '' : v);
-  var tabs = ['explorer', 'diags', 'graphhub', 'path', 'grid', 'edit'];
+  if (tabKey === 'diags' || tabKey === 'grid') tabKey = 'sichten';
+  var tabs = ['explorer', 'sichten', 'graphhub', 'path', 'edit'];
   for (var i = 0; i < tabs.length; i++) {
     var tb = el('tab-' + tabs[i]);
     if (tb) tb.className = 'mtab' + (tabs[i] === tabKey ? ' on' : '');
   }
+  if (v === 'sichten' && targetSub) {
+    switchSichtenSubtab(targetSub, true);
+  }
+  if (v !== 'vp') {
+    var labels = { explorer: 'Erkunden', sichten: (targetSub === 'virtual' ? 'Virtuelle Sichten' : 'Sichten'), path: 'Abhängigkeiten', edit: 'Bearbeiten' };
+    navPush({ kind: (v === 'sichten' ? 'sichten' : 'view'), args: (v === 'sichten' ? [targetSub] : [v]), label: labels[v] || v });
+  }
+  if (v === 'path' && typeof pathOnTabVisible === 'function') { try { pathOnTabVisible(); } catch (e0) { } }
   if (v === 'edit' && window.EDIT && EDIT.hubRender) { try { EDIT.hubRender(); } catch (e) { } }
-  if (v === 'qa' && window.QA && QA.render) { try { QA.render(); } catch (e2) { } }
   updatePrintMeta();
 }
 
