@@ -144,12 +144,19 @@ with open(os.path.join(DIST, "index.html"), "w", encoding="utf-8", newline="\n")
             '<p>Weiterleitung … <a href="' + NAME + '.html">EAM Suite öffnen</a></p>'
             '</body></html>')
 
-# 2. ASPX bauen: Inhalt identisch, beginnt DIREKT mit <!DOCTYPE html>, UTF-8 mit BOM
-assert full_html.startswith('<!DOCTYPE html>')
-assert full_html.lstrip('\ufeff').startswith('<!DOCTYPE html>'), "ASPY muss mit <!DOCTYPE html> beginnen!"
+# 2. ASPX bauen (SharePoint-Fassung "Model-Viewer"): beginnt DIREKT mit <!DOCTYPE html>, UTF-8 mit BOM
+aspx_html = (
+    full_html
+    .replace("<title>EAM Suite ", "<title>Model-Viewer ", 1)
+    .replace("<h1>🤝 EAM Suite ", "<h1>🤝 Model-Viewer ", 1)
+    .replace(f"<b>EAM Suite v{_family_version}</b>", f"<b>Model-Viewer v{_family_version}</b>", 1)
+)
+assert aspx_html.startswith('<!DOCTYPE html>')
+assert aspx_html.lstrip('\ufeff').startswith('<!DOCTYPE html>'), "ASPY muss mit <!DOCTYPE html> beginnen!"
+assert "<%" not in aspx_html, "Fehler: '<%' im ASPX-Inhalt gefunden!"
 target_aspx = os.path.join(DIST, NAME + ".aspx")
 with open(target_aspx, "wb") as f:
-    f.write(b"\xef\xbb\xbf" + full_html.encode("utf-8"))
+    f.write(b"\xef\xbb\xbf" + aspx_html.encode("utf-8"))
 
 print("Build erfolgreich!")
 print("  HTML:", target_html, os.path.getsize(target_html), "bytes")

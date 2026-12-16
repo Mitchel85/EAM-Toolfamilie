@@ -65,7 +65,7 @@ def test_wichtigste_auslieferungen_existieren() -> None:
         "apps/html-suite/dist/EAM-AI-Suite.html",
         "apps/html-suite/dist/EAM-AI-Suite.aspx",
         "apps/html-editor/dist/EAM-Suite.html",
-        "apps/html-editor/dist/EAM-Suite.aspx",
+        "apps/html-editor/dist/Model-Viewer.aspx",
         "apps/html-sichten-archiv/dist/Sichten-Archiv.html",
         "apps/html-sichten-archiv/dist/Sichten-Archiv.aspx",
         "apps/admbw-extractor/html/dist/ADMBw-Extraktor.html",

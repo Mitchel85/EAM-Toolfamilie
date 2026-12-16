@@ -73,10 +73,10 @@ AUSLIEFERUNGEN = [
         "Bewusst einfache, 100 % KI-freie Browser-Suite: Modelle laden, mit iterativer Mehrfach-Suche & 33 ADMBw-Analysefragen erkunden, ungenutzte StEKa-Elemente automatisch ausblenden, virtuelle ADMBw-Sichten & BPMN-2.0-Swimlanes (mit Drag & Drop) anzeigen, Abhängigkeiten nachweisen, gegen ADMBw 2026.11 prüfen, verschmelzen, vergleichen, bearbeiten und als neue `.qea` speichern.",
     ),
     (
-        "apps/html-editor/dist/EAM-Suite.aspx",
-        "EAM-Suite.aspx",
-        "EAM Suite — SharePoint-Fassung",
-        "Dieselbe KI-freie EAM Suite als ASPX mit UTF-8-BOM für SharePoint/IIS.",
+        "apps/html-editor/dist/Model-Viewer.aspx",
+        "Model-Viewer.aspx",
+        "Model-Viewer — SharePoint-Fassung der EAM Suite",
+        "SharePoint-/IIS-Fassung der KI-freien EAM Suite als Model-Viewer (UTF-8 mit BOM, ohne <% … %>).",
     ),
     (
         "apps/html-editor/dist/EAM-Suite-en.html",
@@ -182,7 +182,7 @@ APP_ZIPS: tuple[AppBuendel, ...] = (
         "text": "Modelle laden (`.qea`, `.xmi`, `.json`), analysieren, verschmelzen, bearbeiten und zurückschreiben — ohne KI, vollständig im Browser.",
         "dateien": (
             ("EAM-Suite.html", "apps/html-editor/dist/EAM-Suite.html", "Hauptfassung: im Browser öffnen"),
-            ("EAM-Suite.aspx", "apps/html-editor/dist/EAM-Suite.aspx", "SharePoint-/IIS-Fassung mit BOM"),
+            ("Model-Viewer.aspx", "apps/html-editor/dist/Model-Viewer.aspx", "SharePoint-/IIS-Fassung (Model-Viewer, UTF-8 mit BOM)"),
             ("EAM-Suite-en.html", "apps/html-editor/dist/EAM-Suite-en.html", "Englische Oberfläche"),
         ),
         "start": ("EAM-Suite.html im Browser öffnen", "Modell(e) laden", "Prüfen, bearbeiten, als neue Datei speichern"),
@@ -593,7 +593,7 @@ ${cards}
       <div class="alt-bar">
         <span><strong>SharePoint / IIS (.aspx):</strong>
           <a href="https://github.com/Mitchel85/EAM-Toolfamilie/releases/latest/download/EAM-AI-Suite.aspx">EAM-AI-Suite.aspx</a> &middot;
-          <a href="https://github.com/Mitchel85/EAM-Toolfamilie/releases/latest/download/EAM-Suite.aspx">EAM-Suite.aspx</a> &middot;
+          <a href="https://github.com/Mitchel85/EAM-Toolfamilie/releases/latest/download/Model-Viewer.aspx">Model-Viewer.aspx</a> &middot;
           <a href="https://github.com/Mitchel85/EAM-Toolfamilie/releases/latest/download/BPMN-Studio.aspx">BPMN-Studio.aspx</a> &middot;
           <a href="https://github.com/Mitchel85/EAM-Toolfamilie/releases/latest/download/Sichten-Archiv.aspx">Sichten-Archiv.aspx</a>
         </span>

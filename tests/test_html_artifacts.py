@@ -156,7 +156,19 @@ def test_aspx_hat_bom_und_gleichen_inhalt(gebaut: dict[str, dict]) -> None:
     for app, dateien in gebaut.items():
         roh = dateien["aspx"].read_bytes()
         assert roh[:3] == b"\xef\xbb\xbf", app
-        assert roh[3:] == dateien["html"].read_bytes(), app
+        assert b"<%" not in roh, app
+        aspx_brand = dateien["manifest"].get("aspxBrand")
+        if aspx_brand:
+            aspx_text = roh[3:].decode("utf-8")
+            html_text = dateien["html"].read_text(encoding="utf-8")
+            assert f"<title>{aspx_brand} " in aspx_text, app
+            assert f"<h1>🤝 {aspx_brand} " in aspx_text, app
+            assert f"<b>{aspx_brand} v" in aspx_text, app
+            assert re.findall(r"<script[^>]*>.*?</script>", aspx_text, flags=re.S) == re.findall(
+                r"<script[^>]*>.*?</script>", html_text, flags=re.S
+            ), f"{app}: ASPX-Skripte weichen von HTML ab"
+        else:
+            assert roh[3:] == dateien["html"].read_bytes(), app
 
 
 def test_keine_externen_ressourcen(gebaut: dict[str, dict]) -> None:

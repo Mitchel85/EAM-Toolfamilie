@@ -124,7 +124,7 @@ Eine Zelle ist ein Ordner mit `package.json`. `dependencies` sind Laufzeit-,
 | `EAM-AI-Suite.html` | `apps/html-suite/dist/EAM-AI-Suite.html` |
 | `EAM-AI-Suite.aspx` | `apps/html-suite/dist/EAM-AI-Suite.aspx` |
 | `EAM-Suite.html` | `apps/html-editor/dist/EAM-Suite.html` |
-| `EAM-Suite.aspx` | `apps/html-editor/dist/EAM-Suite.aspx` |
+| `Model-Viewer.aspx` | `apps/html-editor/dist/Model-Viewer.aspx` |
 | `EAM-Suite-en.html` | `apps/html-editor/dist/EAM-Suite-en.html` |
 | `Sichten-Archiv.html` | `apps/html-sichten-archiv/dist/Sichten-Archiv.html` |
 | `Sichten-Archiv.aspx` | `apps/html-sichten-archiv/dist/Sichten-Archiv.aspx` |

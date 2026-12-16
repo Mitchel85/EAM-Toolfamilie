@@ -2,7 +2,7 @@
 
 > **100 % lokal · Keine Installation · Keine KI · Keine Datenübertragung**
 >
-> Die **EAM Suite v2.0.0** ist eine einzelne, eigenständige Browserdatei (`EAM-Suite.html` bzw. `EAM-Suite.aspx` für SharePoint). Sie öffnen damit bestehende Sparx-EA-Architekturen (`.qea`, `.xmi`, `.json`, ArchiMate 3.2, `.bpmn`), blenden ungenutzte `StEKa`-Standardelemente automatisch aus, beantworten **33 standardisierte ADMBw-Analysefragen** per Klick, prüfen farbtreue ADMBw-Sichten & BPMN-Prozesse nach dem **ADMBw-2026.11-Regelwerk**, weisen Abhängigkeiten nach und speichern Änderungen sicher als **neue** `.qea`-Datei — vollständig lokal und bewusst **ohne jegliche KI-Funktionen oder KI-Artefakte**.
+> Die **EAM Suite v2.0.0** ist eine einzelne, eigenständige Browserdatei (`EAM-Suite.html` — sowie **`Model-Viewer.aspx`** als SharePoint-Fassung mit eigenem [Model-Viewer-Handbuch](MODEL-VIEWER-HANDBUCH.md)). Sie öffnen damit bestehende Sparx-EA-Architekturen (`.qea`, `.xmi`, `.json`, ArchiMate 3.2, `.bpmn`), blenden ungenutzte `StEKa`-Standardelemente automatisch aus, beantworten **33 standardisierte ADMBw-Analysefragen** per Klick, prüfen farbtreue ADMBw-Sichten & BPMN-Prozesse nach dem **ADMBw-2026.11-Regelwerk**, weisen Abhängigkeiten nach und speichern Änderungen sicher als **neue** `.qea`-Datei — vollständig lokal und bewusst **ohne jegliche KI-Funktionen oder KI-Artefakte**.
 
 ---
 
@@ -11,7 +11,7 @@
 1. **Datei öffnen:**
    - **Lokal auf dem Rechner:** Doppelklick auf `EAM-Suite.html` (öffnet sich direkt in Edge, Chrome oder Firefox).
    - **Im Browser (direkt online):** `https://mitchel85.github.io/EAM-Toolfamilie/eam-suite/`
-   - **Im Intranet / SharePoint:** `EAM-Suite.aspx` in eine SharePoint-Dokumentbibliothek hochladen und per Klick direkt im Browser starten *(kein Server, kein Plug-in, kein `<%@ … %>`-Code-Behind erforderlich — UTF-8 mit BOM)*.
+   - **Im Intranet / SharePoint:** `Model-Viewer.aspx` in eine SharePoint-Dokumentbibliothek hochladen und per Klick direkt im Browser starten *(kein Server, kein Plug-in, kein `<%@ … %>`-Code-Behind erforderlich — UTF-8 mit BOM; eigenes Handbuch: `MODEL-VIEWER-HANDBUCH.pdf`)*.
 2. **Architektur laden:** Klicken Sie auf **„📄 Eine Architektur laden“** (oder ziehen Sie Ihre `.qea`-Datei einfach per Drag & Drop in das Feld).
    - Mit **„🗂️ Mehrere verschmelzen“** laden Sie zwei oder mehr `.qea`-Dateien gleichzeitig in eine gemeinsame Landkarte.
 3. **Dezente StEKa-Option:** Die Klickbox *„StEKa komplett laden“* bleibt im Normalfall **aus** — dann werden ungenutzte Katalogelemente sauber ausgeblendet und nur im Modell verwendete Standardelemente angezeigt.
@@ -114,8 +114,9 @@ Neu in **v2.0.0**: Über **`📋 Analysefragen`** in der Kopfzeile greifen Sie a
 
 ---
 
-## Hinweise zur SharePoint-Version (`EAM-Suite.aspx`)
+## Hinweise zur SharePoint-Version (`Model-Viewer.aspx`)
 
 - **Warum `.aspx`?** Viele SharePoint-Umgebungen laden `.html`-Dateien nur zum Download herunter, öffnen `.aspx`-Dateien hingegen direkt im Browser.
-- **Technisch sauber:** `EAM-Suite.aspx` ist inhaltlich identisch mit `EAM-Suite.html`, beginnt direkt mit `<!DOCTYPE html>` (UTF-8 mit BOM) und enthält keinerlei serverseitige `<% … %>`-Skripte.
+- **Technisch sauber:** `Model-Viewer.aspx` ist technisch identisch mit `EAM-Suite.html` (tritt im Browser unter dem Namen **Model-Viewer** auf), beginnt direkt mit `<!DOCTYPE html>` (UTF-8 mit BOM) und enthält keinerlei serverseitige `<% … %>`-Skripte.
 - **Datenschutz:** Auch beim Start über SharePoint läuft die gesamte Verarbeitung **ausschließlich lokal im Browser** des Nutzers — geöffnete `.qea`-Modelle werden niemals an einen Server gesendet.
+- **Eigenes Handbuch für SharePoint-Nutzer:** [MODEL-VIEWER-HANDBUCH.md](MODEL-VIEWER-HANDBUCH.md) · [MODEL-VIEWER-HANDBUCH.pdf](MODEL-VIEWER-HANDBUCH.pdf)

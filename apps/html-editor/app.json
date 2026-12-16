@@ -4,12 +4,13 @@
   "sourceRepo": "Mitchel85/EAM-Suite",
   "sourceCommit": "3407bc0",
   "sourceNote": "Titel/H1 ohne Altvermerk EXPERIMENTELL; Befunde (Stereotyp Issue), ADMBw 2026.11 QS-Regelwerk & 33 Analysefragen",
-  "sourceTreeSha256": "4230afc6562747bbfc96be1f6c9525933742967d33d4cd386c3a322827305cc9",
+  "sourceTreeSha256": "e3aa19caf2aee1280ce0ada8064b95c58ff28d3dc7593bbe8fcdba2493706852",
   "buildScript": "src/build_release.py",
   "sourceOutput": "EAM_Suite.html",
   "sourceAspx": "EAM_Suite.aspx",
   "output": "EAM-Suite.html",
-  "aspx": "EAM-Suite.aspx",
+  "aspx": "Model-Viewer.aspx",
+  "aspxBrand": "Model-Viewer",
   "extra": [
     "EAM-Suite-en.html"
   ],

@@ -50,7 +50,7 @@ ARTEFAKTE = {
     "apps/html-suite/dist/EAM-AI-Suite.html": "apps/html-suite",
     "apps/html-suite/dist/EAM-AI-Suite.aspx": "apps/html-suite",
     "apps/html-editor/dist/EAM-Suite.html": "apps/html-editor",
-    "apps/html-editor/dist/EAM-Suite.aspx": "apps/html-editor",
+    "apps/html-editor/dist/Model-Viewer.aspx": "apps/html-editor",
     "apps/html-sichten-archiv/dist/Sichten-Archiv.html": "apps/html-sichten-archiv",
     "apps/html-sichten-archiv/dist/Sichten-Archiv.aspx": "apps/html-sichten-archiv",
     "apps/admbw-extractor/html/dist/ADMBw-Extraktor.html": "apps/admbw-extractor/html",
@@ -73,7 +73,7 @@ DOKU_DATEIEN = (
 #: Muster fuer Release-Artefaktnamen in der Dokumentation.
 _ARTEFAKT_MUSTER = re.compile(
     r"\b("
-    r"(?:EAM|Sichten-Archiv|BPMN-Studio|ADMBw-Extraktor)(?:-[A-Za-z0-9._-]+)?\.(?:zip|html|aspx)"
+    r"(?:EAM|Model-Viewer|Sichten-Archiv|BPMN-Studio|ADMBw-Extraktor)(?:-[A-Za-z0-9._-]+)?\.(?:zip|html|aspx)"
     r"|eam[-_][a-z0-9_-]+\.(?:zip|py)"
     r"|admbw-extraktor\.py"
     r")\b"
